@@ -10,7 +10,7 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const capx = window.capacitorExports;
 const isNative = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 const plugin = n => { try { return capx && capx.registerPlugin ? capx.registerPlugin(n) : null; } catch { return null; } };
-const LN = plugin('LocalNotifications'), FS = plugin('Filesystem'), ShareP = plugin('Share'), AppP = plugin('App'), NT = plugin('NativeTools');
+const CH = plugin('CapacitorHttp'), LN = plugin('LocalNotifications'), FS = plugin('Filesystem'), ShareP = plugin('Share'), AppP = plugin('App'), NT = plugin('NativeTools');
 async function safe(fn, fallback = null) { try { return await fn(); } catch (e) { console.warn(e); return fallback; } }
 
 // ---------------- Date helpers ----------------
@@ -896,13 +896,23 @@ async function showVersion() {
 }
 async function getVersion() { try { return await (await fetch('version.json', { cache: 'no-store' })).json(); } catch { return {}; } }
 async function fetchLatest() {
+  const v = await getVersion(); const cur = +v.versionCode || 0;
+  const make = tag => { const n = +(String(tag || '').split('.').pop()) || 0; return { latest: n, cur, tag, url: `https://github.com/${REPO}/releases/download/${tag}/OfficeTimeTracker-${tag}.apk` }; };
+  // 1) native request to the releases page (no CORS, no API rate limit) — final URL ends with /tag/v1.0.N
+  if (isNative && CH) {
+    try {
+      const r = await CH.get({ url: `https://github.com/${REPO}/releases/latest`, responseType: 'text', connectTimeout: 10000, readTimeout: 10000 });
+      let tag = ((r.url || '').match(/\/tag\/(v[\d.]+)/) || [])[1];
+      if (!tag && typeof r.data === 'string') tag = (r.data.match(/\/releases\/tag\/(v[\d.]+)/) || [])[1];
+      if (tag) return make(tag);
+    } catch (e) { console.warn('native update check failed', e); }
+  }
+  // 2) fallback: GitHub API
   const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { cache: 'no-store' });
-  if (!r.ok) throw new Error('HTTP ' + r.status);
-  const rel = await r.json(); const v = await getVersion();
-  const latest = +(String(rel.tag_name || '').split('.').pop()) || 0;
+  if (!r.ok) throw new Error('GitHub HTTP ' + r.status);
+  const rel = await r.json();
   const asset = (rel.assets || []).find(a => /\.apk$/i.test(a.name));
-  const cur = +v.versionCode || 0;
-  return { latest, cur, tag: rel.tag_name, url: asset && asset.browser_download_url, notes: rel.body || '' };
+  const u = make(rel.tag_name); if (asset) u.url = asset.browser_download_url; return u;
 }
 // silent check on open/resume (max every 3 h) -> banner + one notification per new version
 async function autoCheckUpdate(force) {
@@ -913,12 +923,13 @@ async function autoCheckUpdate(force) {
     S.meta.update = u.cur && u.latest > u.cur && u.url ? { tag: u.tag, url: u.url, code: u.latest } : null;
     if (S.meta.update && S.meta.notifiedVersion !== u.latest && isNative && LN) {
       S.meta.notifiedVersion = u.latest;
-      if (await notifReady()) await safe(() => LN.schedule({ notifications: [{ id: 40, title: '🆕 New version available', body: `Office Time Tracker ${u.tag} — tap to download`, schedule: { at: new Date(Date.now() + 1500) }, channelId: 'timer', smallIcon: 'ic_stat_notify' }] }));
+      const perm = await safe(() => LN.checkPermissions());
+      if (perm && perm.display === 'granted') safe(() => LN.schedule({ notifications: [{ id: 40, title: '🆕 New version available', body: `Office Time Tracker ${u.tag} — tap to download`, schedule: { at: new Date(Date.now() + 1500) }, channelId: 'timer', smallIcon: 'ic_stat_notify' }] }));
     }
     localStorage.setItem(KEY, JSON.stringify(S));
     if (tab === 'home') renderHome();
     if (S.meta.update && !force && autoCheckUpdate.prompted !== u.latest && $('#modal').classList.contains('hidden')) { autoCheckUpdate.prompted = u.latest; doUpdate(); }
-  } catch { /* offline — ignore */ }
+  } catch (e) { autoCheckUpdate.lastError = e.message || String(e); if (force) throw e; }
 }
 async function doUpdate() {
   const u = S.meta.update; if (!u) return checkUpdate();
@@ -928,8 +939,8 @@ async function checkUpdate() {
   toast('Checking…');
   try {
     await autoCheckUpdate(true);
-    if (S.meta.update) doUpdate(); else toast('You have the latest version ✓');
-  } catch (e) { toast('Internet is needed to check for updates', 3000); }
+    if (S.meta.update) doUpdate(); else toast(`You have the latest version ✓ (${(await getVersion()).versionName || 'dev'})`);
+  } catch (e) { toast('Update check failed: ' + (e.message || 'no internet'), 4000); }
 }
 function openExternal(url) { if (isNative) window.location.href = url; else window.open(url, '_blank'); }
 
@@ -1481,8 +1492,9 @@ async function boot() {
   applyTheme(); render();
   if (firstRun) { save(); onboarding(); }
   if (isNative) {
+    autoCheckUpdate(true).then(() => { if (S.meta.update && $('#modal').classList.contains('hidden')) { autoCheckUpdate.prompted = S.meta.update.code; doUpdate(); } }).catch(() => { });
     await setupChannels();
-    scheduleAll(); autoBackup(false); autoCheckUpdate(true).then(() => { if (S.meta.update && $('#modal').classList.contains('hidden')) { autoCheckUpdate.prompted = S.meta.update.code; doUpdate(); } });
+    scheduleAll(); autoBackup(false);
     if (AppP) {
       AppP.addListener('appStateChange', s => { if (s.isActive) { render(); scheduleAll(); autoBackup(false); autoCheckUpdate(false); } });
       if (LN) LN.addListener('localNotificationActionPerformed', a => { if (a && a.notification && +a.notification.id === 40 && S.meta.update) openExternal(S.meta.update.url); });
