@@ -597,7 +597,7 @@ function exportCsv() {
 }
 
 // ---- CLASSES ----
-let facQuery = '', crAll = false;
+let facQuery = '', crAll = false; const selMode = { cr: false, fac: false }; const selected = { cr: new Set(), fac: new Set() };
 function renderClasses() {
   if (S.routine) ensureIds();
   const R = S.routine;
@@ -607,6 +607,10 @@ function renderClasses() {
   const byDay = [6, 0, 1, 2, 3, 4, 5].map(d => ({ d, list: S.classes.filter(c => +c.day === d).sort((a, b) => a.start - b.start) })).filter(x => x.list.length);
   const mySecs = [...new Set(S.classes.map(c => `${c.program || 'CSE'}|${c.section}`))].sort();
   const crs = (R && R.crs) || [];
+  visible.fac = ((R && R.faculty) || []).filter(f => !facQuery || `${f.name} ${f.initial} ${f.designation} ${f.subject}`.toLowerCase().includes(facQuery.toLowerCase())).map(f => f.id);
+  const crSecs = crAll ? [...new Set(crs.map(c => `${c.program}|${c.section}`))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })) : mySecs;
+  const visCR = crSecs.flatMap(ks => { const [p, s] = ks.split('|'); return crs.filter(c => c.program === p && c.section === s).sort((a, b) => a.role.length - b.role.length); });
+  visible.cr = visCR.map(c => c.id);
   const fac = ((R && R.faculty) || []).filter(f => !facQuery || `${f.name} ${f.initial} ${f.designation} ${f.subject}`.toLowerCase().includes(facQuery.toLowerCase()));
   view.innerHTML = `
   <div class="card">
@@ -624,24 +628,31 @@ function renderClasses() {
   </div>
   <div class="card"><h3><span>CR / ACR ${ib('crs')}</span><span class="sub">${updTxt('crs')}</span></h3>
     <div class="chips" style="margin-bottom:6px"><button class="chip sm ${!crAll ? 'on' : ''}" data-act="crMode" data-v="0">My sections</button><button class="chip sm ${crAll ? 'on' : ''}" data-act="crMode" data-v="1">All sections (${crs.length})</button></div>
-    ${(() => {
-      const secs = crAll ? [...new Set(crs.map(c => `${c.program}|${c.section}`))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })) : mySecs;
-      const html = secs.map(ks => { const [p, s] = ks.split('|'); return crs.filter(c => c.program === p && c.section === s).sort((a, b) => a.role.length - b.role.length).map(c => personRow(`${c.role} · ${p} ${s}`, c.name || c.role, c.phone, 'cr', c.id)).join(''); }).join('');
-      return html || '<div class="empty">No CR/ACR</div>';
-    })()}
+    ${bulkBar('cr', visCR.length)}
+    ${visCR.map(c => personRow(`${c.role} · ${c.program} ${c.section}`, c.name || c.role, c.phone, 'cr', c.id)).join('') || '<div class="empty">No CR/ACR</div>'}
     <div class="grid2" style="margin-top:8px"><button class="btn sm" data-act="addPerson" data-kind="cr">＋ Add CR/ACR</button><button class="btn sm" data-act="uploadPdf" data-part="crs">📄 Upload CR/ACR list</button></div>
   </div>
   <div class="card">
     <h3><span>Teachers (${(R && R.faculty || []).length}) ${ib('teachers')}</span><span class="sub">${updTxt('faculty')}</span></h3>
     ${R && R.faculty && R.faculty.length ? `<input id="facQ" placeholder="Search name / initial" value="${esc(facQuery)}">
+    ${bulkBar('fac', fac.length)}
     <div style="margin-top:6px">${fac.map(f => personRow(`${f.initial || '—'} · ${f.designation || ''}${f.subject ? ' · ' + f.subject : ''}`, f.name, f.phone, 'fac', f.id, f.initial)).join('')}</div>
-    <button class="btn block" style="margin-top:8px" data-act="saveAllFac">👥 Save all teachers to Contacts</button>` : '<div class="empty">Upload a teacher list or add manually</div>'}
+` : '<div class="empty">Upload a teacher list or add manually</div>'}
     <div class="grid2" style="margin-top:8px"><button class="btn sm" data-act="addPerson" data-kind="fac">＋ Add teacher</button><button class="btn sm" data-act="uploadPdf" data-part="faculty">📄 Upload teacher list</button></div>
   </div>
   ${S.calendarIds.length ? `<div class="card"><div class="row between"><span class="muted small">${S.calendarIds.length} class events in your calendar</span><button class="btn sm" data-act="calRemove">Remove from Calendar</button></div></div>` : ''}`;
+  $$('[data-sel]').forEach(cb => cb.onchange = () => { const set = selected[cb.dataset.sel]; cb.checked ? set.add(cb.value) : set.delete(cb.value); renderClasses(); });
   const q = $('#facQ'); if (q) q.oninput = () => { facQuery = q.value; const pos = q.selectionStart; renderClasses(); const n = $('#facQ'); n.focus(); n.setSelectionRange(pos, pos); };
 }
+const visible = { cr: [], fac: [] };
+function bulkBar(kind, n) {
+  const sm = selMode[kind], k = selected[kind].size;
+  if (!n) return '';
+  return sm ? `<div class="row wrap" style="gap:6px;margin:6px 0"><button class="btn sm" data-act="selAll" data-kind="${kind}">${k === n ? 'Unselect all' : 'Select all'}</button><button class="btn sm primary" data-act="saveSel" data-kind="${kind}" ${k ? '' : 'disabled'}>👥 Save selected (${k})</button><button class="btn sm ghost" data-act="selMode" data-kind="${kind}">Cancel</button></div>`
+    : `<div class="row wrap" style="gap:6px;margin:6px 0"><button class="btn sm primary" data-act="saveShown" data-kind="${kind}">👥 Save all ${n} to Contacts</button><button class="btn sm" data-act="selMode" data-kind="${kind}">☑ Select</button></div>`;
+}
 function personRow(sub, name, phone, kind, id, av) {
+  if (selMode[kind]) return `<label class="li" style="cursor:pointer"><input type="checkbox" data-sel="${kind}" value="${esc(id)}" ${selected[kind].has(id) ? 'checked' : ''} ${phone ? '' : 'disabled'} style="width:22px;height:22px;flex:none"><div class="grow"><b>${esc(name)}</b><span>${esc(sub)} · ${esc(phone || 'no number')}</span></div></label>`;
   return `<div class="li"><div class="avatar">${esc((av || name || '?').slice(0, 4))}</div><div class="grow"><b>${esc(name)}</b><span>${esc(sub)} · ${esc(phone || 'no number')}</span></div>
     ${phone ? `<button class="call cr" data-act="dial" data-num="${esc(phone)}">📞</button><button class="call" data-act="saveOne" data-kind="${kind}" data-key="${esc(id)}">＋👤</button>` : ''}<button class="call" data-act="editPerson" data-kind="${kind}" data-key="${esc(id)}">✎</button></div>`;
 }
@@ -805,6 +816,7 @@ async function saveContacts(list, what) {
   if (!isNative || !NT) return toast('Contacts work only in the Android app');
   if (!(await confirmBox('Save to Contacts', `${list.length} ${what} contact(s) will be saved to the "${esc(st().contactGroup)}" group.<br><span class="small">e.g. ${esc(list[0].name)}</span>`, 'Save'))) return;
   try {
+    toast(`Saving ${list.length} contacts…`, 20000);
     const r = await NT.saveContacts({ contacts: list, group: st().contactGroup || 'NUBTK' });
     toast(`✓ ${r.saved} saved${r.skipped ? `, ${r.skipped} already existed` : ''} · group ${r.group}`, 3500);
   } catch (e) { toast(e.message || 'Contacts error', 4000); }
@@ -1463,6 +1475,16 @@ document.addEventListener('click', async e => {
     case 'calRemove': return calRemove();
     case 'dial': return dial(el.dataset.num);
     case 'saveCRs': return saveContacts(myCRs().map(contactForCR), 'CR/ACR');
+    case 'selMode': { const k = el.dataset.kind; selMode[k] = !selMode[k]; selected[k].clear(); return renderClasses(); }
+    case 'selAll': { const k = el.dataset.kind; const ids = k === 'cr' ? visible.cr : visible.fac; if (selected[k].size === ids.length) selected[k].clear(); else ids.forEach(i => selected[k].add(i)); return renderClasses(); }
+    case 'saveShown': case 'saveSel': {
+      const k = el.dataset.kind, R = S.routine || {};
+      const ids = a === 'saveSel' ? [...selected[k]] : (k === 'cr' ? visible.cr : visible.fac);
+      const list = k === 'cr' ? (R.crs || []).filter(c => ids.includes(c.id)).map(contactForCR) : (R.faculty || []).filter(f => ids.includes(f.id)).map(contactForFac);
+      await saveContacts(list, k === 'cr' ? 'CR/ACR' : 'teacher');
+      if (a === 'saveSel') { selMode[k] = false; selected[k].clear(); renderClasses(); }
+      return;
+    }
     case 'saveAllFac': return saveContacts(((S.routine && S.routine.faculty) || []).map(contactForFac), 'teacher');
     case 'saveOne': {
       if (el.dataset.kind === 'fac') { const f = S.routine.faculty.find(x => x.id === el.dataset.key); return saveContacts([contactForFac(f)], 'teacher'); }
