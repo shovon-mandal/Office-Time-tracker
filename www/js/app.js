@@ -48,12 +48,14 @@ const DEFAULTS = {
   settings: {
     name: '', initial: '', weekend: [1], weeklyHours: 36, cycleStart: 26, cycleEnd: 25,
     weekStartMode: 'auto', weekStart: 2, schedule: DEFAULT_SCHEDULE, theme: 'auto', countAll: false,
-    notifyClass: true, notifyMins: [5, 2], notifyPunch: true, remMins: 5, dayTargets: {}, progressShow: { today: true, week: true, seg: true, month: true }, contactGroup: 'NUBTK', semester: '', semesterEnd: '',
+    notifyClass: true, notifyMins: [5, 2], notifyPunch: true, remMins: 5, invigOn: false, invigNotify: true, dayTargets: {}, progressShow: { today: true, week: true, seg: true, month: true }, contactGroup: 'NUBTK', semester: '', semesterEnd: '',
     autoBackup: true, backupTime: '23:00',
   },
   days: {},          // 'YYYY-MM-DD' -> { status, reason, note, in, out, outs:[{at,type,when}], ins:[...] }
   reminders: [],     // { id, title, note, date, time, done }
   holidays: [],      // { id, from, to, name }  (holiday list / academic calendar)
+  invig: null,       // exam invigilation duty list { duties, meta, faculty, file, at, facFile }
+  invigCalIds: [],
   active: null,      // { in: ms }  (persisted, so killing the app never stops the timer)
   classes: [],       // { id, day, start, end, room, section, course, program, source }
   routine: null,     // { semester, effective, faculty, crs, classes, importedAt }
@@ -299,7 +301,9 @@ function go(t) {
 }
 function render() {
   applyTheme(); showUpdateBar();
-  ({ home: renderHome, history: renderHistory, report: renderReport, classes: renderClasses, reminders: renderReminders, settings: renderSettings })[tab]();
+  $('#tabDuty').classList.toggle('hidden', !st().invigOn);
+  if (tab === 'duty' && !st().invigOn) tab = 'home';
+  ({ home: renderHome, history: renderHistory, report: renderReport, classes: renderClasses, reminders: renderReminders, settings: renderSettings, duty: renderDuty })[tab]();
 }
 function header(title, sub) { $('#hdrTitle').textContent = title; $('#hdrSub').textContent = sub || ''; }
 
@@ -348,11 +352,13 @@ function renderHome() {
   </div>
 
   <div class="card">
+    ${S.classes.length ? `<div style="float:right">${routineDateHTML(true)}</div>` : ''}
     <h3><span>Today's classes ${ib('todayClasses')}</span><span class="sub">${todays.length} class${todays.length === 1 ? '' : 'es'}</span></h3>
     ${todays.length ? todays.map((c, i) => classCard(c, { today: true, next: i === nextIdx })).join('') : S.classes.length ? '<div class="empty">No classes today 🎉</div>' : needRoutine('classes')}
     ${nx && !(dkey(nx.date) === k) ? `<div class="daytitle">Next class · ${DOWL[nx.date.getDay()]} ${fmtD(nx.date)}</div>${classCard(nx.c)}` : ''}
   </div>
 
+  ${dutyTodayCard()}
   ${upcomingReminders(7).length ? `<div class="card"><h3><span>Reminders ${ib('reminders')}</span><span class="sub">next 7 days</span></h3>${upcomingReminders(7).map(reminderRow).join('')}</div>` : ''}
   <div class="card">
     <h3><span>Note ${ib('note')}</span></h3>
@@ -633,6 +639,7 @@ function renderClasses() {
   </div>
   <div class="card">
     <h3><span>My weekly routine ${ib('routine')}</span><span class="sub">${S.classes.length} classes</span></h3>
+    ${routineDateHTML()}
     ${byDay.length ? byDay.map(x => `<div class="daytitle">${DOWL[x.d]}</div>${x.list.map(c => classCard(c, { edit: true })).join('')}`).join('') : needRoutine('classes')}
   </div>
   <div class="card"><h3><span>CR / ACR ${ib('crs')}</span><span class="sub">${updTxt('crs')}</span></h3>
@@ -874,6 +881,10 @@ function renderSettings() {
     <button class="btn sm" data-act="copySch">Copy ${DOW[weekStartDay()]} time to all days</button>
     <p class="muted small">Worked time is always counted from Punch In to Punch Out. The schedule sets each day's target and the punch-in reminder.</p>
   </div>
+  <div class="card"><h3><span>Exam duty (invigilation) ${ib('invig')}</span></h3>
+    <div class="switch"><span><b>Show the Duty tab</b><br><span class="muted small">Upload the invigilator list and see your exam duties</span></span><input type="checkbox" id="sInvig" ${s.invigOn ? 'checked' : ''}></div>
+    ${s.invigOn ? `<div class="switch"><span><b>Duty reminders</b><br><span class="muted small">9 PM the evening before + 1 hour before</span></span><input type="checkbox" id="sInvigN" ${s.invigNotify ? 'checked' : ''}></div>` : ''}
+  </div>
   <div class="card"><h3><span>Holiday list ${ib('holidays')}</span><span class="sub">${S.holidays.length} saved</span></h3><button class="btn block" data-act="holidays">📅 Manage holiday list</button></div>
   <div class="card"><h3><span>Permissions</span></h3><p class="muted small" style="margin-top:0">See which permissions are given and allow the missing ones.</p><button class="btn block" data-act="perms">🔐 Check app permissions</button></div>
   <div class="card"><h3><span>Notifications ${ib('notifications')}</span></h3>
@@ -930,6 +941,8 @@ function renderSettings() {
   bind('sNM', e => { const v = e.target.value.split(/[,\s]+/).map(Number).filter(n => n > 0 && n < 180); s.notifyMins = v.length ? v : [5, 2]; save(); scheduleClassNotifications(); });
   bind('sNP', e => { s.notifyPunch = e.target.checked; save(); schedulePunchNotifications(); });
   bind('sGroup', e => { s.contactGroup = e.target.value.trim() || 'NUBTK'; save(); });
+  bind('sInvig', e => { s.invigOn = e.target.checked; save(); renderSettings(); $('#tabDuty').classList.toggle('hidden', !s.invigOn); scheduleDutyNotifications(); if (s.invigOn) toast('Duty tab added ✓'); });
+  bind('sInvigN', e => { s.invigNotify = e.target.checked; save(); scheduleDutyNotifications(); });
   bind('sAB', e => { s.autoBackup = e.target.checked; save(); configureBackup(); });
   bind('sABt', e => { s.backupTime = e.target.value || '23:00'; save(); configureBackup(); toast(`Daily backup at ${m12(t2m(s.backupTime))}`); });
   if (isNative && NT) safe(() => NT.backupInfo()).then(r => { if (r) { backupInfoCache = r; const el = $('#bkInfo'); if (el) el.innerHTML = backupInfoHTML(); } });
@@ -1018,6 +1031,14 @@ async function checkUpdate() {
   } catch (e) { toast('Update check failed: ' + (e.message || 'no internet'), 4000); }
 }
 function openExternal(url) { if (isNative) window.location.href = url; else window.open(url, '_blank'); }
+
+function routineDateHTML(compact) {
+  const R = S.routine; if (!R || !R.effective) return '';
+  const e = pkey(R.effective), eff = `${pad(e.getDate())} ${MON[e.getMonth()]} ${e.getFullYear()}`;
+  const up = R.updated && R.updated.classes ? new Date(R.updated.classes.at) : null;
+  if (compact) return `<span class="pill" style="font-size:11px">📅 Routine from ${eff}</span>`;
+  return `<div class="pill work" style="margin-bottom:8px;white-space:normal">📅 Routine effective from <b>&nbsp;${eff}</b>${R.semester ? ` · ${esc(R.semester)}` : ''}${up ? ` · uploaded ${pad(up.getDate())} ${MON[up.getMonth()]}` : R.bundled ? ' · built-in' : ''}</div>`;
+}
 
 // ---- HOLIDAY LIST ----
 const hRange = h => { const a = pkey(h.from), b = pkey(h.to || h.from); const n = Math.round((b - a) / 86400000) + 1; return h.to && h.to !== h.from ? `${DOW[a.getDay()]} ${fmtD(a)} – ${DOW[b.getDay()]} ${fmtD(b)} · ${n} days` : `${DOWL[a.getDay()]}, ${fmtD(a)} ${a.getFullYear()}`; };
@@ -1317,6 +1338,146 @@ async function importOther() {
   draw();
 }
 
+// ---------------- EXAM DUTY (invigilation) ----------------
+let dutyView = 'mine', dutyQuery = '', dutyDate = '';
+const loadInvigParser = () => loadScript('js/invig-parser.js', 'Parser');
+async function pdfItemsAll(buf) {
+  const lib = await loadPdfJs(); const doc = await lib.getDocument({ data: new Uint8Array(buf) }).promise; const out = [];
+  for (let i = 1; i <= doc.numPages; i++) { const pg = await doc.getPage(i); const vp = pg.getViewport({ scale: 1 }); const tc = await pg.getTextContent(); tc.items.forEach(it => { if (!it.str) return; const t = it.transform; out.push({ str: it.str, x: t[4], y: vp.height - t[5], w: it.width, h: it.height || Math.abs(t[3]), page: i }); }); }
+  return out;
+}
+async function sheetGrids(buf) { const X = await loadScript('vendor/xlsx.full.min.js', 'XLSX'); const wb = X.read(buf, { cellDates: true }); return wb.SheetNames.map(n => X.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: '' })); }
+const isPdfBuf = (name, buf) => /\.pdf$/i.test(name) || new Uint8Array(buf.slice(0, 4)).join() === '37,80,68,70';
+async function uploadDuty(kind) {
+  const f = await pickFile(kind === 'fac' ? '.pdf,.xlsx,.xls,.csv,application/pdf' : '.xlsx,.xls,.csv,.pdf,application/pdf'); if (!f) return;
+  toast('Reading file…', 6000);
+  try {
+    const P = await loadInvigParser(); const buf = await f.arrayBuffer();
+    if (kind === 'fac') {
+      let fac = {};
+      if (isPdfBuf(f.name, buf)) fac = P.pdfItemsToFaculty(await pdfItemsAll(buf)); else (await sheetGrids(buf)).forEach(g => Object.assign(fac, P.parseFacultyGrid(g)));
+      if (!Object.keys(fac).length) return toast('No faculty list found in this file', 3500);
+      S.invig = S.invig || { duties: [], meta: {}, faculty: {} }; S.invig.faculty = fac; S.invig.facFile = f.name; save(); renderDuty();
+      return toast(`✓ ${Object.keys(fac).length} faculty loaded`);
+    }
+    let sched = null, fac = {};
+    if (isPdfBuf(f.name, buf)) { const items = await pdfItemsAll(buf); sched = P.pdfItemsToSchedule(items); fac = P.pdfItemsToFaculty(items) || {}; }
+    else (await sheetGrids(buf)).forEach(g => { const r = P.gridToSchedule(g); if (r && (!sched || r.duties.length > sched.duties.length)) sched = r; Object.assign(fac, P.parseFacultyGrid(g)); });
+    if (!sched || !sched.duties.length) return toast('No duty list found in this file', 3500);
+    const keepFac = S.invig && S.invig.faculty && Object.keys(S.invig.faculty).length && !Object.keys(fac).length ? S.invig.faculty : fac;
+    S.invig = { duties: sched.duties, meta: sched.meta || {}, faculty: keepFac, file: f.name, at: Date.now(), facFile: Object.keys(fac).length ? f.name : (S.invig && S.invig.facFile) || '' };
+    save(); dutyView = 'mine'; renderDuty(); scheduleDutyNotifications();
+    const mine = S.invig.duties.filter(d => d.fac === st().initial).length;
+    toast(`✓ ${sched.duties.length} duties loaded${st().initial ? ` · ${mine} for ${st().initial}` : ''}`, 3500);
+  } catch (e) { console.error(e); toast('Could not read: ' + (e.message || e), 4000); }
+}
+function facInfo(ini) {
+  const f = S.invig && S.invig.faculty && S.invig.faculty[ini];
+  if (f) return { name: f.name, phone: (f.phones || [])[0] || f.phone || '', designation: f.designation || '' };
+  const r = ((S.routine && S.routine.faculty) || []).find(x => x.initial === ini);
+  return r ? { name: r.name, phone: r.phone, designation: r.designation } : { name: '', phone: '' };
+}
+const facChip = ini => { const i = facInfo(ini); return `<span class="pill" style="margin:2px 4px 2px 0">${esc(ini)}${i.name ? ' · ' + esc(i.name) : ''}${i.phone ? ` <a data-act="dial" data-num="${esc(i.phone)}" style="text-decoration:none">📞</a>` : ''}</span>`; };
+const dutyDateLbl = d => { const x = pkey(d.date); return `${DOW[x.getDay()]}, ${pad(x.getDate())} ${MON[x.getMonth()]}`; };
+function myDuties() {
+  if (!S.invig || !window.Parser || !st().initial) return [];
+  return window.Parser.facultyDuties({ duties: S.invig.duties, meta: S.invig.meta }, st().initial).sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start);
+}
+function dutyCard(d, opts = {}) {
+  const past = d.date < todayKey();
+  return `<div class="cls ${past ? 'done' : ''} ${opts.next ? 'now' : ''}" style="${d.ci ? 'border-left-color:var(--hol)' : ''}">
+    <div class="room"><b>${esc(d.room)}</b><span>Room</span></div>
+    <div class="info"><div class="l1">${dutyDateLbl(d)} · ${esc(d.time || d.shiftDisplay || '')}</div>
+      <div class="l2">${d.ci ? '<b style="color:var(--hol)">⭐ Chief Invigilator</b>' : 'Invigilator'}${d.shift ? ' · ' + esc(d.shift) : ''}${opts.next ? ' · <b style="color:var(--ok)">Next duty</b>' : ''}${d.clash && d.clash.length ? ` · <span style="color:var(--bad)">clash: ${esc(d.clash.join(', '))}</span>` : ''}</div>
+      ${d.with && d.with.length ? `<div class="small" style="margin-top:6px"><span class="muted">With:</span> ${d.with.map(facChip).join('')}</div>` : ''}
+      ${!d.ci && d.ciList && d.ciList.length ? `<div class="small"><span class="muted">CI:</span> ${d.ciList.map(facChip).join('')}</div>` : ''}
+    </div></div>`;
+}
+function slotCard(g) {
+  return `<div class="cls"><div class="room"><b>${esc(g.room)}</b><span>Room</span></div><div class="info"><div class="l1">${dutyDateLbl(g)} · ${esc(g.time || g.shiftDisplay || '')}</div>
+    <div class="small" style="margin-top:4px">${g.facs.map(facChip).join('')}</div>${g.ciList && g.ciList.length ? `<div class="small"><span class="muted">CI:</span> ${g.ciList.map(facChip).join('')}</div>` : ''}</div></div>`;
+}
+function dutyTodayCard() {
+  if (!st().invigOn || !S.invig || !window.Parser) { if (st().invigOn && S.invig && !window.Parser) loadInvigParser().then(() => { if (tab === 'home') renderHome(); }); return ''; }
+  const t = todayKey(), tm = dkey(addDays(new Date(), 1));
+  const ds = myDuties().filter(d => d.date === t || d.date === tm);
+  if (!ds.length) return '';
+  return `<div class="card"><h3><span>📝 Exam duty</span><span class="sub">today & tomorrow</span></h3>${ds.map(d => dutyCard(d)).join('')}</div>`;
+}
+async function renderDuty() {
+  header('Exam duty', S.invig ? `${S.invig.file || ''}` : 'Upload the invigilator list');
+  if (!S.invig) {
+    view.innerHTML = `<div class="card"><div class="needbox"><div class="needghost">${[1, 2, 3].map(i => `<div class="cls" style="margin-bottom:6px"><div class="room"><b>30${i}</b><span>Room</span></div><div class="info"><div class="l1">Tue, 0${i} Dec · 10:30 AM</div><div class="l2">Invigilator</div></div></div>`).join('')}</div>
+      <div class="needover"><div style="font-size:26px">📝</div><b>To see your exam duties, please upload the invigilator list</b><span class="small muted">Excel or PDF from the department. Works offline.</span>
+      <button class="btn sm primary" data-act="dutyUpload">📄 Upload invigilator list</button></div></div></div>`;
+    return;
+  }
+  const P = await loadInvigParser(); if (tab !== 'duty') return;
+  const sched = { duties: S.invig.duties, meta: S.invig.meta };
+  const mine = myDuties(); const t = todayKey(); const nextIdx = mine.findIndex(d => d.date >= t);
+  const dates = P.allDates(sched);
+  if (!dutyDate || !dates.find(d => d.date === dutyDate)) dutyDate = (dates.find(d => d.date >= t) || dates[dates.length - 1] || {}).date || '';
+  let body = '';
+  if (dutyView === 'mine') {
+    body = !st().initial ? needRoutine('classes') : mine.length ? `<div class="row wrap" style="gap:6px;margin-bottom:8px"><button class="btn sm primary" data-act="dutyCal">📅 Add my ${mine.filter(d => d.date >= t).length} duties to Calendar</button></div>` + mine.map((d, i) => dutyCard(d, { next: i === nextIdx })).join('') : `<div class="empty">No duties for ${esc(st().initial)} in this list 🎉</div>`;
+  } else if (dutyView === 'date') {
+    body = `<div class="seg" style="margin-bottom:8px">${dates.map(d => `<button class="chip ${d.date === dutyDate ? 'on' : ''}" data-act="dutyDate" data-d="${d.date}">${dutyDateLbl(d)}</button>`).join('')}</div>` + P.dateDuties(sched, dutyDate).sort((a, b) => a.start - b.start || String(a.room).localeCompare(String(b.room), undefined, { numeric: true })).map(slotCard).join('');
+  } else if (dutyView === 'search') {
+    const q = dutyQuery.trim().toUpperCase().replace(/^ROOM\s*/, '');
+    let res = '';
+    if (q) {
+      const facs = P.allFaculty(sched).filter(i => i === q || (facInfo(i).name || '').toUpperCase().includes(q));
+      const rooms = P.allRooms(sched).filter(r => String(r).toUpperCase() === q);
+      res = facs.slice(0, 3).map(i => `<div class="daytitle">${esc(i)} ${esc(facInfo(i).name || '')}</div>` + P.facultyDuties(sched, i).sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start).map(d => dutyCard(d)).join('')).join('')
+        + rooms.map(r => `<div class="daytitle">Room ${esc(r)}</div>` + P.roomDuties(sched, r).sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start).map(slotCard).join('')).join('');
+      if (!res) res = '<div class="empty">Nothing found — type a teacher initial (e.g. AG) or a room number (e.g. 306)</div>';
+    }
+    body = `<input id="dutyQ" data-upper autocapitalize="characters" placeholder="Teacher initial, name or room (e.g. AG, 306)" value="${esc(dutyQuery)}"><div style="margin-top:8px">${res}</div>`;
+  } else if (dutyView === 'ci') {
+    body = P.ciRoster(sched).filter(d => d.date >= t).sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start).map(d => `<div class="li"><div class="avatar">${esc(d.fac)}</div><div class="grow"><b>${dutyDateLbl(d)} · ${esc(d.time || '')}</b><span>Room ${esc(d.room)} · ${esc(facInfo(d.fac).name || d.fac)}</span></div>${facInfo(d.fac).phone ? `<button class="call cr" data-act="dial" data-num="${esc(facInfo(d.fac).phone)}">📞</button>` : ''}</div>`).join('') || '<div class="empty">No upcoming chief invigilators</div>';
+  }
+  const nf = Object.keys(S.invig.faculty || {}).length;
+  view.innerHTML = `
+  <div class="card">
+    <div class="seg">${[['mine', `My duties (${mine.length})`], ['date', 'By date'], ['search', 'Search'], ['ci', 'CI list']].map(([k, l]) => `<button class="chip ${dutyView === k ? 'on' : ''}" data-act="dutyView" data-v="${k}">${l}</button>`).join('')}</div>
+  </div>
+  <div class="card">${body}</div>
+  <div class="card"><div class="muted small">📄 ${esc(S.invig.file || '')} · ${S.invig.duties.length} duties · uploaded ${new Date(S.invig.at || Date.now()).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}<br>👥 Faculty names/phones: ${nf ? `${nf} from ${esc(S.invig.facFile || 'file')}` : 'from the routine teacher list'}</div>
+    <div class="grid2" style="margin-top:8px"><button class="btn sm" data-act="dutyUpload">📄 Upload new list</button><button class="btn sm" data-act="dutyFac">👥 Upload faculty list</button></div>
+    ${S.invigCalIds.length ? `<button class="btn sm ghost" data-act="dutyCalRemove" style="margin-top:6px">Remove ${S.invigCalIds.length} duties from Calendar</button>` : ''}
+  </div>`;
+  const q = $('#dutyQ'); if (q) q.oninput = () => { dutyQuery = q.value; const pos = q.selectionStart; renderDuty().then(() => { const n = $('#dutyQ'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }); };
+}
+const N_DUTY_BASE = 9000;
+async function scheduleDutyNotifications() {
+  if (!isNative || !LN) return;
+  const perm = await safe(() => LN.checkPermissions()); if (!perm || perm.display !== 'granted') return;
+  await cancelRange(N_DUTY_BASE, N_DUTY_BASE + 900);
+  if (!st().invigOn || !st().invigNotify || !S.invig) return;
+  await loadInvigParser();
+  const now = Date.now(), list = []; let id = N_DUTY_BASE;
+  for (const d of myDuties()) {
+    const day = pkey(d.date), start = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, d.start || 540).getTime();
+    if (start < now) continue;
+    const eve = new Date(day.getFullYear(), day.getMonth(), day.getDate() - 1, 21, 0).getTime();
+    const body = `${dutyDateLbl(d)} · ${d.time || ''} · ${d.ci ? 'Chief Invigilator' : 'Invigilator'}${d.with && d.with.length ? ' · with ' + d.with.join(', ') : ''}`;
+    for (const [at, when] of [[eve, 'Tomorrow'], [start - 3600000, 'In 1 hour']]) {
+      if (at > now + 3000 && id < N_DUTY_BASE + 890) list.push({ id: id++, title: `📝 Exam duty — Room ${d.room}`, body: `${when}: ${body}`, schedule: { at: new Date(at), allowWhileIdle: true }, channelId: 'classes', smallIcon: 'ic_stat_notify' });
+    }
+  }
+  if (list.length) await safe(() => LN.schedule({ notifications: list }));
+}
+async function dutyCalAdd() {
+  if (!isNative || !NT) return toast('Calendar works only in the Android app');
+  const ds = myDuties().filter(d => d.date >= todayKey()); if (!ds.length) return toast('No upcoming duties');
+  if (!(await confirmBox('Add duties to Calendar', `${ds.length} exam duties will be added with reminders (9 PM the evening before and 1 hour before). Previously added duty events are replaced.`, 'Add'))) return;
+  if (S.invigCalIds.length) await safe(() => NT.removeCalendarEvents({ ids: S.invigCalIds }));
+  const events = ds.map(d => { const day = pkey(d.date); const st0 = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, d.start || 540).getTime();
+    return { title: `Exam duty · Room ${d.room}${d.ci ? ' (CI)' : ''}`, location: `Room ${d.room}`, description: `${d.ci ? 'Chief Invigilator' : 'Invigilator'} · ${d.time || ''}\nWith: ${(d.with || []).map(i => `${i} ${facInfo(i).name || ''} ${facInfo(i).phone || ''}`).join(', ')}\nCI: ${(d.ciList || []).map(i => `${i} ${facInfo(i).phone || ''}`).join(', ')}`, start: st0, durationMin: Math.max(30, (d.end || (d.start + 90)) - (d.start || 540)), reminders: [60, 180 + (d.start || 540)] }; });
+  try { const r = await NT.addCalendarEvents({ events, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Dhaka' }); S.invigCalIds = r.ids || []; save(); renderDuty(); toast(`📅 ${S.invigCalIds.length} duties added`); }
+  catch (e) { toast(e.message || 'Calendar error', 4000); }
+}
+
 // ---------------- Backup ----------------
 function backupJSON() { return JSON.stringify({ app: 'office-time-tracker', format: 1, exportedAt: new Date().toISOString(), data: S }, null, 1); }
 async function shareFile(name, text, mime = 'application/json') {
@@ -1419,7 +1580,7 @@ async function setupChannels() {
   await safe(() => LN.createChannel({ id: 'classes', name: 'Class reminders', importance: 5, vibration: true, visibility: 1 }));
   await safe(() => LN.createChannel({ id: 'timer', name: 'Office timer', importance: 3, vibration: false, visibility: 1 }));
 }
-async function scheduleAll() { await scheduleClassNotifications(); await schedulePunchNotifications(); await scheduleReminderNotifications(); }
+async function scheduleAll() { await scheduleClassNotifications(); await schedulePunchNotifications(); await scheduleReminderNotifications(); await scheduleDutyNotifications(); }
 
 // ---------------- "Upload routine" placeholder with blurred background ----------------
 function needRoutine(part) {
@@ -1503,6 +1664,7 @@ const HELP = {
   note: ['Note', 'An optional note for today (saved automatically). Shown in Days and Report.'],
   holidays: ['Holiday list', 'Add holidays once (e.g. from the academic calendar). Those days automatically become holidays: no punch needed, no class reminders.<br><br>Add one date or a range (Semester break), or paste many lines at once like <i>16 Dec 2026 Govt holiday</i>.'],
   dayByDay: ['Day by day', 'Every day of the selected period with punch in–out time, leave/holiday and hours. Tap a row to edit that day. <b>CSV</b> exports the table (opens in Excel/Sheets).'],
+  invig: ['Exam duty (invigilation)', 'Turn on to get a <b>Duty</b> tab. Upload the invigilator list (Excel or PDF) — and the faculty list if it is separate. You see your duties (date, time, room, Chief Invigilator, who is with you), can search by date, room or teacher, see the CI list, add your duties to the calendar and get reminders 9 PM the evening before and 1 hour before.'],
   balance: ['Balance', '<b>Extra / Still needed in this range</b> = worked − required for the whole selected range.<br>For the current range, <b>Balance as of (date)</b> compares only the days up to that date.'],
   periods: ['Report period', '<b>Weekly</b> = current week (starts the day after your weekend). <b>Monthly</b> = 26 → 25. <b>26–05 / 06–15 / 16–25</b> = 10-day blocks. <b>Manual</b> = choose any dates. ‹ › moves to the previous / next period.'],
   countAll: ['Count all days', 'Off: leave, holiday and weekend are left out — they have no target and add no hours.<br>On: those days are counted as a full working day (e.g. 6h) in both done and required hours.'],
@@ -1542,6 +1704,12 @@ document.addEventListener('click', async e => {
     case 'punch': return punch();
     case 'setStatus': return setStatus(el.dataset.s);
     case 'perms': return permissionsScreen(false);
+    case 'dutyUpload': return uploadDuty('duty');
+    case 'dutyFac': return uploadDuty('fac');
+    case 'dutyView': dutyView = el.dataset.v; return renderDuty();
+    case 'dutyDate': dutyDate = el.dataset.d; return renderDuty();
+    case 'dutyCal': return dutyCalAdd();
+    case 'dutyCalRemove': { await safe(() => NT.removeCalendarEvents({ ids: S.invigCalIds })); S.invigCalIds = []; save(); renderDuty(); return toast('Removed'); }
     case 'shareApp': return shareApp();
     case 'openSite': return openExternal('https://shovon-mandal.github.io/');
     case 'goSettings': closeModal(); return go('settings');
