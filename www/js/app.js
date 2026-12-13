@@ -55,7 +55,7 @@ const DEFAULT_SCHEDULE = { 0: ['08:30', '14:30'], 1: ['08:30', '14:30'], 2: ['08
 const DEFAULTS = {
   settings: {
     name: '', initial: '', weekend: [1], weeklyHours: 36, cycleStart: 26, cycleEnd: 25,
-    weekStartMode: 'auto', weekStart: 2, schedule: DEFAULT_SCHEDULE, theme: 'auto', countAll: true,
+    weekStartMode: 'auto', weekStart: 2, schedule: DEFAULT_SCHEDULE, theme: 'auto', countAll: false,
     notifyClass: true, notifyMins: [5, 2], notifyPunch: true, remMins: 5, invigOn: true, invigNotify: true, classesOn: true, showPct: false, balKind: 'month', targetFromSchedule: false, nightSummary: true, nightTime: '21:00', dayTargets: {}, progressShow: { today: true, week: true, seg: true, month: true }, contactGroup: 'NUBTK', semester: '', semesterEnd: '',
     autoBackup: true, backupTime: '23:00',
   },
@@ -85,7 +85,7 @@ function normalize(d) {
   out.settings.schedule = { ...DEFAULT_SCHEDULE, ...(out.settings.schedule || {}) };
   out.settings.progressShow = { ...DEFAULTS.settings.progressShow, ...(out.settings.progressShow || {}) };
   out.settings.dayTargets = out.settings.dayTargets || {};
-  if (!out.settings.countAllDefault) { out.settings.countAllDefault = true; out.settings.countAll = true; } // office counts weekend/leave/holiday as a full day
+  if (!out.settings.countAllOff2) { out.settings.countAllOff2 = true; out.settings.countAllDefault = true; out.settings.countAll = false; } // default: weekends not counted (option to turn on)
   if (!out.settings.target6fix) { out.settings.target6fix = true; out.settings.targetFromSchedule = false; out.settings.dayTargets = {}; } // targets back to weekly ÷ working days
   if (!out.settings.invigDefault2) { out.settings.invigOn = true; out.settings.invigDefault2 = true; } // duty tab is on by default (one-time switch-on)
   out.meta = { ...DEFAULTS.meta, ...(d.meta || {}) };
@@ -1875,9 +1875,9 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
-  { id: 1, date: '13 Dec 2026', items: [
+  { id: 2, date: '13 Dec 2026', items: [
     '🧮 Fixed hour calculation: the daily target comes from your office hours (36h/week ÷ 6 = 6h). Office start/end time no longer changes it.',
-    '📅 Weekends, leave and holidays now count as 6h by default (like the office): 10 days = 60h, a 30-day month = 180h. Turn off "Count all days" in Report/Settings to see worked hours only.',
+    '📅 By default weekends/leave/holidays are not counted: 10 days with 2 weekends = 48h. Turn on "Count all days" (Report or Settings) to count them as 6h each — then 10 days = 60h, a 30-day month = 180h.',
     '⏱ Minutes are counted like Work Log (no rounding up), so totals match exactly.',
     '⚖️ "Balance till today" on Today with Week / 10 days / Month — shows how much you are behind/ahead and your average per day vs the 6h needed.',
     '👥 Teachers list inside Exam Duty, shared with Classes.',
