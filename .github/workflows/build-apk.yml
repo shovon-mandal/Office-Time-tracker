@@ -25,6 +25,27 @@ jobs:
           java-version: 17
           cache: gradle
 
+      - name: Use Maven Central mirror (avoid 429 rate limits)
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/mirror.gradle <<'EOG'
+          def MIRROR = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          def addMirror = { RepositoryHandler repos ->
+            if (!repos.findByName('gcsMavenCentral')) {
+              def m = repos.maven { name = 'gcsMavenCentral'; url = MIRROR }
+              repos.remove(m); repos.addFirst(m)
+            }
+          }
+          settingsEvaluated { settings ->
+            addMirror(settings.pluginManagement.repositories)
+          }
+          allprojects {
+            addMirror(buildscript.repositories)
+            addMirror(repositories)
+          }
+          EOG
+          cat ~/.gradle/init.d/mirror.gradle
+
       - name: Install JS deps
         run: npm ci || npm install
 
