@@ -884,6 +884,7 @@ function renderSettings() {
     <button class="btn sm bad" data-act="resetAll">Delete all data</button>
   </div>
   <div class="card"><h3><span>App ${ib('app')}</span></h3>
+    <div class="welcomebox" style="margin-bottom:10px"><div>📴 <b>Works fully offline, only on this phone.</b></div><div>🔒 Your data is stored only on this phone. Keep the backup file safe to move it to a new phone.</div></div>
     <div class="row between"><span class="muted small" id="verTxt">Version …</span><button class="btn sm" data-act="checkUpdate">Check for update</button></div>
     ${S.meta.updateInfo ? `<div class="muted small" style="margin-top:6px">Last check ${new Date(S.meta.updateInfo.at).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}: ${S.meta.updateInfo.err ? `<span style="color:var(--bad)">failed — ${esc(S.meta.updateInfo.err)}</span>` : `latest is <b>${esc(S.meta.updateInfo.latest || '?')}</b>${S.meta.update ? ' — <b>update available</b>' : ' — you are up to date ✓'}`}</div>` : ''}
     <p class="muted small">New versions are built automatically from the GitHub repo. Updating keeps your data.</p>
@@ -1600,7 +1601,7 @@ async function dial(num) {
 
 // ---------------- Onboarding ----------------
 function onboarding() {
-  openModal(`<h2>👋 Welcome</h2><p class="muted small">No login needed — all data stays on your phone.</p>
+  openModal(`<h2>👋 Welcome</h2><div class="welcomebox" style="margin:6px 0 4px"><div>📴 <b>Works fully offline, only on this phone.</b></div><div>🔒 No login. All your data stays on this phone — nothing is uploaded. Internet is only used to check for updates.</div></div>
     <label class="lbl">Your name</label><input id="obName" placeholder="e.g. Shovon Mandal">
     <label class="lbl">Initial in routine (optional)</label><input id="obIni" placeholder="e.g. SM">
     <label class="lbl">Office hours per week</label><input type="number" id="obW" value="36">
