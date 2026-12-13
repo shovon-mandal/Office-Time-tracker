@@ -48,7 +48,7 @@ const DEFAULTS = {
   settings: {
     name: '', initial: '', weekend: [1], weeklyHours: 36, cycleStart: 26, cycleEnd: 25,
     weekStartMode: 'auto', weekStart: 2, schedule: DEFAULT_SCHEDULE, theme: 'auto', countAll: false,
-    notifyClass: true, notifyMins: [5, 2], notifyPunch: true, remMins: 5, invigOn: true, invigNotify: true, classesOn: true, dayTargets: {}, progressShow: { today: true, week: true, seg: true, month: true }, contactGroup: 'NUBTK', semester: '', semesterEnd: '',
+    notifyClass: true, notifyMins: [5, 2], notifyPunch: true, remMins: 5, invigOn: true, invigNotify: true, classesOn: true, nightSummary: true, nightTime: '21:00', dayTargets: {}, progressShow: { today: true, week: true, seg: true, month: true }, contactGroup: 'NUBTK', semester: '', semesterEnd: '',
     autoBackup: true, backupTime: '23:00',
   },
   days: {},          // 'YYYY-MM-DD' -> { status, reason, note, in, out, outs:[{at,type,when}], ins:[...] }
@@ -310,7 +310,10 @@ function render() {
 function header(title, sub) { $('#hdrTitle').textContent = title; $('#hdrSub').textContent = sub || ''; }
 
 // ---- HOME ----
+let homeView = 'today';
+const daySwitch = () => `<div class="seg" style="margin-bottom:10px"><button class="chip ${homeView === 'today' ? 'on' : ''}" data-act="homeView" data-v="today">Today</button><button class="chip ${homeView === 'next' ? 'on' : ''}" data-act="homeView" data-v="next">Next day →</button></div>`;
 function renderHome() {
+  if (homeView === 'next') return renderNextDay();
   const now = new Date(), k = dkey(now), type = dayType(k), rec = S.days[k] || {};
   header('Today', fmtDL(now));
   const sch = st().schedule[now.getDay()] || [];
@@ -323,7 +326,7 @@ function renderHome() {
   const banner = !st().name ? `<div class="banner">👋 Set your name / initial in Settings — your classes will load from the routine automatically.</div>` : '';
   const upd = S.meta.update;
   const updBanner = '' && upd ? `<div class="banner" style="background:var(--primary-soft);color:var(--primary);display:flex;align-items:center;gap:8px"><span class="grow">🆕 New version <b>${esc(upd.tag)}</b> available</span><button class="btn sm primary" data-act="doUpdate">Update</button></div>` : '';
-  view.innerHTML = `${updBanner}${banner}
+  view.innerHTML = `${daySwitch()}${updBanner}${banner}
   <div class="card punch" style="position:relative">
     <div style="position:absolute;right:12px;top:12px">${ib('punch')}</div>
     <div class="preset">
@@ -347,6 +350,7 @@ function renderHome() {
       <button class="btn sm" data-act="editDay" data-k="${k}">✎ Edit time</button></div>${S.active ? '' : outHistoryHTML(rec)}` : ''}
   </div>
 
+  ${upcomingCard()}
   <div class="card">
     <h3><span>Progress ${ib('progress')}</span><span class="sub">${st().countAll ? 'Count-all mode' : 'Leave/weekend excluded'}</span></h3>
     <div class="chips">${[['today', 'Today'], ['week', 'Week'], ['seg', '10 days'], ['month', 'Month']].map(([k2, l]) => `<button class="chip sm ${st().progressShow[k2] ? 'on' : ''}" data-act="togProg" data-p="${k2}">${l}</button>`).join('')}</div>
@@ -895,11 +899,13 @@ function renderSettings() {
   <div class="card"><h3><span>Features ${ib('invig')}</span></h3>
     <div class="switch"><span><b>📚 Classes</b><br><span class="muted small">Class routine tab, class reminders, CR/ACR</span></span><input type="checkbox" id="sClassesOn" ${s.classesOn !== false ? 'checked' : ''}></div>
     <div class="switch"><span><b>📝 Exam duty (invigilation)</b><br><span class="muted small">Exam Duty tab — upload the invigilator list and see your exam duties</span></span><input type="checkbox" id="sInvig" ${s.invigOn ? 'checked' : ''}></div>
-    ${s.invigOn ? `<div class="switch"><span><b>Duty reminders</b><br><span class="muted small">9 PM the evening before, then 1 hour, 15 min and 1 min before</span></span><input type="checkbox" id="sInvigN" ${s.invigNotify ? 'checked' : ''}></div>` : ''}
+    ${s.invigOn ? `<div class="switch"><span><b>Duty reminders</b><br><span class="muted small">1 hour, 15 min and 1 min before (the evening before is in the 9 PM summary)</span></span><input type="checkbox" id="sInvigN" ${s.invigNotify ? 'checked' : ''}></div>` : ''}
   </div>
   <div class="card"><h3><span>Holiday list ${ib('holidays')}</span><span class="sub">${S.holidays.length} saved</span></h3><button class="btn block" data-act="holidays">📅 Manage holiday list</button></div>
   <div class="card"><h3><span>Permissions</span></h3><p class="muted small" style="margin-top:0">See which permissions are given and allow the missing ones.</p><button class="btn block" data-act="perms">🔐 Check app permissions</button></div>
   <div class="card"><h3><span>Notifications ${ib('notifications')}</span></h3>
+    <div class="switch"><span><b>🌙 Night-before summary</b><br><span class="muted small">One notification with tomorrow's office time, classes, exam duties and reminders</span></span><input type="checkbox" id="sNight" ${s.nightSummary ? 'checked' : ''}></div>
+    ${s.nightSummary ? `<div class="row" style="margin-bottom:8px"><span class="grow small"><b>Summary time</b></span><input type="time" id="sNightT" value="${esc(s.nightTime || '21:00')}" style="width:140px"></div>` : ''}
     <div class="switch"><span><b>Class reminders</b> ${ib('classNotif')}<br><span class="muted small">Room → Section → Time → Course</span></span><input type="checkbox" id="sNC" ${s.notifyClass ? 'checked' : ''}></div>
     <label class="lbl">Minutes before class (comma separated)</label><input id="sNM" value="${s.notifyMins.join(', ')}">
     <div class="switch"><span><b>Punch reminders</b><br><span class="muted small">Punch-in reminder at office start + target complete alert</span></span><input type="checkbox" id="sNP" ${s.notifyPunch ? 'checked' : ''}></div>
@@ -954,6 +960,8 @@ function renderSettings() {
   bind('sNP', e => { s.notifyPunch = e.target.checked; save(); schedulePunchNotifications(); });
   bind('sGroup', e => { s.contactGroup = e.target.value.trim() || 'NUBTK'; save(); });
   bind('sInvig', e => { s.invigOn = e.target.checked; save(); render(); scheduleDutyNotifications(); toast(s.invigOn ? 'Exam Duty tab on' : 'Exam Duty tab off'); });
+  bind('sNight', e => { s.nightSummary = e.target.checked; save(); renderSettings(); scheduleAll(); });
+  bind('sNightT', e => { s.nightTime = e.target.value || '21:00'; save(); scheduleNightSummary(); toast(`Summary at ${m12(t2m(s.nightTime))}`); });
   bind('sClassesOn', e => { s.classesOn = e.target.checked; save(); render(); scheduleClassNotifications(); toast(s.classesOn ? 'Classes on' : 'Classes off'); });
   bind('sInvigN', e => { s.invigNotify = e.target.checked; save(); scheduleDutyNotifications(); });
   bind('sAB', e => { s.autoBackup = e.target.checked; save(); configureBackup(); });
@@ -1151,7 +1159,7 @@ function reminderForm(r) {
   $('#rSave').onclick = () => {
     const n = { ...r, title: $('#rTitle').value.trim(), date: $('#rDate').value, time: $('#rTime').value || '09:00', note: $('#rNote').value.trim() };
     if (!n.title || !n.date) return toast('Enter what and when');
-    S.reminders = S.reminders.filter(x => x.id !== r.id).concat(n); save(); closeModal(); render(); scheduleReminderNotifications();
+    S.reminders = S.reminders.filter(x => x.id !== r.id).concat(n); save(); closeModal(); render(); scheduleReminderNotifications(); scheduleNightSummary();
     toast('Reminder set ✓');
   };
 }
@@ -1163,7 +1171,7 @@ async function scheduleReminderNotifications() {
   for (const r of S.reminders) {
     if (r.done) continue;
     const at = remAt(r), d = new Date(at), whenTxt = `${DOW[d.getDay()]} ${fmtD(d)}, ${m12(d.getHours() * 60 + d.getMinutes())}`;
-    const before = [{ ms: 86400000, label: 'Tomorrow' }, { ms: (st().remMins || 5) * 60000, label: `In ${st().remMins || 5} min` }];
+    const before = [...(st().nightSummary ? [] : [{ ms: 86400000, label: 'Tomorrow' }]), { ms: (st().remMins || 5) * 60000, label: `In ${st().remMins || 5} min` }];
     for (const b of before) {
       const t = at - b.ms;
       if (t > now + 3000 && id < N_REM_BASE + 1990) list.push({ id: id++, title: `🔔 ${r.title}`, body: `${b.label} · ${whenTxt}${r.note ? '\n' + r.note : ''}`, schedule: { at: new Date(t), allowWhileIdle: true }, channelId: 'classes', smallIcon: 'ic_stat_notify' });
@@ -1351,6 +1359,92 @@ async function importOther() {
   draw();
 }
 
+// ---------------- NEXT DAY + 9 PM summary ----------------
+function dayPlan(date) {
+  const k = dkey(date), type = dayType(k), r = S.days[k] || {};
+  const sch = st().schedule[date.getDay()] || [];
+  const classes = st().classesOn !== false && (type === 'work' || r.present) ? classesOn(date) : [];
+  const duties = st().invigOn && S.invig && window.Parser ? myDuties().filter(d => d.date === k) : [];
+  const rems = S.reminders.filter(x => !x.done && x.date === k).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+  return { k, date, type, reason: reasonOf(k), sch, target: targetMin(k), classes, duties, rems };
+}
+function planLines(p) {
+  const L = [];
+  L.push(p.type === 'work' ? `🏢 Office ${p.sch[0] ? `${m12(t2m(p.sch[0]))}–${m12(t2m(p.sch[1]))}` : ''} · target ${hm(p.target)}` : `${p.type === 'weekend' ? '😊' : '🎉'} ${TYPE_LABEL[p.type]}${p.reason ? ' — ' + p.reason : ''}`);
+  if (p.classes.length) L.push(`📚 ${p.classes.length} class${p.classes.length > 1 ? 'es' : ''}: ` + p.classes.map(c => `${m12(c.start)} R${c.room} ${c.section}`).join(', '));
+  p.duties.forEach(d => L.push(`📝 Exam duty ${d.time || ''} Room ${d.room}${d.ci ? ' (CI)' : ''}`));
+  p.rems.forEach(x => L.push(`🔔 ${x.time ? m12(t2m(x.time)) + ' ' : ''}${x.title}`));
+  return L;
+}
+function nextDay() { return addDays(new Date(), 1); }
+async function renderNextDay() {
+  if (st().invigOn && S.invig && !window.Parser) await loadInvigParser();
+  const d = nextDay(), p = dayPlan(d);
+  header('Next day', fmtDL(d));
+  const nxtWork = p.type !== 'work' ? (() => { for (let i = 2; i < 10; i++) { const x = addDays(new Date(), i); if (dayType(dkey(x)) === 'work') return x; } })() : null;
+  view.innerHTML = `${daySwitch()}
+  <div class="card" style="text-align:center">
+    <div class="tb-title">${DOWL[d.getDay()]}</div><div class="muted">${fmtD(d)} ${d.getFullYear()}</div>
+    <div class="preset" style="margin-top:10px"><span class="pill ${p.type}">${TYPE_LABEL[p.type]}${p.reason ? ' · ' + esc(p.reason) : ''}</span>
+      ${p.type === 'work' && p.sch[0] ? `<span class="pill">🕘 ${m12(t2m(p.sch[0]))} – ${m12(t2m(p.sch[1]))}</span><span class="pill">🎯 ${hm(p.target)}</span>` : ''}</div>
+    ${p.type !== 'work' ? `<div class="muted small">No office tomorrow.${nxtWork ? ` Next working day: <b>${DOWL[nxtWork.getDay()]}, ${fmtD(nxtWork)}</b>` : ''}</div>` : ''}
+  </div>
+  ${st().classesOn !== false ? `<div class="card"><h3><span>📚 Classes</span><span class="sub">${p.classes.length}</span></h3>${p.classes.length ? p.classes.map(c => classCard(c)).join('') : S.classes.length ? '<div class="empty">No classes 🎉</div>' : needRoutine('classes')}</div>` : ''}
+  ${st().invigOn ? `<div class="card"><h3><span>📝 Exam duty</span><span class="sub">${p.duties.length}</span></h3>${p.duties.length ? p.duties.map(x => dutyCard(x)).join('') + '<div class="srcnote" style="border-color:var(--warn);color:var(--warn)">⚠️ Match with the main officially shared invigilator list.</div>' : `<div class="empty">${S.invig ? 'No exam duty 🎉' : 'Invigilator list not uploaded'}</div>`}</div>` : ''}
+  <div class="card"><h3><span>🔔 Reminders</span><span class="sub">${p.rems.length}</span></h3>${p.rems.length ? p.rems.map(reminderRow).join('') : '<div class="empty">No reminders</div>'}<button class="btn sm" data-act="addRem" style="margin-top:6px">＋ Add reminder</button></div>
+  ${st().nightSummary ? `<div class="muted small" style="text-align:center">🌙 You get all of this in one notification at ${m12(t2m(st().nightTime || '21:00'))} tonight.</div>` : ''}`;
+}
+// "Upcoming" — the next things from now (classes, exam duties, reminders, holidays)
+let upOpen = false;
+function upcomingItems(days = 14) {
+  const now = Date.now(), out = [];
+  for (let i = 0; i <= days; i++) {
+    const d = addDays(new Date(), i), k = dkey(d), p = dayPlan(d), base = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    if (i > 0 && (p.type === 'holiday' || p.type === 'cl' || p.type === 'ml')) out.push({ at: base, icon: p.type === 'holiday' ? '🎉' : '🏖', title: `${TYPE_LABEL[p.type]}${p.reason ? ' — ' + p.reason : ''}`, sub: 'All day' });
+    p.classes.forEach(c => out.push({ at: base + c.start * 60000, end: base + c.end * 60000, icon: '📚', title: `Room ${c.room} · Sec ${c.section}`, sub: `${m12(c.start)} · ${c.course}` }));
+    p.duties.forEach(x => out.push({ at: base + (x.start || 540) * 60000, end: base + (x.end || 600) * 60000, icon: '📝', title: `Exam duty · Room ${x.room}${x.ci ? ' (CI)' : ''}`, sub: `${x.time || ''}${x.with && x.with.length ? ' · with ' + x.with.join(', ') : ''}` }));
+    p.rems.forEach(x => out.push({ at: base + (t2m(x.time || '09:00')) * 60000, icon: '🔔', title: x.title, sub: `${x.time ? m12(t2m(x.time)) : ''}${x.note ? ' · ' + x.note : ''}` }));
+  }
+  return out.filter(x => (x.end || x.at + 60000) > now).sort((a, b) => a.at - b.at);
+}
+function whenLabel(at) {
+  const d = new Date(at), k = dkey(d), t = todayKey(), tm = dkey(addDays(new Date(), 1));
+  const left = at - Date.now();
+  if (left <= 0) return 'Now';
+  if (k === t) return left < 3600000 ? `In ${Math.round(left / 60000)} min` : `Today, in ${hm(left / 60000)}`;
+  if (k === tm) return 'Tomorrow';
+  return `${DOW[d.getDay()]}, ${fmtD(d)}`;
+}
+function upcomingCard() {
+  if (st().invigOn && S.invig && !window.Parser) { loadInvigParser().then(() => { if (tab === 'home' && homeView === 'today') renderHome(); }); }
+  const items = upcomingItems();
+  const row = (x, big) => `<div class="li" style="${big ? 'padding:4px 0 8px' : ''}"><div class="avatar" style="${big ? 'width:46px;height:46px;font-size:22px' : 'font-size:18px'}">${x.icon}</div><div class="grow"><b style="${big ? 'font-size:16px' : ''}">${esc(x.title)}</b><span>${esc(x.sub)}</span></div><span class="pill ${x.at - Date.now() < 3600000 ? 'ok' : ''}" style="white-space:nowrap">${whenLabel(x.at)}</span></div>`;
+  if (!items.length) return `<div class="card"><h3><span>⏭ Upcoming</span></h3><div class="empty">Nothing coming up in the next 2 weeks 🎉</div></div>`;
+  const more = items.slice(1, 11);
+  return `<div class="card"><h3><span>⏭ Upcoming</span><span class="sub">${items.length > 10 ? '10+' : items.length} item${items.length > 1 ? 's' : ''}</span></h3>
+    ${row(items[0], true)}
+    ${more.length ? (upOpen ? more.map(x => row(x)).join('') + '<button class="btn sm ghost" data-act="upToggle">Show less ▲</button>' : `<button class="btn sm" data-act="upToggle">+${more.length} more ▼</button>`) : ''}
+  </div>`;
+}
+const N_NIGHT_BASE = 8000;
+async function scheduleNightSummary() {
+  if (!isNative || !LN) return;
+  const perm = await safe(() => LN.checkPermissions()); if (!perm || perm.display !== 'granted') return;
+  await cancelRange(N_NIGHT_BASE, N_NIGHT_BASE + 20);
+  if (!st().nightSummary) return;
+  if (st().invigOn && S.invig) await safe(() => loadInvigParser());
+  const [h, m] = (st().nightTime || '21:00').split(':').map(Number); const list = [];
+  for (let i = 0; i < 10; i++) {
+    const eve = addDays(new Date(), i), at = new Date(eve.getFullYear(), eve.getMonth(), eve.getDate(), h || 21, m || 0);
+    if (at.getTime() <= Date.now() + 3000) continue;
+    const p = dayPlan(addDays(eve, 1));
+    if (p.type !== 'work' && !p.classes.length && !p.duties.length && !p.rems.length) continue;
+    const L = planLines(p);
+    list.push({ id: N_NIGHT_BASE + i, title: `🌙 Tomorrow · ${DOW[p.date.getDay()]}, ${fmtD(p.date)}`, body: L.join('\n'), largeBody: L.join('\n'), summaryText: 'Next day plan', schedule: { at, allowWhileIdle: true }, channelId: 'classes', smallIcon: 'ic_stat_notify' });
+  }
+  if (list.length) await safe(() => LN.schedule({ notifications: list }));
+}
+
 // ---------------- EXAM DUTY (invigilation) ----------------
 let dutyView = 'mine', dutyQuery = '', dutyDate = '';
 const loadInvigParser = () => loadScript('js/invig-parser.js', 'Parser');
@@ -1505,7 +1599,7 @@ async function scheduleDutyNotifications() {
     if (start < now) continue;
     const eve = new Date(day.getFullYear(), day.getMonth(), day.getDate() - 1, 21, 0).getTime();
     const body = `${dutyDateLbl(d)} · ${d.time || ''} · ${d.ci ? 'Chief Invigilator' : 'Invigilator'}${d.with && d.with.length ? ' · with ' + d.with.join(', ') : ''}`;
-    for (const [at, when] of [[eve, 'Tomorrow'], [start - 3600000, 'In 1 hour'], [start - 15 * 60000, 'In 15 minutes'], [start - 60000, 'Starts in 1 minute']]) {
+    for (const [at, when] of [...(st().nightSummary ? [] : [[eve, 'Tomorrow']]), [start - 3600000, 'In 1 hour'], [start - 15 * 60000, 'In 15 minutes'], [start - 60000, 'Starts in 1 minute']]) {
       if (at > now + 3000 && id < N_DUTY_BASE + 890) list.push({ id: id++, title: `📝 Exam duty — Room ${d.room}`, body: `${when}: ${body}`, schedule: { at: new Date(at), allowWhileIdle: true }, channelId: 'classes', smallIcon: 'ic_stat_notify' });
     }
   }
@@ -1624,7 +1718,7 @@ async function setupChannels() {
   await safe(() => LN.createChannel({ id: 'classes', name: 'Class reminders', importance: 5, vibration: true, visibility: 1 }));
   await safe(() => LN.createChannel({ id: 'timer', name: 'Office timer', importance: 3, vibration: false, visibility: 1 }));
 }
-async function scheduleAll() { await scheduleClassNotifications(); await schedulePunchNotifications(); await scheduleReminderNotifications(); await scheduleDutyNotifications(); }
+async function scheduleAll() { await scheduleClassNotifications(); await schedulePunchNotifications(); await scheduleReminderNotifications(); await scheduleDutyNotifications(); await scheduleNightSummary(); }
 
 // ---------------- "Upload routine" placeholder with blurred background ----------------
 function needRoutine(part) {
@@ -1749,6 +1843,8 @@ document.addEventListener('click', async e => {
     case 'setStatus': return setStatus(el.dataset.s);
     case 'perms': return permissionsScreen(false);
     case 'dutyUpload': return uploadDuty('duty');
+    case 'upToggle': upOpen = !upOpen; return renderHome();
+    case 'homeView': homeView = el.dataset.v; window.scrollTo(0, 0); return renderHome();
     case 'toggleEdit': editMode[el.dataset.k] = !editMode[el.dataset.k]; return render();
     case 'editDuty': return dutyForm(el.dataset.id);
     case 'addDuty': return dutyForm(null);
