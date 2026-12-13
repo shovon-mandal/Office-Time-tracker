@@ -434,6 +434,8 @@ setInterval(() => tick(false), 1000);
 async function punch() {
   const now = Date.now(), k = todayKey(), r = dayRec(k);
   if (S.active) {
+    const ak0 = dkey(new Date(S.active.in)), w0 = (now - S.active.in) / 60000, t0 = targetMin(ak0), d0 = w0 - t0;
+    if (!(await confirmBox('Punch out now?', `Punch out at <b>${ts12(now)}</b> (in at ${ts12(S.active.in)}).<br>Worked <b>${hm(w0)}</b>${t0 ? ` · ${d0 >= 0 ? `<span style="color:var(--ok)">+${hm(d0)} extra</span>` : `<span style="color:var(--warn)">${hm(-d0)} still left</span>`}` : ''}.`, 'Yes, punch out'))) return;
     const ak = dkey(new Date(S.active.in)), ar = dayRec(ak);
     ar.in = S.active.in; ar.out = now; ar.outs = [...(ar.outs || []), { at: now, type: 'punch' }];
     S.active = null; save();
