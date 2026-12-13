@@ -340,7 +340,7 @@ function renderHome() {
 
   <div class="card">
     <h3><span>Today's classes ${ib('todayClasses')}</span><span class="sub">${todays.length} class${todays.length === 1 ? '' : 'es'}</span></h3>
-    ${todays.length ? todays.map((c, i) => classCard(c, { today: true, next: i === nextIdx })).join('') : `<div class="empty">${S.classes.length ? 'No classes today 🎉' : 'Upload a routine PDF (Classes tab)'}</div>`}
+    ${todays.length ? todays.map((c, i) => classCard(c, { today: true, next: i === nextIdx })).join('') : S.classes.length ? '<div class="empty">No classes today 🎉</div>' : needRoutine('classes')}
     ${nx && !(dkey(nx.date) === k) ? `<div class="daytitle">Next class · ${DOWL[nx.date.getDay()]} ${fmtD(nx.date)}</div>${classCard(nx.c)}` : ''}
   </div>
 
@@ -624,12 +624,12 @@ function renderClasses() {
   </div>
   <div class="card">
     <h3><span>My weekly routine ${ib('routine')}</span><span class="sub">${S.classes.length} classes</span></h3>
-    ${byDay.length ? byDay.map(x => `<div class="daytitle">${DOWL[x.d]}</div>${x.list.map(c => classCard(c, { edit: true })).join('')}`).join('') : '<div class="empty">No classes yet</div>'}
+    ${byDay.length ? byDay.map(x => `<div class="daytitle">${DOWL[x.d]}</div>${x.list.map(c => classCard(c, { edit: true })).join('')}`).join('') : needRoutine('classes')}
   </div>
   <div class="card"><h3><span>CR / ACR ${ib('crs')}</span><span class="sub">${updTxt('crs')}</span></h3>
     <div class="chips" style="margin-bottom:6px"><button class="chip sm ${!crAll ? 'on' : ''}" data-act="crMode" data-v="0">My sections</button><button class="chip sm ${crAll ? 'on' : ''}" data-act="crMode" data-v="1">All sections (${crs.length})</button></div>
     ${bulkBar('cr', visCR.length)}
-    ${visCR.map(c => personRow(`${c.role} · ${c.program} ${c.section}`, c.name || c.role, c.phone, 'cr', c.id)).join('') || '<div class="empty">No CR/ACR</div>'}
+    ${visCR.map(c => personRow(`${c.role} · ${c.program} ${c.section}`, c.name || c.role, c.phone, 'cr', c.id)).join('') || (crs.length ? '<div class="empty">No CR/ACR for your sections</div>' : needRoutine('crs'))}
     <div class="grid2" style="margin-top:8px"><button class="btn sm" data-act="addPerson" data-kind="cr">＋ Add CR/ACR</button><button class="btn sm" data-act="uploadPdf" data-part="crs">📄 Upload CR/ACR list</button></div>
   </div>
   <div class="card">
@@ -637,7 +637,7 @@ function renderClasses() {
     ${R && R.faculty && R.faculty.length ? `<input id="facQ" placeholder="Search name / initial" value="${esc(facQuery)}">
     ${bulkBar('fac', fac.length)}
     <div style="margin-top:6px">${fac.map(f => personRow(`${f.initial || '—'} · ${f.designation || ''}${f.subject ? ' · ' + f.subject : ''}`, f.name, f.phone, 'fac', f.id, f.initial)).join('')}</div>
-` : '<div class="empty">Upload a teacher list or add manually</div>'}
+` : needRoutine('faculty')}
     <div class="grid2" style="margin-top:8px"><button class="btn sm" data-act="addPerson" data-kind="fac">＋ Add teacher</button><button class="btn sm" data-act="uploadPdf" data-part="faculty">📄 Upload teacher list</button></div>
   </div>
   ${S.calendarIds.length ? `<div class="card"><div class="row between"><span class="muted small">${S.calendarIds.length} class events in your calendar</span><button class="btn sm" data-act="calRemove">Remove from Calendar</button></div></div>` : ''}`;
@@ -1392,6 +1392,17 @@ async function setupChannels() {
 }
 async function scheduleAll() { await scheduleClassNotifications(); await schedulePunchNotifications(); await scheduleReminderNotifications(); }
 
+// ---------------- "Upload routine" placeholder with blurred background ----------------
+function needRoutine(part) {
+  const hasRoutine = S.routine && S.routine.classes && S.routine.classes.length;
+  const noInitial = part === 'classes' && hasRoutine && !st().initial;
+  const title = noInitial ? 'Select yourself to see your classes' : part === 'crs' ? 'To see CR / ACR numbers, please upload the CR / ACR list' : part === 'faculty' ? 'To see the teacher list, please upload it' : 'To get your class routine, please upload the routine PDF';
+  const btn = noInitial ? '<button class="btn sm primary" data-act="goSettings">Choose teacher (Settings)</button>' : `<button class="btn sm primary" data-act="uploadPdf"${part !== 'classes' ? ` data-part="${part}"` : ''}>📄 Upload ${part === 'crs' ? 'CR / ACR list' : part === 'faculty' ? 'teacher list' : 'routine PDF'}</button>`;
+  const fake = [1, 2, 3].map(i => `<div class="cls" style="margin-bottom:6px"><div class="room"><b>${200 + i * 3}</b><span>Room</span></div><div class="info"><div class="l1">Sec ${i}A · ${8 + i}:30 AM</div><div class="l2">CSE 21${i}0 · ${8 + i}:30–${9 + i}:30</div></div></div>`).join('');
+  return `<div class="needbox"><div class="needghost">${fake}</div><div class="needover"><div style="font-size:26px">📄</div><b>${title}</b>
+    <span class="small muted">${noInitial ? 'Settings → Profile → Select teacher from routine' : 'Classes tab → Upload PDF. Works offline — the PDF is read on your phone.'}</span>${btn}</div></div>`;
+}
+
 // ---------------- Permissions checklist ----------------
 async function permState() {
   const r = { notif: false, exact: true, battery: true, calendar: false, contacts: false, maker: '' };
@@ -1412,7 +1423,17 @@ async function permissionsScreen(first) {
   const s = await permState();
   const allNeeded = s.notif && s.exact;
   const miui = /xiaomi|redmi|poco|oppo|realme|vivo|oneplus|huawei|honor|infinix|tecno|itel/.test(s.maker);
-  openModal(`<h2>${first ? '👋 Allow a few permissions' : 'App permissions'}</h2>
+  const hasClasses = S.classes.length > 0;
+  openModal(`${first ? `<div class="welcomebox">
+      <div>📴 <b>This app works offline on your phone.</b> Internet is only needed to check for updates.</div>
+      <div>🔒 <b>All your data is stored on your phone</b> — no login, nothing is uploaded.</div>
+      <div style="margin-top:6px"><b>To get all features:</b></div>
+      <div>• ${hasClasses ? '✓ Class routine is loaded.' : 'Upload your <b>class routine PDF</b> to get classes, reminders and CR/ACR numbers.'}</div>
+      ${hasClasses ? '' : '<button class="btn sm primary" data-act="welcomeRoutine">📄 Upload routine PDF</button>'}
+      <div>• Used another app before (like <b>Work Log</b>)? Import its backup / database to get all your previous data.</div>
+      <button class="btn sm" data-act="welcomeImport">📥 Import previous data</button>
+    </div>` : ''}
+    <h2>${first ? '👋 Allow a few permissions' : 'App permissions'}</h2>
     <p class="muted small">${isNative ? 'Tap each one that is not ✓. You can change these later in Settings → Permissions.' : 'Permissions are only used in the Android app.'}</p>
     ${PERMS.map(([k, t, lvl, why]) => `<div class="li"><div class="grow"><b>${t} <span class="pill ${lvl === 'Needed' ? 'cl' : lvl === 'Recommended' ? 'holiday' : ''}" style="padding:2px 7px;font-size:10px">${lvl}</span></b><span>${why}</span></div>
       ${s[k] ? '<span class="pill ok">✓</span>' : `<button class="btn sm primary" data-perm="${k}">Allow</button>`}</div>`).join('')}
@@ -1473,6 +1494,9 @@ document.addEventListener('click', async e => {
     case 'punch': return punch();
     case 'setStatus': return setStatus(el.dataset.s);
     case 'perms': return permissionsScreen(false);
+    case 'goSettings': closeModal(); return go('settings');
+    case 'welcomeRoutine': closeModal(); go('classes'); return uploadPdf();
+    case 'welcomeImport': closeModal(); go('settings'); return importOther();
     case 'useSchTotal': { st().weeklyHours = +(weekTotalMin() / 60).toFixed(2); save(); renderSettings(); return toast(`Weekly office hours = ${hm(weekTotalMin())}`); }
     case 'help': e.stopPropagation(); return showHelp(el.dataset.k);
     case 'present': { dayRec(todayKey()).present = true; save(); renderHome(); return toast('Marked present — you can punch in'); }
@@ -1621,4 +1645,4 @@ async function boot() {
 boot();
 
 // expose for debugging / tests
-window.OTT = { get S() { return S; }, summarize, cycleOf, weekOf, segOf, dailyMin, normalize, setState: d => { S = normalize(d); save(); render(); } };
+window.OTT = { get S() { return S; }, permissionsScreen, summarize, cycleOf, weekOf, segOf, dailyMin, normalize, setState: d => { S = normalize(d); save(); render(); } };
