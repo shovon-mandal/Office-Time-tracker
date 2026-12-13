@@ -195,3 +195,6 @@ input[data-upper] { text-transform: uppercase; }
 .dlbox span { font-size: 12px; color: var(--muted); font-weight: 700; }
 .dlbox b { font-size: 22px; font-variant-numeric: tabular-nums; letter-spacing: -.3px; }
 .dlbox.minus b { color: var(--warn); } .dlbox.plus b { color: var(--ok); }
+.pill.ol { background: var(--cl-soft); color: var(--cl); border-color: transparent; }
+.chip.on.ol { background: var(--cl); }
+.cal .d.ol { background: var(--cl-soft); color: var(--cl); }

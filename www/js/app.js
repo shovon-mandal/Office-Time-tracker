@@ -67,7 +67,7 @@ const DEFAULT_SCHEDULE = { 0: ['08:30', '14:30'], 1: ['08:30', '14:30'], 2: ['08
 const DEFAULTS = {
   settings: {
     name: '', initial: '', weekend: [1], weeklyHours: 36, cycleStart: 26, cycleEnd: 25,
-    weekStartMode: 'auto', weekStart: 2, schedule: DEFAULT_SCHEDULE, theme: 'auto', countAll: false, countWeekend: false, countLeave: false, countHoliday: false,
+    weekStartMode: 'auto', weekStart: 2, schedule: DEFAULT_SCHEDULE, theme: 'auto', countAll: false, countWeekend: false, countLeave: false, countHoliday: false, leaveCL: 15, leaveML: 10, leaveStart: '12-25',
     notifyClass: true, notifyMins: [5, 2], notifyPunch: true, remMins: 5, invigOn: true, invigNotify: true, classesOn: true, showPct: false, balKind: 'month', targetFromSchedule: false, needHint: true, hintKind: 'seg', nightSummary: true, nightTime: '21:00', dayTargets: {}, progressShow: { today: true, week: true, seg: true, month: true }, contactGroup: 'NUBTK', semester: '', semesterEnd: '',
     autoBackup: true, backupTime: '23:00',
   },
@@ -146,8 +146,20 @@ function dayType(key) {
   return autoType(key);
 }
 function reasonOf(key) { const r = S.days[key]; if (r && r.reason) return r.reason; const h = dayType(key) === 'holiday' && holidayOf(key); return h ? h.name : ''; }
-const TYPE_LABEL = { work: 'Working day', weekend: 'Weekend 😊', cl: 'Casual Leave', ml: 'Medical Leave', holiday: 'Holiday' };
-const TYPE_SHORT = { work: 'Work', weekend: 'Weekend',  cl: 'CL', ml: 'ML', holiday: 'Hol' };
+const TYPE_LABEL = { work: 'Working day', weekend: 'Weekend 😊', cl: 'Casual Leave', ml: 'Medical Leave', ol: 'Other Leave', holiday: 'Holiday' };
+// leave year (default 25 Dec → 24 Dec) and leave counts
+function leaveYearOf(d) {
+  const [mm, dd] = String(st().leaveStart || '12-25').split('-').map(Number);
+  let st0 = new Date(d.getFullYear(), (mm || 12) - 1, dd || 25); if (d < st0) st0 = new Date(d.getFullYear() - 1, (mm || 12) - 1, dd || 25);
+  const en = new Date(st0.getFullYear() + 1, st0.getMonth(), st0.getDate() - 1); return { start: st0, end: en };
+}
+function leaveCount(type, start, end) { const a = dkey(start), b = dkey(end); return Object.keys(S.days).filter(k => k >= a && k <= b && S.days[k] && S.days[k].status === type).length; }
+function leaveInfo(d = new Date()) {
+  const y = leaveYearOf(d), m = cycleOf(d), q = { cl: +st().leaveCL || 0, ml: +st().leaveML || 0 }, o = {};
+  ['cl', 'ml', 'ol'].forEach(t => { o[t] = { year: leaveCount(t, y.start, y.end), month: leaveCount(t, m.start, m.end) }; if (q[t] != null) o[t].rem = q[t] - o[t].year; });
+  return o;
+}
+const TYPE_SHORT = { work: 'Work', weekend: 'Weekend',  cl: 'CL', ml: 'ML', ol: 'OL', holiday: 'Hol' };
 
 function recOf(key) { return S.days[key] || {}; }
 function workedMin(key, now = Date.now()) {
@@ -190,7 +202,7 @@ function needTodayMin(kind) {
 }
 const weekTotalMin = () => [0, 1, 2, 3, 4, 5, 6].filter(d => !st().weekend.includes(d)).reduce((a, d) => a + weekdayTarget(d), 0);
 // which off-days are counted as a full day (all off by default = only working days count)
-function countsAsDay(t) { const s0 = st(); return t === 'weekend' ? !!s0.countWeekend : (t === 'cl' || t === 'ml') ? !!s0.countLeave : t === 'holiday' ? !!s0.countHoliday : false; }
+function countsAsDay(t) { const s0 = st(); return t === 'weekend' ? !!s0.countWeekend : (t === 'cl' || t === 'ml' || t === 'ol') ? !!s0.countLeave : t === 'holiday' ? !!s0.countHoliday : false; }
 const anyCounted = () => !!(st().countWeekend || st().countLeave || st().countHoliday);
 function targetMin(key) {
   const t = dayType(key), r = S.days[key];
@@ -205,7 +217,7 @@ function creditMin(key, now) {
   return w;
 }
 function summarize(start, end, now = Date.now()) {
-  const res = { worked: 0, credit: 0, target: 0, targetToDate: 0, creditToDate: 0, days: [], counts: { work: 0, weekend: 0, cl: 0, ml: 0, holiday: 0 } };
+  const res = { worked: 0, credit: 0, target: 0, targetToDate: 0, creditToDate: 0, days: [], counts: { work: 0, weekend: 0, cl: 0, ml: 0, ol: 0, holiday: 0 } };
   const tk = todayKey();
   for (let d = new Date(start); d <= end; d = addDays(d, 1)) {
     const k = dkey(d), type = dayType(k), w = workedMin(k, now), c = creditMin(k, now), t = targetMin(k);
@@ -421,11 +433,14 @@ let homePick = null; // pending status choice on Today (saved only on Submit)
 function dayStatusPicker(k, status, rec) {
   if (!homePick || homePick.k !== k || homePick.base !== status + '|' + reasonOf(k)) homePick = { k, s: status, reason: reasonOf(k) || '', base: status + '|' + reasonOf(k) };
   const p = homePick, changed = p.s !== status || (p.reason || '') !== (reasonOf(k) || '');
-  const needReason = ['cl', 'ml', 'holiday'].includes(p.s);
+  const needReason = ['cl', 'ml', 'ol', 'holiday'].includes(p.s);
+  const LI = leaveInfo();
   const off = status !== 'work';
   return `<div style="text-align:left;margin:0 0 12px">
-    <div class="chips" style="justify-content:center;align-items:center">${ib('status')}${['work', 'cl', 'ml', 'holiday', 'weekend'].map(s => `<button class="chip ${s} ${p.s === s ? 'on' : ''}" data-act="pickStatus" data-s="${s}">${{ work: 'Working', cl: 'Casual Leave', ml: 'Medical Leave', holiday: 'Holiday', weekend: 'Weekend 😊' }[s]}</button>`).join('')}</div>
-    ${needReason ? `<input id="stReason" style="margin-top:8px" placeholder="${p.s === 'holiday' ? 'Reason (e.g. Semester break, Govt holiday)' : 'Reason (optional)'}" value="${esc(p.reason || '')}">
+    <div class="chips" style="justify-content:center;align-items:center">${ib('status')}${['work', 'cl', 'ml', 'ol', 'holiday', 'weekend'].map(s => `<button class="chip ${s} ${p.s === s ? 'on' : ''}" data-act="pickStatus" data-s="${s}">${{ work: 'Working', cl: 'Casual Leave', ml: 'Medical Leave', ol: 'Other Leave', holiday: 'Holiday', weekend: 'Weekend 😊' }[s]}${LI[s] && LI[s].rem != null ? ` <span class="small" style="opacity:.8">· rem ${LI[s].rem}</span>` : ''}</button>`).join('')}</div>
+    <div class="muted small" style="text-align:center;margin-top:6px">This month leave: CL ${LI.cl.month} · ML ${LI.ml.month} · Other ${LI.ol.month} &nbsp;|&nbsp; Year left: CL ${LI.cl.rem}/${+st().leaveCL || 0} · ML ${LI.ml.rem}/${+st().leaveML || 0}</div>
+    ${needReason ? `<input id="stReason" style="margin-top:8px" placeholder="${p.s === 'holiday' ? 'Reason (e.g. Semester break, Govt holiday)' : p.s === 'ol' ? 'Write the leave (e.g. Adjustment)' : 'Reason (optional)'}" value="${esc(p.reason || '')}">
+    ${p.s === 'ol' ? `<div class="chips" style="margin-top:6px">${['Adjustment', 'Duty leave', 'Earned leave'].map(x => `<button class="chip sm" data-act="pickReason" data-v="${x}">${x}</button>`).join('')}</div>` : ''}
     ${p.s === 'holiday' ? `<div class="chips" style="margin-top:6px">${['Semester break', 'Govt holiday', 'University holiday'].map(x => `<button class="chip sm" data-act="pickReason" data-v="${x}">${x}</button>`).join('')}</div>` : ''}` : ''}
     ${changed ? `<button class="btn primary block" style="margin-top:8px" data-act="submitStatus">✓ Submit — mark today as ${TYPE_LABEL[p.s]}</button>` : ''}
     ${off && !changed ? `<div class="muted small" style="margin-top:6px;text-align:center">${countsAsDay(status) ? `Counted as ${hm(dailyMin())} (turned on in Settings)` : `No target today · only working days are counted`}</div>` : ''}
@@ -565,7 +580,7 @@ function renderHistory() {
   <div class="card">
     ${progressHTML('This month', rangeLabel(cy), sum.credit, sum.target)}
     <div class="stats"><div class="stat"><div class="v">${sum.counts.work}</div><div class="k">Working days</div></div>
-    <div class="stat"><div class="v">${sum.counts.cl + sum.counts.ml}</div><div class="k">Leave (CL ${sum.counts.cl} · ML ${sum.counts.ml})</div></div>
+    <div class="stat"><div class="v">${sum.counts.cl + sum.counts.ml + sum.counts.ol}</div><div class="k">Leave (CL ${sum.counts.cl} · ML ${sum.counts.ml} · Other ${sum.counts.ol})</div></div>
     <div class="stat"><div class="v">${sum.counts.holiday}</div><div class="k">Holidays</div></div></div>
   </div>`;
 }
@@ -581,7 +596,7 @@ function editDay(k) {
   const draw = () => {
     openModal(`<h2>${fmtDL(d)}</h2><div class="muted small">${TYPE_LABEL[dayType(k)]} · target ${hm(targetMin(k))}</div>
     <label class="lbl">Status</label>
-    <div class="chips">${['work', 'cl', 'ml', 'holiday', 'weekend'].map(s => `<button class="chip ${s} ${status === s ? 'on' : ''}" data-st="${s}">${{ work: 'Working', cl: 'CL', ml: 'ML', holiday: 'Holiday', weekend: 'Weekend 😊' }[s]}</button>`).join('')}</div>
+    <div class="chips">${['work', 'cl', 'ml', 'ol', 'holiday', 'weekend'].map(s => `<button class="chip ${s} ${status === s ? 'on' : ''}" data-st="${s}">${{ work: 'Working', cl: 'CL', ml: 'ML', ol: 'Other', holiday: 'Holiday', weekend: 'Weekend 😊' }[s]}</button>`).join('')}</div>
     <label class="lbl">Reason / Holiday name</label><input id="edReason" value="${esc(reason)}" placeholder="optional">
     <div class="grid2"><div><label class="lbl">Punch in</label><input type="time" id="edIn" value="${vIn}"></div>
     <div><label class="lbl">Punch out ${isActive ? '(running)' : ''}</label><input type="time" id="edOut" value="${vOut}" ${isActive ? 'disabled' : ''}></div></div>
@@ -659,7 +674,7 @@ function renderReport() {
     </div>
     <div class="muted small" style="margin:8px 0 2px"><b>Count these days as ${hm(dailyMin())}</b> ${ib('countAll')} <span class="muted">(off = working days only)</span></div>
     <div class="switch"><span>😊 Weekend</span><input type="checkbox" data-cnt="countWeekend" ${st().countWeekend ? 'checked' : ''}></div>
-    <div class="switch"><span>🏖 Leave (CL / ML)</span><input type="checkbox" data-cnt="countLeave" ${st().countLeave ? 'checked' : ''}></div>
+    <div class="switch"><span>🏖 Leave (CL / ML / Other)</span><input type="checkbox" data-cnt="countLeave" ${st().countLeave ? 'checked' : ''}></div>
     <div class="switch"><span>🎉 Holiday</span><input type="checkbox" data-cnt="countHoliday" ${st().countHoliday ? 'checked' : ''}></div>
   </div>
   <div class="card">
@@ -671,7 +686,7 @@ function renderReport() {
       <div class="stat"><div class="v ${balDue >= 0 ? 'plus' : 'minus'}">${balDue >= 0 ? '+' : '−'}${hm(Math.abs(balDue))}</div><div class="k">Balance as of ${asOf}</div></div>` : ''}
       <div class="stat"><div class="v">${hm(avg)}</div><div class="k">Avg per day worked</div></div>
       <div class="stat"><div class="v">${sum.counts.work}</div><div class="k">Working days</div></div>
-      <div class="stat"><div class="v">${sum.counts.cl} / ${sum.counts.ml}</div><div class="k">Casual / Medical leave</div></div>
+      <div class="stat"><div class="v">${sum.counts.cl} / ${sum.counts.ml} / ${sum.counts.ol}</div><div class="k">Casual / Medical / Other leave</div></div>
       <div class="stat"><div class="v">${sum.counts.holiday} / ${sum.counts.weekend}</div><div class="k">Holidays / Weekends</div></div>
     </div>
     ${(() => { if (!ongoing) return ''; const needAll = Math.max(0, sum.target - sum.credit); const tdLeft = Math.max(0, targetMin(tk) - creditMin(tk)) > 0 ? 1 : 0; const dl = sum.days.filter(d => d.key > tk && d.target > 0).length + tdLeft;
@@ -981,8 +996,15 @@ function renderSettings() {
     <div class="switch"><span><b>Weeks stay inside the month</b><br><span class="muted small">First week = month start → weekend, last week ends on day ${s.cycleEnd}</span></span><input type="checkbox" id="sWIM" ${s.weekInMonth !== false ? 'checked' : ''}></div>
     <div class="muted small" style="margin:8px 0 2px"><b>Count these days as ${hm(dailyMin())}</b> ${ib('countAll')} <span class="muted">(off = working days only)</span></div>
     <div class="switch"><span>😊 Weekend</span><input type="checkbox" data-cnt="countWeekend" ${st().countWeekend ? 'checked' : ''}></div>
-    <div class="switch"><span>🏖 Leave (CL / ML)</span><input type="checkbox" data-cnt="countLeave" ${st().countLeave ? 'checked' : ''}></div>
+    <div class="switch"><span>🏖 Leave (CL / ML / Other)</span><input type="checkbox" data-cnt="countLeave" ${st().countLeave ? 'checked' : ''}></div>
     <div class="switch"><span>🎉 Holiday</span><input type="checkbox" data-cnt="countHoliday" ${st().countHoliday ? 'checked' : ''}></div>
+  </div>
+  <div class="card"><h3><span>🏖 Leave per year</span></h3>
+    <div class="grid2"><div><label class="lbl">Casual Leave (CL)</label><input type="number" min="0" data-lv="leaveCL" value="${+s.leaveCL || 0}"></div>
+    <div><label class="lbl">Medical Leave (ML)</label><input type="number" min="0" data-lv="leaveML" value="${+s.leaveML || 0}"></div></div>
+    <label class="lbl">Leave year starts on</label>
+    <input type="date" data-lv="leaveStart" value="${(() => { const y = leaveYearOf(new Date()); return dkey(y.start); })()}">
+    <div class="muted small" style="margin-top:6px">Current leave year: ${(y => `${fmtD(y.start)} ${y.start.getFullYear()} – ${fmtD(y.end)} ${y.end.getFullYear()}`)(leaveYearOf(new Date()))}. Other Leave (e.g. Adjustment) has no limit — just write what it is.</div>
   </div>
   <div class="card"><h3><span>Schedule & target ${ib('schedule')}</span></h3>
     <div class="row muted small" style="margin-bottom:4px"><span style="width:40px"></span><span class="grow">Office start</span><span class="grow">Office end</span><span style="width:70px;text-align:center">My target</span></div>
@@ -1508,7 +1530,7 @@ function upcomingItems(days = 14) {
   const now = Date.now(), out = [];
   for (let i = 0; i <= days; i++) {
     const d = addDays(new Date(), i), k = dkey(d), p = dayPlan(d), base = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-    if (i > 0 && (p.type === 'holiday' || p.type === 'cl' || p.type === 'ml')) out.push({ at: base, icon: p.type === 'holiday' ? '🎉' : '🏖', title: `${TYPE_LABEL[p.type]}${p.reason ? ' — ' + p.reason : ''}`, sub: 'All day' });
+    if (i > 0 && (p.type === 'holiday' || p.type === 'cl' || p.type === 'ml' || p.type === 'ol')) out.push({ at: base, icon: p.type === 'holiday' ? '🎉' : '🏖', title: `${TYPE_LABEL[p.type]}${p.reason ? ' — ' + p.reason : ''}`, sub: 'All day' });
     p.classes.forEach(c => out.push({ at: base + c.start * 60000, end: base + c.end * 60000, icon: '📚', title: `Room ${c.room} · Sec ${c.section}`, sub: `${m12(c.start)} · ${c.course}` }));
     p.duties.forEach(x => out.push({ at: base + (x.start || 540) * 60000, end: base + (x.end || 600) * 60000, icon: '📝', title: `Exam duty · Room ${x.room}${x.ci ? ' (CI)' : ''}`, sub: `${x.time || ''}${x.with && x.with.length ? ' · with ' + x.with.join(', ') : ''}` }));
     p.rems.forEach(x => out.push({ at: base + (t2m(x.time || '09:00')) * 60000, icon: '🔔', title: x.title, sub: `${x.time ? m12(t2m(x.time)) : ''}${x.note ? ' · ' + x.note : ''}` }));
@@ -1961,6 +1983,10 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 9, date: '14 Dec 2026', items: [
+    '🏖 Leave per year: CL 15, ML 10 (change in Settings). Leave year starts 25 Dec.',
+    'Today shows remaining leave on the buttons (rem 12) and how many leaves you took this month.',
+    '📝 New "Other Leave" — write what it is, e.g. Adjustment.'] },
   { id: 8, date: '13 Dec 2026', items: [
     '⏱ Timer now runs to what you need today by the average you choose (Today / Week / 10 days / Month) at 6h/day for the days left.',
     'Today shows hours left for Today, Week, 10 days and Month, plus your own office time.'] },
@@ -2032,6 +2058,12 @@ function showHelp(k) {
 }
 
 document.addEventListener('change', e => {
+  const el = e.target; if (!el.matches || !el.matches('input[data-lv]')) return;
+  const f = el.dataset.lv;
+  if (f === 'leaveStart') { if (!el.value) return; st().leaveStart = el.value.slice(5); } else st()[f] = Math.max(0, parseInt(el.value, 10) || 0);
+  save(); toast('Leave settings saved');
+});
+document.addEventListener('change', e => {
   const el = e.target; if (!el.matches || !el.matches('input[data-cnt]')) return;
   st()[el.dataset.cnt] = el.checked; save(); render(); scheduleAll();
 });
@@ -2083,7 +2115,7 @@ document.addEventListener('click', async e => {
       const k = todayKey(), r = dayRec(k);
       const auto = autoType(todayKey());
       r.status = homePick.s === auto ? 'auto' : homePick.s;
-      r.reason = ['cl', 'ml', 'holiday'].includes(homePick.s) ? (homePick.reason || '').trim() : '';
+      r.reason = ['cl', 'ml', 'ol', 'holiday'].includes(homePick.s) ? (homePick.reason || '').trim() : '';
       save(); homePick = null; renderHome(); scheduleAll();
       return toast(`Today marked as ${TYPE_LABEL[dayType(k)]}`);
     }
