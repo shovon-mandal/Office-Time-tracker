@@ -168,8 +168,11 @@ function weekOf(date) {
   return { start, end: addDays(start, 6) };
 }
 function segOf(date, idx) { // idx 0,1,2 within cycle; null => containing segment
-  const c = cycleOf(date);
-  const b1 = addDays(c.start, 10), b2 = addDays(c.start, 20);
+  // fixed calendar dates: with month start 26 -> 26–05, 06–15, 16–25 (no matter 28/30/31-day months)
+  const c = cycleOf(date), s0 = st().cycleStart;
+  const nextWithDay = (from, day) => { let d = addDays(from, 1); for (let i = 0; i < 40; i++, d = addDays(d, 1)) if (d.getDate() === day) return d; return addDays(from, 10); };
+  const b1 = nextWithDay(c.start, ((s0 - 1 + 10) % 30) + 1);
+  const b2 = nextWithDay(b1, ((s0 - 1 + 20) % 30) + 1);
   const segs = [{ start: c.start, end: addDays(b1, -1) }, { start: b1, end: addDays(b2, -1) }, { start: b2, end: c.end }];
   if (idx != null) return { ...segs[idx], idx };
   const k = dkey(date);
