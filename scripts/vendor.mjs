@@ -6,3 +6,4 @@ for (const f of ['pdf.min.mjs', 'pdf.worker.min.mjs'])
 console.log('vendored pdf.js');
 fs.copyFileSync('node_modules/@capacitor/core/dist/capacitor.js', 'www/vendor/capacitor.js');
 for (const f of ['sql-wasm.js', 'sql-wasm.wasm']) fs.copyFileSync(`node_modules/sql.js/dist/${f}`, `www/vendor/${f}`);
+fs.copyFileSync('node_modules/xlsx/dist/xlsx.full.min.js', 'www/vendor/xlsx.full.min.js');

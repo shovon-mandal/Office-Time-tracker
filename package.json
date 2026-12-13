@@ -15,7 +15,8 @@
     "@capacitor/local-notifications": "^6.1.2",
     "@capacitor/share": "^6.0.3",
     "pdfjs-dist": "4.10.38",
-    "sql.js": "^1.11.0"
+    "sql.js": "^1.11.0",
+    "xlsx": "^0.18.5"
   },
   "devDependencies": {
     "@capacitor/cli": "^6.2.0"

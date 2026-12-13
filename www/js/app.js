@@ -383,7 +383,7 @@ function tick(full) {
     const ps = st().progressShow;
     $('#progs').innerHTML =
       (ps.today ? progressHTML('Today', '', creditMin(k), targetMin(k), { extra: todayNeed > 0 ? `${hm(todayNeed)} more today` : '' }) : '') +
-      (ps.week ? progressHTML('This week', rangeLabel(wk), sw.credit, sw.target, { extra: `due till today ${hm(sw.targetToDate)}` }) : '') +
+      (ps.week ? progressHTML('This week', rangeLabel(wk), sw.credit, sw.target, { extra: `required up to ${fmtD(now)}: ${hm(sw.targetToDate)}` }) : '') +
       (ps.seg ? progressHTML('10 days', rangeLabel(sg), ssg.credit, ssg.target) : '') +
       (ps.month ? progressHTML('This month', rangeLabel(cy), sc.credit, sc.target, { extra: `${sc.counts.work} working days` }) : '') ||
       '<div class="empty">Select which progress bars to show using the buttons above</div>';
@@ -527,6 +527,9 @@ function renderReport() {
   const curSeg = rep.kind === 'seg' ? segOf(rep.start).idx : -1;
   header('Report', rangeLabel(rep));
   const bal = sum.credit - sum.target, balDue = sum.creditToDate - sum.targetToDate;
+  const tk = todayKey(), ongoing = dkey(rep.start) <= tk && dkey(rep.end) > tk, future = dkey(rep.start) > tk;
+  const asOf = fmtD(new Date());
+  const avg = sum.counts.work ? sum.worked / Math.max(1, sum.days.filter(d => d.type === 'work' && d.key <= tk && d.worked > 0).length) : 0;
   view.innerHTML = `
   <div class="card">
     <div class="seg" style="align-items:center">
@@ -543,13 +546,18 @@ function renderReport() {
   </div>
   <div class="card">
     <div class="stats">
-      <div class="stat"><div class="v">${hm(sum.credit)}</div><div class="k">Total ${st().countAll ? 'counted' : 'worked'}</div></div>
-      <div class="stat"><div class="v">${hm(sum.target)}</div><div class="k">Required</div></div>
-      <div class="stat"><div class="v ${bal >= 0 ? 'plus' : 'minus'}">${bal >= 0 ? '+' : ''}${hm(bal)}</div><div class="k">${bal >= 0 ? 'Extra' : 'Still needed'}</div></div>
-      <div class="stat"><div class="v ${balDue >= 0 ? 'plus' : 'minus'}">${balDue >= 0 ? '+' : ''}${hm(balDue)}</div><div class="k">Balance till today</div></div>
+      <div class="stat"><div class="v">${hm(sum.credit)}</div><div class="k">${st().countAll ? 'Counted' : 'Worked'} · ${rangeLabel(rep)}</div></div>
+      <div class="stat"><div class="v">${hm(sum.target)}</div><div class="k">Required · ${rangeLabel(rep)}</div></div>
+      <div class="stat"><div class="v ${bal >= 0 ? 'plus' : 'minus'}">${bal >= 0 ? '+' : ''}${hm(bal)}</div><div class="k">${bal >= 0 ? 'Extra' : 'Still needed'} in this range</div></div>
+      ${ongoing ? `<div class="stat"><div class="v">${hm(sum.targetToDate)}</div><div class="k">Required up to ${asOf}</div></div>
+      <div class="stat"><div class="v ${balDue >= 0 ? 'plus' : 'minus'}">${balDue >= 0 ? '+' : ''}${hm(balDue)}</div><div class="k">Balance as of ${asOf}</div></div>` : ''}
+      <div class="stat"><div class="v">${hm(avg)}</div><div class="k">Avg per day worked</div></div>
       <div class="stat"><div class="v">${sum.counts.work}</div><div class="k">Working days</div></div>
-      <div class="stat"><div class="v">${sum.counts.cl}/${sum.counts.ml}/${sum.counts.holiday}</div><div class="k">CL / ML / Holiday</div></div>
+      <div class="stat"><div class="v">${sum.counts.cl} / ${sum.counts.ml}</div><div class="k">Casual / Medical leave</div></div>
+      <div class="stat"><div class="v">${sum.counts.holiday} / ${sum.counts.weekend}</div><div class="k">Holidays / Weekends</div></div>
     </div>
+    <div class="muted small" style="margin:-4px 0 8px">${ib('balance')} How balance is calculated</div>
+    ${future ? '<div class="muted small" style="margin-bottom:6px">This range is in the future.</div>' : ''}
     ${progressHTML('Progress', '', sum.credit, sum.target)}
   </div>
   <div class="card">
@@ -839,7 +847,7 @@ function renderSettings() {
     <p class="muted small">All data stays on this phone. Keep the backup file in Drive/WhatsApp/Files — after reinstalling, Restore brings everything back.</p>
     <div class="grid2"><button class="btn primary" data-act="backup">⇩ Backup now</button><button class="btn" data-act="restore">⇧ Restore</button></div>
     <div class="switch"><span><b>Daily auto-backup</b><br><span class="muted small">to Documents/OfficeTimeTracker ${S.meta.lastAutoBackup ? `· last ${esc(S.meta.lastAutoBackup)}` : ''}</span></span><input type="checkbox" id="sAB" ${s.autoBackup ? 'checked' : ''}></div>
-    <div class="row" style="margin-bottom:8px"><button class="btn grow" data-act="importWorklog">🗄 Import from Work Log app (worklog.db)</button>${ib('worklog')}</div>
+    <div class="row" style="margin-bottom:8px"><button class="btn grow" data-act="importOther">📥 Import from another app</button>${ib('worklog')}</div>
     <button class="btn sm bad" data-act="resetAll">Delete all data</button>
   </div>
   <div class="card"><h3><span>App ${ib('app')}</span></h3>
@@ -1037,52 +1045,161 @@ async function scheduleReminderNotifications() {
   if (list.length) await safe(() => LN.schedule({ notifications: list }));
 }
 
-// ---- Import from the old "Work Log" app database (worklog.db) ----
-function loadSqlJs() {
-  if (window.initSqlJs) return window.initSqlJs({ locateFile: f => 'vendor/' + f });
-  return new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'vendor/sql-wasm.js'; sc.onload = () => res(window.initSqlJs({ locateFile: f => 'vendor/' + f })); sc.onerror = rej; document.head.appendChild(sc); });
+// ---- Import from another app (SQLite .db, CSV, Excel, JSON) ----
+function loadScript(src, globalName) {
+  if (window[globalName]) return Promise.resolve(window[globalName]);
+  return new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = src; sc.onload = () => res(window[globalName]); sc.onerror = () => rej(new Error('Could not load ' + src)); document.head.appendChild(sc); });
 }
-async function importWorklog() {
-  const f = await pickFile('*/*'); if (!f) return;
-  let rows;
-  try {
-    const SQL = await loadSqlJs();
-    const db = new SQL.Database(new Uint8Array(await f.arrayBuffer()));
-    const r = db.exec('SELECT start_time, end_time, notes FROM shifts ORDER BY start_time');
-    rows = r.length ? r[0].values : [];
-    db.close();
-  } catch (e) { return toast('Not a Work Log database: ' + (e.message || e), 4000); }
-  if (!rows.length) return toast('No shifts found in this database');
-  const days = {};
-  for (const [st0, en0, notes] of rows) {
-    const a = st0 * 1000, b = en0 * 1000, d = new Date(a), k = dkey(d), n = (notes || '').trim(), low = n.toLowerCase();
-    const r = days[k] = days[k] || {};
-    const allDay = d.getHours() === 0 && d.getMinutes() === 0 && en0 - st0 === 6 * 3600;
-    if (allDay) {
-      if (low === 'weekend') r.status = 'auto';
-      else if (low.includes('casual')) { r.status = 'cl'; r.reason = n; }
-      else if (low.includes('medical') || low.includes('sick')) { r.status = 'ml'; r.reason = n; }
-      else { r.status = 'holiday'; r.reason = n; }
-    } else {
-      if (!r.in || a < r.in) r.in = a;
-      if (!r.out || b > r.out) { r.out = b; r.outs = [{ at: b, type: 'punch' }]; }
-      if (n) r.note = n;
-    }
+async function loadSqlJs() { const init = await loadScript('vendor/sql-wasm.js', 'initSqlJs'); return init({ locateFile: f => 'vendor/' + f }); }
+function parseCSV(text) {
+  const first = text.split(/\r?\n/)[0] || '';
+  const delim = [',', ';', '\t', '|'].sort((a, b) => first.split(b).length - first.split(a).length)[0];
+  const rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+    else if (c === '"') q = true;
+    else if (c === delim) { row.push(cur); cur = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cur); cur = ''; if (row.some(x => x !== '')) rows.push(row); row = []; }
+    else cur += c;
   }
-  const keys = Object.keys(days).sort();
-  let from = keys[0], to = keys[keys.length - 1];
+  row.push(cur); if (row.some(x => x !== '')) rows.push(row);
+  return rows;
+}
+const toObjs = (head, rows) => rows.map(r => Object.fromEntries(head.map((h, i) => [h, r[i]])));
+async function readAnyTables(file) {
+  const buf = new Uint8Array(await file.arrayBuffer());
+  const head = new TextDecoder().decode(buf.slice(0, 16));
+  if (head.startsWith('SQLite format 3')) {
+    const SQL = await loadSqlJs(); const db = new SQL.Database(buf);
+    const names = db.exec("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('android_metadata','room_master_table')");
+    const tables = [];
+    for (const [name] of (names[0] ? names[0].values : [])) {
+      try { const r = db.exec(`SELECT * FROM "${name.replace(/"/g, '""')}" LIMIT 20000`); if (r[0] && r[0].values.length) tables.push({ name, cols: r[0].columns, rows: toObjs(r[0].columns, r[0].values) }); } catch { }
+    }
+    db.close(); return tables;
+  }
+  if (/\.(xlsx|xls|ods)$/i.test(file.name) || (buf[0] === 0x50 && buf[1] === 0x4b)) {
+    const X = await loadScript('vendor/xlsx.full.min.js', 'XLSX');
+    const wb = X.read(buf, { type: 'array', cellDates: false });
+    return wb.SheetNames.map(n => { const a = X.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: '' }); const cols = (a[0] || []).map(String); return { name: n, cols, rows: toObjs(cols, a.slice(1)) }; }).filter(t => t.rows.length);
+  }
+  const text = new TextDecoder().decode(buf).replace(/^﻿/, '');
+  try {
+    const j = JSON.parse(text);
+    if (j && j.app === 'office-time-tracker') return { ownBackup: true };
+    const arrs = Array.isArray(j) ? [['data', j]] : Object.entries(j).filter(([, v]) => Array.isArray(v));
+    return arrs.filter(([, v]) => v.length && typeof v[0] === 'object').map(([n, v]) => ({ name: n, cols: [...new Set(v.flatMap(o => Object.keys(o)))], rows: v }));
+  } catch { }
+  const rows = parseCSV(text); if (rows.length < 2) return [];
+  const cols = rows[0].map(c => String(c).trim()); return [{ name: file.name, cols, rows: toObjs(cols, rows.slice(1)) }];
+}
+const GUESS = {
+  date: /^(date|day|work_?date|shift_?date|entry_?date|dt)$/i,
+  start: /^(start|start_?(time|at|date|datetime|ts)?|in|in_?time|time_?in|clock_?in|check_?in|punch_?in|begin|from|entry|arrival)$/i,
+  end: /^(end|end_?(time|at|date|datetime|ts)?|out|out_?time|time_?out|clock_?out|check_?out|punch_?out|finish|to|exit|departure|leave_?time)$/i,
+  hours: /(hours|duration|total|worked|hrs|length)/i,
+  note: /(note|notes|comment|description|remark|memo|type|status|reason|title|label)/i,
+};
+function guessMap(cols) {
+  const m = {};
+  const norm = c => String(c).trim().replace(/[\s\-.]+/g, '_');
+  for (const k of ['start', 'end', 'date', 'hours', 'note']) m[k] = cols.find(c => GUESS[k].test(norm(c)) && !Object.values(m).includes(c)) || '';
+  return m;
+}
+function scoreTable(t) { const m = guessMap(t.cols); return (m.start ? 4 : 0) + (m.end ? 3 : 0) + (m.date ? 2 : 0) + (m.hours ? 2 : 0) + (m.note ? 1 : 0) + Math.min(1, t.rows.length / 100); }
+function parseTimeStr(t) {
+  const m = String(t).trim().match(/^(\d{1,2})[:.](\d{2})(?::(\d{2}))?\s*(am|pm)?$/i);
+  if (!m) return null; let h = +m[1]; const ap = (m[4] || '').toLowerCase();
+  if (ap === 'pm' && h < 12) h += 12; if (ap === 'am' && h === 12) h = 0;
+  return h * 60 + +m[2];
+}
+function parseDT(v, base) {
+  if (v === null || v === undefined || v === '') return null;
+  if (v instanceof Date) return isNaN(v) ? null : v;
+  const n = typeof v === 'number' ? v : (/^-?\d+(\.\d+)?$/.test(String(v).trim()) ? +v : NaN);
+  if (!isNaN(n)) {
+    if (n > 1e12) return new Date(n);
+    if (n > 1e9) return new Date(n * 1000);
+    if (n > 20000 && n < 80000) return new Date(Math.round((n - 25569) * 86400000) + new Date().getTimezoneOffset() * 60000); // Excel serial date
+    if (n >= 0 && n < 1 && base) { const d = new Date(base); d.setHours(0, Math.round(n * 1440), 0, 0); return d; } // Excel time fraction
+    return null;
+  }
+  const s0 = String(v).trim();
+  let m = s0.match(/^(\d{4})-(\d{1,2})-(\d{1,2})[T\s](\d{1,2}):(\d{2})(?::(\d{2}))?/);
+  if (m) { if (/[zZ]|[+-]\d{2}:?\d{2}$/.test(s0)) { const d = new Date(s0); if (!isNaN(d)) return d; } return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)); }
+  const tm = parseTimeStr(s0);
+  if (tm != null && base) { const d = new Date(base); d.setHours(0, tm, 0, 0); return d; }
+  // "date time" e.g. "03/11/2026 08:21 AM"
+  m = s0.match(/^(.*?)[\s,T]+(\d{1,2}[:.]\d{2}(?::\d{2})?\s*(?:am|pm)?)$/i);
+  if (m) { const d = parseDateToken(m[1], new Date().getFullYear()); const t = parseTimeStr(m[2]); if (d && t != null) { d.setHours(0, t, 0, 0); return d; } }
+  const d = parseDateToken(s0, new Date().getFullYear()); if (d) return d;
+  const d2 = new Date(s0); return isNaN(d2) ? null : d2;
+}
+function convertRows(rows, map) {
+  const days = {}; let skipped = 0;
+  for (const row of rows) {
+    const dateV = map.date ? parseDT(row[map.date]) : null;
+    const base = dateV ? new Date(dateV.getFullYear(), dateV.getMonth(), dateV.getDate()) : null;
+    let a = map.start ? parseDT(row[map.start], base) : null;
+    let b = map.end ? parseDT(row[map.end], base || a) : null;
+    let hrs = map.hours ? parseFloat(String(row[map.hours]).replace(',', '.')) : NaN;
+    if (!isNaN(hrs)) { if (hrs > 1440) hrs /= 3600; else if (hrs > 24) hrs /= 60; }
+    const note = map.note ? String(row[map.note] ?? '').trim() : '';
+    const dayD = a || base; if (!dayD) { skipped++; continue; }
+    const k = dkey(dayD), low = note.toLowerCase();
+    if (a && b && b < a) b = new Date(b.getTime() + 86400000);
+    if (a && !b && !isNaN(hrs)) b = new Date(a.getTime() + hrs * 3600000);
+    const midnight = a && a.getHours() === 0 && a.getMinutes() === 0;
+    const r = days[k] = days[k] || {};
+    let status = null;
+    if (/weekend|off ?day/.test(low)) status = 'auto';
+    else if (/casual|\bcl\b/.test(low)) status = 'cl';
+    else if (/medical|sick|\bml\b/.test(low)) status = 'ml';
+    else if (/holiday|vacation|break|puja|eid|govt|festival/.test(low) || (midnight && note)) status = 'holiday';
+    if (status && (midnight || !a)) { r.status = status; if (status !== 'auto') r.reason = note; continue; }
+    if (!a && base && !isNaN(hrs) && hrs > 0) { const sch = st().schedule[base.getDay()] || ['09:00']; a = new Date(base); a.setHours(0, t2m(sch[0] || '09:00'), 0, 0); b = new Date(a.getTime() + hrs * 3600000); }
+    if (!a) { if (note) r.note = note; continue; }
+    if (!r.in || a.getTime() < r.in) r.in = a.getTime();
+    if (b && (!r.out || b.getTime() > r.out)) { r.out = b.getTime(); r.outs = [{ at: r.out, type: 'punch' }]; }
+    if (note) r.note = note;
+  }
+  for (const k of Object.keys(days)) { const r = days[k]; if (r.status === 'auto' && !r.in && !r.note) delete days[k]; }
+  return { days, skipped };
+}
+async function importOther() {
+  const f = await pickFile('*/*'); if (!f) return;
+  toast('Reading file…', 4000);
+  let tables;
+  try { tables = await readAnyTables(f); } catch (e) { return toast('Could not read this file: ' + (e.message || e), 4000); }
+  if (tables && tables.ownBackup) { toast('This is an Office Time Tracker backup — use Restore'); return restore(); }
+  if (!tables || !tables.length) return toast('No table data found in this file', 3500);
+  tables.sort((a, b) => scoreTable(b) - scoreTable(a));
+  let ti = 0, map = guessMap(tables[0].cols), from = '', to = '', over = true;
   const draw = () => {
+    const t = tables[ti]; const { days, skipped } = convertRows(t.rows, map);
+    const keys = Object.keys(days).sort();
+    if (!from || from < keys[0] || from > keys[keys.length - 1]) from = keys[0] || '';
+    if (!to || to > keys[keys.length - 1] || to < keys[0]) to = keys[keys.length - 1] || '';
     const sel = keys.filter(k => k >= from && k <= to);
     const clash = sel.filter(k => S.days[k] && (S.days[k].in || (S.days[k].status && S.days[k].status !== 'auto'))).length;
-    openModal(`<h2>Import Work Log data</h2>
-      <div class="muted small">${esc(f.name)} · ${rows.length} entries · ${keys[0]} → ${keys[keys.length - 1]}</div>
-      <div class="grid2"><div><label class="lbl">From</label><input type="date" id="wlFrom" value="${from}"></div><div><label class="lbl">To</label><input type="date" id="wlTo" value="${to}"></div></div>
+    const sel1 = (k, label) => `<div><label class="lbl">${label}</label><select data-map="${k}"><option value="">— none —</option>${t.cols.map(c => `<option ${map[k] === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>`;
+    const prev = sel.slice(-5).map(k => { const r = days[k]; return `<div class="li"><div class="grow"><b>${DOW[pkey(k).getDay()]} ${fmtD(pkey(k))} ${pkey(k).getFullYear()}</b><span>${r.in ? ts12(r.in) + '–' + (r.out ? ts12(r.out) : '?') : ''}${r.status && r.status !== 'auto' ? TYPE_LABEL[r.status] : ''}${r.reason || r.note ? ' · ' + esc(r.reason || r.note) : ''}</span></div><b class="small">${r.in && r.out ? hm((r.out - r.in) / 60000) : ''}</b></div>`; }).join('');
+    openModal(`<h2>Import from another app</h2>
+      <div class="muted small">${esc(f.name)} · ${t.rows.length} rows${skipped ? ` · ${skipped} rows without a date skipped` : ''}</div>
+      ${tables.length > 1 ? `<label class="lbl">Table / sheet</label><select id="imT">${tables.map((x, i) => `<option value="${i}" ${i === ti ? 'selected' : ''}>${esc(x.name)} (${x.rows.length} rows)</option>`).join('')}</select>` : ''}
+      <div class="muted small" style="margin-top:8px">Columns were detected automatically — change them if something looks wrong.</div>
+      <div class="grid2">${sel1('start', 'Start / punch in')}${sel1('end', 'End / punch out')}${sel1('date', 'Date (if separate)')}${sel1('hours', 'Hours (optional)')}</div>
+      ${sel1('note', 'Note / type (leave, holiday…)')}
+      ${keys.length ? `<div class="grid2"><div><label class="lbl">From</label><input type="date" id="imFrom" value="${from}"></div><div><label class="lbl">To</label><input type="date" id="imTo" value="${to}"></div></div>
       <div class="chips" style="margin-top:8px"><button class="chip" data-r="cycle">This month</button><button class="chip" data-r="2cycle">Last 2 months</button><button class="chip" data-r="all">All</button></div>
-      <p class="small">${sel.length} days will be imported${clash ? ` · <b>${clash}</b> days already have data` : ''}.</p>
-      ${clash ? `<label class="switch"><span><b>Overwrite existing days</b><br><span class="muted small">On = update those days with the Work Log data</span></span><input type="checkbox" id="wlOver" checked></label>` : ''}
-      <div class="grid2" style="margin-top:14px"><button class="btn" id="wlNo">Cancel</button><button class="btn primary" id="wlYes" ${sel.length ? '' : 'disabled'}>Import ${sel.length} days</button></div>`);
-    $('#wlFrom').onchange = e => { from = e.target.value; draw(); };
-    $('#wlTo').onchange = e => { to = e.target.value; draw(); };
+      <div class="daytitle">Preview (last ${Math.min(5, sel.length)} of ${sel.length} days)</div>${prev}
+      ${clash ? `<label class="switch"><span><b>Update existing days</b><br><span class="muted small">${clash} days already have data — on = replace them with this file</span></span><input type="checkbox" id="imOver" ${over ? 'checked' : ''}></label>` : ''}` : '<div class="banner" style="margin-top:10px">No days could be read — pick the right Start / Date columns.</div>'}
+      <div class="grid2" style="margin-top:14px"><button class="btn" id="imNo">Cancel</button><button class="btn primary" id="imYes" ${sel.length ? '' : 'disabled'}>Import ${sel.length} days</button></div>`);
+    if ($('#imT')) $('#imT').onchange = e => { ti = +e.target.value; map = guessMap(tables[ti].cols); from = to = ''; draw(); };
+    $$('#sheet [data-map]').forEach(x => x.onchange = () => { map[x.dataset.map] = x.value; draw(); });
+    if ($('#imFrom')) { $('#imFrom').onchange = e => { from = e.target.value; draw(); }; $('#imTo').onchange = e => { to = e.target.value; draw(); }; }
+    if ($('#imOver')) $('#imOver').onchange = e => { over = e.target.checked; };
     $$('#sheet [data-r]').forEach(b => b.onclick = () => {
       const c = cycleOf(new Date());
       if (b.dataset.r === 'cycle') { from = dkey(c.start); to = dkey(c.end); }
@@ -1090,17 +1207,18 @@ async function importWorklog() {
       else { from = keys[0]; to = keys[keys.length - 1]; }
       draw();
     });
-    $('#wlNo').onclick = closeModal;
-    $('#wlYes').onclick = () => {
-      const over = $('#wlOver') ? $('#wlOver').checked : true; let n = 0;
+    $('#imNo').onclick = closeModal;
+    $('#imYes').onclick = () => {
+      let n = 0;
       for (const k of sel) {
         const ex = S.days[k];
         if (ex && !over && (ex.in || (ex.status && ex.status !== 'auto'))) continue;
-        const r = days[k];
-        if (r.status === 'auto' && !r.in && !r.note) { continue; }
-        S.days[k] = { ...(ex || {}), ...r }; n++;
+        const nw = { ...days[k] };
+        if (ex && ex.note && !nw.note) nw.note = ex.note;
+        if (ex && ex.target != null) nw.target = ex.target;
+        S.days[k] = nw; n++;
       }
-      save(); closeModal(); render(); toast(`✓ Imported ${n} days`);
+      save(); closeModal(); render(); scheduleAll(); toast(`✓ Imported ${n} days`);
     };
   };
   draw();
@@ -1210,6 +1328,7 @@ const HELP = {
   note: ['Note', 'An optional note for today (saved automatically). Shown in Days and Report.'],
   holidays: ['Holiday list', 'Add holidays once (e.g. from the academic calendar). Those days automatically become holidays: no punch needed, no class reminders.<br><br>Add one date or a range (Semester break), or paste many lines at once like <i>16 Dec 2026 Govt holiday</i>.'],
   dayByDay: ['Day by day', 'Every day of the selected period with punch in–out time, leave/holiday and hours. Tap a row to edit that day. <b>CSV</b> exports the table (opens in Excel/Sheets).'],
+  balance: ['Balance', '<b>Extra / Still needed in this range</b> = worked − required for the whole selected range.<br>For the current range, <b>Balance as of (date)</b> compares only the days up to that date.'],
   periods: ['Report period', '<b>Weekly</b> = current week (starts the day after your weekend). <b>Monthly</b> = 26 → 25. <b>26–05 / 06–15 / 16–25</b> = 10-day blocks. <b>Manual</b> = choose any dates. ‹ › moves to the previous / next period.'],
   countAll: ['Count all days', 'Off: leave, holiday and weekend are left out — they have no target and add no hours.<br>On: those days are counted as a full working day (e.g. 6h) in both done and required hours.'],
   routine: ['My weekly routine', 'Your classes for each weekday. Tap ✎ Edit to change or delete a class, or <b>＋ Add class</b> to add one by hand.'],
@@ -1222,7 +1341,7 @@ const HELP = {
   notifications: ['Notifications', 'Class reminders before each class, punch-in reminder at office time and an alert when today\'s target is complete. Tap <b>Allow exact alarms</b> so reminders arrive on time.'],
   classNotif: ['Class reminders', 'Notification before each class showing Room → Section → Time → Course. Set the minutes (default 5 and 2). Skipped on leave and holidays.'],
   backup: ['Backup & restore', '<b>Backup now</b> saves all your data to a file — keep it in Drive/WhatsApp. After reinstalling, <b>Restore</b> that file to get everything back. Daily auto-backup also saves a copy in Documents/OfficeTimeTracker.'],
-  worklog: ['Import Work Log', 'Imports your old Work Log app database (worklog.db). Choose the date range; punch times, leave and holiday names are converted. Days that already exist are updated.'],
+  worklog: ['Import from another app', 'Bring in data from any other time-tracking app: its database (.db, e.g. worklog.db), CSV, Excel (.xlsx) or JSON export.<br><br>Columns (start, end, date, hours, note) are detected automatically and you can change them. Leave / holiday / weekend notes become day statuses. Choose the date range — days that already exist are updated.'],
   app: ['App', 'Shows the version. When a new version is released, the app tells you on opening — tap Download and install it over the old one; data is kept.'],
 };
 const ib = k => `<button class="info-i" data-act="help" data-k="${k}" aria-label="Help">i</button>`;
@@ -1291,7 +1410,7 @@ document.addEventListener('click', async e => {
     case 'resetAll': if (await confirmBox('Delete everything?', 'All punches, leaves, classes and settings will be deleted. Take a backup first.', 'Delete', true)) { localStorage.removeItem(KEY); S = normalize(null); save(); go('home'); } return;
     case 'checkUpdate': return checkUpdate();
     case 'doUpdate': return doUpdate();
-    case 'importWorklog': return importWorklog();
+    case 'importOther': return importOther();
     case 'addRem': return reminderForm(null);
     case 'togProg': { const p = el.dataset.p; st().progressShow[p] = !st().progressShow[p]; save(); return renderHome(); }
     case 'setTarget': {
