@@ -56,7 +56,7 @@ const DEFAULTS = {
   settings: {
     name: '', initial: '', weekend: [1], weeklyHours: 36, cycleStart: 26, cycleEnd: 25,
     weekStartMode: 'auto', weekStart: 2, schedule: DEFAULT_SCHEDULE, theme: 'auto', countAll: false, countWeekend: false, countLeave: false, countHoliday: false,
-    notifyClass: true, notifyMins: [5, 2], notifyPunch: true, remMins: 5, invigOn: true, invigNotify: true, classesOn: true, showPct: false, balKind: 'month', targetFromSchedule: false, needHint: true, nightSummary: true, nightTime: '21:00', dayTargets: {}, progressShow: { today: true, week: true, seg: true, month: true }, contactGroup: 'NUBTK', semester: '', semesterEnd: '',
+    notifyClass: true, notifyMins: [5, 2], notifyPunch: true, remMins: 5, invigOn: true, invigNotify: true, classesOn: true, showPct: false, balKind: 'month', targetFromSchedule: false, needHint: true, hintKind: 'seg', nightSummary: true, nightTime: '21:00', dayTargets: {}, progressShow: { today: true, week: true, seg: true, month: true }, contactGroup: 'NUBTK', semester: '', semesterEnd: '',
     autoBackup: true, backupTime: '23:00',
   },
   days: {},          // 'YYYY-MM-DD' -> { status, reason, note, in, out, outs:[{at,type,when}], ins:[...] }
@@ -164,15 +164,15 @@ function myTargetMin(key) {
 }
 const myWeekTotal = () => [0, 1, 2, 3, 4, 5, 6].filter(d => !st().weekend.includes(d)).reduce((a, d) => a + myWeekdayMin(d), 0);
 // how much is needed today so the period balance (office 6h average) is back to zero
-function needTodayMin() {
-  const now = new Date(), kind = st().balKind || 'month', tk = todayKey();
+function needTodayMin(kind) {
+  const now = new Date(), tk = todayKey(); kind = kind || st().hintKind || 'seg';
   const r = kind === 'week' ? weekOf(now) : kind === 'seg' ? segOf(now) : cycleOf(now);
   let deficit = 0;
   const y = addDays(new Date(now.getFullYear(), now.getMonth(), now.getDate()), -1);
   if (r.start <= y) { const sm = summarize(r.start, y); deficit = sm.target - sm.credit; }
   // spread what is behind over the working days left in the period (today included)
   const left = Math.max(1, summarize(new Date(now.getFullYear(), now.getMonth(), now.getDate()), r.end).days.filter(d => d.target > 0).length);
-  const extra = deficit > 0 ? deficit / left : 0;
+  const extra = deficit / left; // behind -> more today, ahead -> less today
   return { need: Math.max(0, targetMin(tk) + extra), deficit, kind, left };
 }
 const weekTotalMin = () => [0, 1, 2, 3, 4, 5, 6].filter(d => !st().weekend.includes(d)).reduce((a, d) => a + weekdayTarget(d), 0);
@@ -452,10 +452,12 @@ function tick(full) {
     const todayNeed = Math.max(0, myTargetMin(k) - w);
     const nh = $('#needHint');
     if (nh) {
-      const n = needTodayMin(), my = myTargetMin(k), lbl = { week: 'week', seg: '10 days', month: 'month' }[n.kind];
+      const hk = st().hintKind || 'seg', n = needTodayMin(hk), my = myTargetMin(k), lbl = { seg: '10 days', month: 'Month' }[hk] || '10 days';
+      const sel = `<div class="chips" style="justify-content:flex-start;margin-bottom:6px">${[['seg', '10 days'], ['month', 'Month']].map(([a, l]) => `<button class="chip sm ${hk === a ? 'on' : ''}" data-act="hintKind" data-v="${a}">${l}</button>`).join('')}</div>`;
+      const pos = n.deficit < 0 ? `<b style="color:var(--ok)">+${hm(-n.deficit)}</b> ahead` : n.deficit > 0 ? `<b style="color:var(--warn)">${hm(n.deficit)}</b> behind` : 'exactly on track';
       nh.innerHTML = st().needHint === false || !my ? '' : n.need > my + 0.5
-        ? `<div class="banner" style="margin:0 0 10px;text-align:left">⚠️ Your target today is <b>${hm(my)}</b>, but to keep the ${hm(dailyMin())} average you need <b>${hm(n.need)}</b> today${w > 0 ? ` (${hm(Math.max(0, n.need - w))} more from now)` : ''}.<br><span class="small">${n.deficit > 0 ? `You are ${hm(n.deficit)} behind this ${lbl} — spread over ${n.left} working day${n.left === 1 ? '' : 's'} left.` : `Today's office average is ${hm(targetMin(k))}.`}</span></div>`
-        : `<div class="muted small" style="margin:-4px 0 10px">✅ Your ${hm(my)} target keeps the ${hm(dailyMin())} average (${lbl})${n.deficit < 0 ? ` — you are ${hm(-n.deficit)} ahead` : ''}.</div>`;
+        ? `<div class="banner" style="margin:0 0 10px;text-align:left">${sel}⚠️ Your target today is <b>${hm(my)}</b>, but to keep the ${hm(dailyMin())} average you need <b>${hm(n.need)}</b> today${w > 0 ? ` (${hm(Math.max(0, n.need - w))} more from now)` : ''}.<br><span class="small">${lbl}: you are ${pos}${n.deficit !== 0 ? ` — spread over ${n.left} working day${n.left === 1 ? '' : 's'} left` : ''}.</span></div>`
+        : `<div class="stat" style="margin:0 0 10px;text-align:left">${sel}<div class="small">✅ ${lbl}: you are ${pos}. ${n.deficit < 0 ? `Today <b>${hm(n.need)}</b> is enough to keep the ${hm(dailyMin())} average — your ${hm(my)} target is fine.` : `Your ${hm(my)} target keeps the ${hm(dailyMin())} average.`}</div></div>`;
     }
     const bc = $('#balCard'); if (bc) bc.innerHTML = balanceCardInner();
     const ps = st().progressShow;
@@ -1582,7 +1584,8 @@ function slotCard(g) {
 }
 function balanceCardInner() {
   const now = new Date(), kind = st().balKind || 'month';
-  const r = kind === 'week' ? weekOf(now) : kind === 'seg' ? segOf(now) : cycleOf(now);
+  const t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const r = kind === 'today' ? { start: t0, end: t0 } : kind === 'week' ? weekOf(now) : kind === 'seg' ? segOf(now) : cycleOf(now);
   const sum = summarize(r.start, r.end), tk = todayKey();
   const bal = sum.creditToDate - sum.targetToDate;
   const needAll = Math.max(0, sum.target - sum.credit);
@@ -1590,7 +1593,7 @@ function balanceCardInner() {
   const todayLeft = Math.max(0, targetMin(tk) - creditMin(tk));
   const perDay = daysLeft ? needAll / (daysLeft + (todayLeft > 0 ? 1 : 0)) : needAll;
   return `<h3><span>⚖️ Balance till today ${ib('balToday')}</span><span class="sub">${rangeLabel(r)}</span></h3>
-    <div class="chips" style="margin-bottom:10px">${[['week', 'Week'], ['seg', '10 days'], ['month', 'Month']].map(([k2, l]) => `<button class="chip sm ${kind === k2 ? 'on' : ''}" data-act="balKind" data-v="${k2}">${l}</button>`).join('')}</div>
+    <div class="chips" style="margin-bottom:10px">${[['today', 'Today'], ['week', 'Week'], ['seg', '10 days'], ['month', 'Month']].map(([k2, l]) => `<button class="chip sm ${kind === k2 ? 'on' : ''}" data-act="balKind" data-v="${k2}">${l}</button>`).join('')}</div>
     <div class="stats" style="margin-bottom:8px">
       <div class="stat"><div class="v">${hm(sum.creditToDate)}</div><div class="k">Done up to ${fmtD(now)}</div></div>
       <div class="stat"><div class="v">${hm(sum.targetToDate)}</div><div class="k">Needed up to ${fmtD(now)}</div></div>
@@ -1598,7 +1601,7 @@ function balanceCardInner() {
     </div>
     ${(() => { const past = sum.days.filter(d => d.key <= tk && d.target > 0); if (!past.length) return ''; const avg = sum.creditToDate / past.length, per = dailyMin(), dv = avg - per;
       return `<div class="stat" style="margin-bottom:8px;display:flex;justify-content:space-between;align-items:center"><div><div class="k">Your average per day (${past.length} day${past.length === 1 ? '' : 's'})</div><div class="v ${dv >= 0 ? 'plus' : 'minus'}">${hm(avg)}</div></div><div style="text-align:right"><div class="k">Needed per day</div><div class="v">${hm(per)}</div><div class="k ${dv >= 0 ? '' : ''}" style="color:var(${dv >= 0 ? '--ok' : '--warn'})">${dv >= 0 ? '+' : '−'}${hm(Math.abs(dv))}/day</div></div></div>`; })()}
-    <div class="muted small">${needAll > 0 ? `To finish ${kind === 'week' ? 'this week' : kind === 'seg' ? 'this 10-day block' : 'this month'}: <b>${hm(needAll)}</b> more${daysLeft || todayLeft ? ` · ${daysLeft + (todayLeft > 0 ? 1 : 0)} working day${daysLeft + (todayLeft > 0 ? 1 : 0) === 1 ? '' : 's'} left · about <b>${hm(perDay)}</b>/day` : ''}.` : `✅ ${kind === 'week' ? 'Week' : kind === 'seg' ? '10-day block' : 'Month'} target already complete (+${hm(sum.credit - sum.target)}).`}</div>`;
+    <div class="muted small">${needAll > 0 ? `To finish ${kind === 'today' ? 'today' : kind === 'week' ? 'this week' : kind === 'seg' ? 'this 10-day block' : 'this month'}: <b>${hm(needAll)}</b> more${daysLeft || todayLeft ? ` · ${daysLeft + (todayLeft > 0 ? 1 : 0)} working day${daysLeft + (todayLeft > 0 ? 1 : 0) === 1 ? '' : 's'} left · about <b>${hm(perDay)}</b>/day` : ''}.` : `✅ ${kind === 'today' ? 'Today\'s' : kind === 'week' ? 'Week' : kind === 'seg' ? '10-day block' : 'Month'} target already complete (+${hm(sum.credit - sum.target)}).`}</div>`;
 }
 function todayTasksCard(now, todays, nextIdx, nx, k) {
   const showCls = st().classesOn !== false;
@@ -1917,7 +1920,9 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
-  { id: 4, date: '13 Dec 2026', items: [
+  { id: 5, date: '13 Dec 2026', items: [
+    '✅ Today also tells you when you are ahead (+time) and how much is enough today — choose 10 days (default) or Month right there.',
+    '⚖️ Balance card now has Today / Week / 10 days / Month.',
     '🎯 Two targets: "My target" from your own office time (e.g. Sat 4h) for today\'s timer, and the office 6h average for balance.',
     '⚠️ Today warns you when your target is not enough to keep the 6h average (turn off in Settings).',
     '🧮 Fixed hour calculation: the daily target comes from your office hours (36h/week ÷ 6 = 6h). Office start/end time no longer changes it.',
@@ -1996,6 +2001,7 @@ document.addEventListener('click', async e => {
     case 'setStatus': return setStatus(el.dataset.s);
     case 'perms': return permissionsScreen(false);
     case 'dutyUpload': return uploadDuty('duty');
+    case 'hintKind': { st().hintKind = el.dataset.v; save(); tick._p = 0; return tick(true); }
     case 'balKind': { st().balKind = el.dataset.v; save(); const b = $('#balCard'); if (b) b.innerHTML = balanceCardInner(); return; }
     case 'whatsNew': return showWhatsNew(true);
     case 'upToggle': upOpen = !upOpen; return renderHome();
