@@ -847,7 +847,7 @@ async function saveContacts(list, what) {
   try {
     toast(`Saving ${list.length} contacts…`, 20000);
     const r = await NT.saveContacts({ contacts: list, group: st().contactGroup || 'NUBTK' });
-    toast(`✓ ${r.saved} saved${r.skipped ? `, ${r.skipped} already existed` : ''} · group ${r.group}`, 3500);
+    toast(`✓ ${r.saved} new${r.merged ? ` · ${r.merged} merged with existing` : ''}${r.skipped ? ` · ${r.skipped} already saved` : ''} · group ${r.group}`, 4500);
   } catch (e) { toast(e.message || 'Contacts error', 4000); }
 }
 function myCRs() {

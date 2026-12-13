@@ -499,16 +499,55 @@ public class NativeToolsPlugin extends Plugin {
         return new Object[] { gid, acc[0], acc[1] };
     }
 
-    private boolean contactExists(ContentResolver cr, String name) {
-        Cursor c = cr.query(ContactsContract.Contacts.CONTENT_URI,
-            new String[] { ContactsContract.Contacts._ID },
+    private long contactIdByName(ContentResolver cr, String name) {
+        Cursor c = cr.query(ContactsContract.Contacts.CONTENT_URI, new String[] { ContactsContract.Contacts._ID },
             ContactsContract.Contacts.DISPLAY_NAME + "=?", new String[] { name }, null);
-        if (c == null) return false;
+        if (c == null) return -1;
+        try { return c.moveToFirst() ? c.getLong(0) : -1; } finally { c.close(); }
+    }
+
+    private long contactIdByPhone(ContentResolver cr, String phone) {
         try {
-            return c.getCount() > 0;
-        } finally {
-            c.close();
+            Uri u = Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(phone));
+            Cursor c = cr.query(u, new String[] { ContactsContract.PhoneLookup._ID }, null, null, null);
+            if (c == null) return -1;
+            try { return c.moveToFirst() ? c.getLong(0) : -1; } finally { c.close(); }
+        } catch (Exception e) {
+            return -1;
         }
+    }
+
+    private long rawIdOf(ContentResolver cr, long contactId) {
+        Cursor c = cr.query(ContactsContract.RawContacts.CONTENT_URI, new String[] { ContactsContract.RawContacts._ID },
+            ContactsContract.RawContacts.CONTACT_ID + "=? AND " + ContactsContract.RawContacts.DELETED + "=0", new String[] { String.valueOf(contactId) }, null);
+        if (c == null) return -1;
+        try { return c.moveToFirst() ? c.getLong(0) : -1; } finally { c.close(); }
+    }
+
+    private boolean hasData(ContentResolver cr, long rawId, String mime, String col, String value) {
+        Cursor c = cr.query(ContactsContract.Data.CONTENT_URI, new String[] { ContactsContract.Data._ID },
+            ContactsContract.Data.RAW_CONTACT_ID + "=? AND " + ContactsContract.Data.MIMETYPE + "=? AND " + col + "=?",
+            new String[] { String.valueOf(rawId), mime, value }, null);
+        if (c == null) return false;
+        try { return c.getCount() > 0; } finally { c.close(); }
+    }
+
+    private void addData(ContentResolver cr, long rawId, String mime, String col, Object value, Integer type, String typeCol) {
+        ContentValues v = new ContentValues();
+        v.put(ContactsContract.Data.RAW_CONTACT_ID, rawId);
+        v.put(ContactsContract.Data.MIMETYPE, mime);
+        if (value instanceof Long) v.put(col, (Long) value); else v.put(col, String.valueOf(value));
+        if (type != null && typeCol != null) v.put(typeCol, type);
+        cr.insert(ContactsContract.Data.CONTENT_URI, v);
+    }
+
+    /** puts an existing contact into the group (if not already) — returns true if something changed */
+    private boolean ensureInGroup(ContentResolver cr, long rawId, long groupId) {
+        if (groupId < 0 || rawId < 0) return false;
+        String gm = ContactsContract.CommonDataKinds.GroupMembership.CONTENT_ITEM_TYPE;
+        if (hasData(cr, rawId, gm, ContactsContract.CommonDataKinds.GroupMembership.GROUP_ROW_ID, String.valueOf(groupId))) return false;
+        addData(cr, rawId, gm, ContactsContract.CommonDataKinds.GroupMembership.GROUP_ROW_ID, Long.valueOf(groupId), null, null);
+        return true;
     }
 
     private void doSaveContacts(PluginCall call) {
@@ -520,13 +559,37 @@ public class NativeToolsPlugin extends Plugin {
             long groupId = (Long) g[0];
             String accName = (String) g[1];
             String accType = (String) g[2];
-            int saved = 0, skipped = 0;
+            int saved = 0, skipped = 0, merged = 0;
             for (int i = 0; i < list.length(); i++) {
                 JSONObject ct = list.getJSONObject(i);
                 String name = ct.optString("name", "").trim();
                 String phone = ct.optString("phone", "").trim();
-                if (name.isEmpty() || phone.isEmpty() || contactExists(cr, name)) {
-                    skipped++;
+                if (name.isEmpty() || phone.isEmpty()) { skipped++; continue; }
+                long byName = contactIdByName(cr, name);
+                long byPhone = contactIdByPhone(cr, phone);
+                if (byName >= 0) {
+                    // same name already saved: add the number if it is new, make sure it is in the group
+                    long raw = rawIdOf(cr, byName);
+                    boolean changed = false;
+                    if (byPhone != byName && raw >= 0) {
+                        addData(cr, raw, ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE, ContactsContract.CommonDataKinds.Phone.NUMBER, phone,
+                            ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE, ContactsContract.CommonDataKinds.Phone.TYPE);
+                        changed = true;
+                    }
+                    if (ensureInGroup(cr, raw, groupId)) changed = true;
+                    if (changed) merged++; else skipped++;
+                    continue;
+                }
+                if (byPhone >= 0) {
+                    // number already saved under another name: merge — keep their name, add ours as a nickname + group
+                    long raw = rawIdOf(cr, byPhone);
+                    if (raw >= 0) {
+                        String nick = ContactsContract.CommonDataKinds.Nickname.CONTENT_ITEM_TYPE;
+                        if (!hasData(cr, raw, nick, ContactsContract.CommonDataKinds.Nickname.NAME, name))
+                            addData(cr, raw, nick, ContactsContract.CommonDataKinds.Nickname.NAME, name, null, null);
+                        ensureInGroup(cr, raw, groupId);
+                    }
+                    merged++;
                     continue;
                 }
                 ArrayList<ContentProviderOperation> ops = new ArrayList<>();
@@ -575,6 +638,7 @@ public class NativeToolsPlugin extends Plugin {
             JSObject ret = new JSObject();
             ret.put("saved", saved);
             ret.put("skipped", skipped);
+            ret.put("merged", merged);
             ret.put("group", groupName);
             call.resolve(ret);
         } catch (Exception e) {
