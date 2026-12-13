@@ -49,7 +49,7 @@ const DEFAULTS = {
   classes: [],       // { id, day, start, end, room, section, course, program, source }
   routine: null,     // { semester, effective, faculty, crs, classes, importedAt }
   calendarIds: [],
-  meta: { created: Date.now(), lastAutoBackup: '' },
+  meta: { created: Date.now(), lastAutoBackup: '', lastUpdateCheck: 0, notifiedVersion: 0, update: null },
 };
 let S = load();
 
@@ -291,7 +291,9 @@ function renderHome() {
   const nextIdx = todays.findIndex(c => c.start > nm);
   const nx = nextClass(now);
   const banner = !st().name ? `<div class="banner">👋 Settings এ আপনার নাম/initial দিন — তাহলে routine থেকে আপনার class auto আসবে।</div>` : '';
-  view.innerHTML = `${banner}
+  const upd = S.meta.update;
+  const updBanner = upd ? `<div class="banner" style="background:var(--primary-soft);color:var(--primary);display:flex;align-items:center;gap:8px"><span class="grow">🆕 New version <b>${esc(upd.tag)}</b> available</span><button class="btn sm primary" data-act="doUpdate">Update</button></div>` : '';
+  view.innerHTML = `${updBanner}${banner}
   <div class="card punch">
     <div class="preset">
       <span class="pill ${status}">${TYPE_LABEL[status]}${rec.reason ? ' · ' + esc(rec.reason) : ''}</span>
@@ -795,17 +797,39 @@ async function showVersion() {
   const v = await getVersion(); const el = $('#verTxt'); if (el) el.textContent = `Version ${v.versionName || 'dev'}${v.commit ? ' (' + v.commit + ')' : ''}`;
 }
 async function getVersion() { try { return await (await fetch('version.json', { cache: 'no-store' })).json(); } catch { return {}; } }
+async function fetchLatest() {
+  const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { cache: 'no-store' });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const rel = await r.json(); const v = await getVersion();
+  const latest = +(String(rel.tag_name || '').split('.').pop()) || 0;
+  const asset = (rel.assets || []).find(a => /\.apk$/i.test(a.name));
+  const cur = +v.versionCode || 0;
+  return { latest, cur, tag: rel.tag_name, url: asset && asset.browser_download_url, notes: rel.body || '' };
+}
+// silent check on open/resume (max every 3 h) -> banner + one notification per new version
+async function autoCheckUpdate(force) {
+  if (!force && Date.now() - (S.meta.lastUpdateCheck || 0) < 3 * 3600000) return;
+  try {
+    const u = await fetchLatest();
+    S.meta.lastUpdateCheck = Date.now();
+    S.meta.update = u.cur && u.latest > u.cur && u.url ? { tag: u.tag, url: u.url, code: u.latest } : null;
+    if (S.meta.update && S.meta.notifiedVersion !== u.latest && isNative && LN) {
+      S.meta.notifiedVersion = u.latest;
+      if (await notifReady()) await safe(() => LN.schedule({ notifications: [{ id: 40, title: '🆕 Office Time Tracker update', body: `New version ${u.tag} available — app খুলে Update চাপুন`, schedule: { at: new Date(Date.now() + 1500) }, channelId: 'timer', smallIcon: 'ic_stat_notify' }] }));
+    }
+    localStorage.setItem(KEY, JSON.stringify(S));
+    if (tab === 'home') renderHome();
+  } catch { /* offline — ignore */ }
+}
+async function doUpdate() {
+  const u = S.meta.update; if (!u) return checkUpdate();
+  if (await confirmBox('Update available', `New version <b>${esc(u.tag)}</b>. Download করে install করুন — data থাকবে। (আগে একটা backup নিয়ে রাখা ভালো)`, 'Download')) openExternal(u.url);
+}
 async function checkUpdate() {
   toast('Checking…');
   try {
-    const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { cache: 'no-store' });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    const rel = await r.json(); const v = await getVersion();
-    const latest = +(String(rel.tag_name || '').split('.').pop()) || 0;
-    const asset = (rel.assets || []).find(a => /\.apk$/i.test(a.name));
-    if (latest > (+v.versionCode || 0) && asset) {
-      if (await confirmBox('Update available', `New version <b>${esc(rel.tag_name)}</b> available. Download করে install করুন — data থাকবে। (আগে একটা backup নিয়ে রাখা ভালো)`, 'Download')) openExternal(asset.browser_download_url);
-    } else toast('You have the latest version ✓');
+    await autoCheckUpdate(true);
+    if (S.meta.update) doUpdate(); else toast('You have the latest version ✓');
   } catch (e) { toast('Internet লাগবে update check এর জন্য', 3000); }
 }
 function openExternal(url) { if (isNative) window.location.href = url; else window.open(url, '_blank'); }
@@ -1007,6 +1031,7 @@ document.addEventListener('click', async e => {
     case 'restore': return restore();
     case 'resetAll': if (await confirmBox('Delete everything?', 'সব punch, leave, class, settings মুছে যাবে। আগে backup নিয়ে নিন।', 'Delete', true)) { localStorage.removeItem(KEY); S = normalize(null); save(); go('home'); } return;
     case 'checkUpdate': return checkUpdate();
+    case 'doUpdate': return doUpdate();
     case 'addRem': return reminderForm(null);
     case 'togProg': { const p = el.dataset.p; st().progressShow[p] = !st().progressShow[p]; save(); return renderHome(); }
     case 'setTarget': {
@@ -1071,9 +1096,9 @@ async function boot() {
   if (firstRun) { save(); onboarding(); }
   if (isNative) {
     await setupChannels();
-    scheduleAll(); autoBackup(false);
+    scheduleAll(); autoBackup(false); autoCheckUpdate(false);
     if (AppP) {
-      AppP.addListener('appStateChange', s => { if (s.isActive) { render(); scheduleAll(); autoBackup(false); } });
+      AppP.addListener('appStateChange', s => { if (s.isActive) { render(); scheduleAll(); autoBackup(false); autoCheckUpdate(false); } });
       AppP.addListener('backButton', () => {
         if (!$('#modal').classList.contains('hidden')) return closeModal();
         if (tab !== 'home') return go('home');
