@@ -188,8 +188,6 @@ function mergeClasses(list) {
 
 // ---------- Faculty list ----------
 function parseFacultyPage(pg) {
-  const text = pg.items.map(i => i.str).join(' ');
-  if (!/List of Faculty/i.test(text)) return null;
   const rows = groupRows(pg.items, 2.5);
   const out = [];
   for (const r of rows) {
@@ -213,8 +211,6 @@ function parseFacultyPage(pg) {
 
 // ---------- CR / ACR list ----------
 function parseCRPage(pg) {
-  const text = pg.items.map(i => i.str).join(' ');
-  if (!/CR\s*&\s*ACR/i.test(text)) return null;
   const rows = groupRows(pg.items, 2.5);
   const out = [];
   for (const r of rows) {
@@ -241,8 +237,8 @@ async function parseRoutinePdf(pdfDoc) {
     const t = pg.items.map(i => i.str).join(' ');
     if (!semester) semester = detectSemester(t);
     const rp = parseRoutinePage(pg); if (rp) routinePages.push(rp);
-    const fp = parseFacultyPage(pg); if (fp) faculty.push(...fp);
-    const cp = parseCRPage(pg); if (cp) crs.push(...cp);
+    if (!rp) { const fp = parseFacultyPage(pg); if (fp) faculty.push(...fp); }
+    if (!rp) { const cp = parseCRPage(pg); if (cp) crs.push(...cp); }
   }
   // keep only newest effective date per program
   const latest = {};

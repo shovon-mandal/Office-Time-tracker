@@ -290,7 +290,7 @@ function renderHome() {
   const nm = now.getHours() * 60 + now.getMinutes();
   const nextIdx = todays.findIndex(c => c.start > nm);
   const nx = nextClass(now);
-  const banner = !st().name ? `<div class="banner">👋 Settings এ আপনার নাম/initial দিন — তাহলে routine থেকে আপনার class auto আসবে।</div>` : '';
+  const banner = !st().name ? `<div class="banner">👋 Set your name / initial in Settings — your classes will load from the routine automatically.</div>` : '';
   const upd = S.meta.update;
   const updBanner = upd ? `<div class="banner" style="background:var(--primary-soft);color:var(--primary);display:flex;align-items:center;gap:8px"><span class="grow">🆕 New version <b>${esc(upd.tag)}</b> available</span><button class="btn sm primary" data-act="doUpdate">Update</button></div>` : '';
   view.innerHTML = `${updBanner}${banner}
@@ -320,7 +320,7 @@ function renderHome() {
 
   <div class="card">
     <h3>Today's classes <span class="sub">${todays.length} class${todays.length === 1 ? '' : 'es'}</span></h3>
-    ${todays.length ? todays.map((c, i) => classCard(c, { today: true, next: i === nextIdx })).join('') : `<div class="empty">${S.classes.length ? 'আজ কোনো class নেই 🎉' : 'Routine PDF upload করুন (Classes tab)'}</div>`}
+    ${todays.length ? todays.map((c, i) => classCard(c, { today: true, next: i === nextIdx })).join('') : `<div class="empty">${S.classes.length ? 'No classes today 🎉' : 'Upload a routine PDF (Classes tab)'}</div>`}
     ${nx && !(dkey(nx.date) === k) ? `<div class="daytitle">Next class · ${DOWL[nx.date.getDay()]} ${fmtD(nx.date)}</div>${classCard(nx.c)}` : ''}
   </div>
 
@@ -334,7 +334,7 @@ function renderHome() {
       <label class="lbl">Reason</label><input id="reason" placeholder="e.g. Kali Puja, Semester break" value="${esc(rec.reason || '')}">
     </div>
     <label class="lbl">Note (optional)</label>
-    <textarea id="note" placeholder="আজকের জন্য কিছু লিখে রাখুন…">${esc(rec.note || '')}</textarea>
+    <textarea id="note" placeholder="Write a note for today…">${esc(rec.note || '')}</textarea>
   </div>`;
   const deb = (fn) => { let t; return e => { clearTimeout(t); t = setTimeout(() => fn(e), 400); }; };
   $('#note').oninput = deb(() => { dayRec(k).note = $('#note').value; save(); });
@@ -355,7 +355,7 @@ function tick(full) {
   const d = $('#dlt'); d.textContent = diff >= 0 ? `+${hms(diff * 60000)}` : `-${hms(-diff * 60000)}`; d.className = 'delta ' + (diff >= 0 ? 'plus' : 'minus');
   const ring = $('#ring'); const p = Math.min(1, w / tgt);
   ring.style.strokeDashoffset = (326.7 * (1 - p)).toFixed(1); ring.classList.toggle('over', diff >= 0);
-  $('#finishAt').textContent = S.active && diff < 0 ? `🎯 ${hm(tgt)} complete হবে ${ts12(now.getTime() + (-diff) * 60000)} এ` : diff >= 0 ? '✅ আজকের target complete' : '';
+  $('#finishAt').textContent = S.active && diff < 0 ? `🎯 ${hm(tgt)} will be complete at ${ts12(now.getTime() + (-diff) * 60000)}` : diff >= 0 ? "✅ Today's target complete" : '';
   // progress (refresh every 30s or on full render)
   if (full || !tick._p || Date.now() - tick._p > 30000) {
     tick._p = Date.now();
@@ -364,11 +364,11 @@ function tick(full) {
     const todayNeed = Math.max(0, targetMin(k) - w);
     const ps = st().progressShow;
     $('#progs').innerHTML =
-      (ps.today ? progressHTML('Today', '', creditMin(k), targetMin(k), { extra: todayNeed > 0 ? `আজ আরও ${hm(todayNeed)}` : '' }) : '') +
+      (ps.today ? progressHTML('Today', '', creditMin(k), targetMin(k), { extra: todayNeed > 0 ? `${hm(todayNeed)} more today` : '' }) : '') +
       (ps.week ? progressHTML('This week', rangeLabel(wk), sw.credit, sw.target, { extra: `due till today ${hm(sw.targetToDate)}` }) : '') +
       (ps.seg ? progressHTML('10 days', rangeLabel(sg), ssg.credit, ssg.target) : '') +
       (ps.month ? progressHTML('This month', rangeLabel(cy), sc.credit, sc.target, { extra: `${sc.counts.work} working days` }) : '') ||
-      '<div class="empty">উপরের button থেকে কোন progress দেখাবে select করুন</div>';
+      '<div class="empty">Select which progress bars to show using the buttons above</div>';
   }
 }
 setInterval(() => tick(false), 1000);
@@ -382,7 +382,7 @@ async function punch() {
     toast(`Punched out at ${ts12(now)}`);
   } else if (r.in && r.out) {
     const n = (r.outs || []).length + 1;
-    if (!(await confirmBox('Replace punch-out time?', `আজ already ${ts12(r.out)} এ punch out করেছেন।<br>নতুন punch out <b>${ts12(now)}</b> (${ORD(n)}) দিয়ে replace করবেন? শেষেরটাই count হবে।`, 'Replace'))) return;
+    if (!(await confirmBox('Replace punch-out time?', `You already punched out at ${ts12(r.out)} today.<br>Replace it with the new punch out <b>${ts12(now)}</b> (${ORD(n)})? The last one is counted.`, 'Replace'))) return;
     r.out = now; r.outs = [...(r.outs || []), { at: now, type: 'punch' }]; save();
     toast(`${ORD(n)} punch out: ${ts12(now)}`);
   } else {
@@ -423,7 +423,7 @@ function renderHistory() {
     </div>
     <div class="cal">${[0, 1, 2, 3, 4, 5, 6].map(i => `<div class="dow">${DOW[(ws + i) % 7]}</div>`).join('')}${cells.join('')}</div>
     <div class="legend"><span class="pill work">Work</span><span class="pill weekend">Weekend</span><span class="pill cl">CL</span><span class="pill ml">ML</span><span class="pill holiday">Holiday</span></div>
-    <p class="muted small">যেকোনো দিনে tap করে punch time, leave, holiday, note edit/add করুন।</p>
+    <p class="muted small">Tap any day to edit punch time, leave, holiday or note.</p>
   </div>
   <div class="card">
     ${progressHTML('This month', rangeLabel(cy), sum.credit, sum.target)}
@@ -449,7 +449,7 @@ function editDay(k) {
     <div class="grid2"><div><label class="lbl">Punch in</label><input type="time" id="edIn" value="${vIn}"></div>
     <div><label class="lbl">Punch out ${isActive ? '(running)' : ''}</label><input type="time" id="edOut" value="${vOut}" ${isActive ? 'disabled' : ''}></div></div>
     ${outHistoryHTML(r)}
-    <label class="lbl">Target for this day (hours) — খালি রাখলে default ${hm(weekdayTarget(d.getDay()))}</label><input type="number" step="0.25" min="0" max="24" id="edTarget" value="${vTarget}" placeholder="${(weekdayTarget(d.getDay()) / 60).toFixed(2).replace(/\.?0+$/, '')}">
+    <label class="lbl">Target for this day (hours) — leave empty for default ${hm(weekdayTarget(d.getDay()))}</label><input type="number" step="0.25" min="0" max="24" id="edTarget" value="${vTarget}" placeholder="${(weekdayTarget(d.getDay()) / 60).toFixed(2).replace(/\.?0+$/, '')}">
     ${vIn || vOut ? '<button class="btn sm" id="edClear" style="margin-top:8px">Clear time</button>' : ''}
     <label class="lbl">Note</label><textarea id="edNote">${esc(note)}</textarea>
     <div class="grid2" style="margin-top:14px"><button class="btn" id="edCancel">Cancel</button><button class="btn primary" id="edSave">Save</button></div>`);
@@ -517,7 +517,7 @@ function renderReport() {
     <div class="row between" style="margin-top:10px">
       <button class="btn sm" data-act="repPrev" ${rep.kind === 'custom' ? 'disabled' : ''}>‹</button><b>${rangeLabel(rep)}</b><button class="btn sm" data-act="repNext" ${rep.kind === 'custom' ? 'disabled' : ''}>›</button>
     </div>
-    <div class="switch"><span><b>Count all days</b><br><span class="muted small">Leave/weekend/holiday = ${hm(dailyMin())} ধরে হিসাব</span></span><input type="checkbox" id="countAll" ${st().countAll ? 'checked' : ''}></div>
+    <div class="switch"><span><b>Count all days</b><br><span class="muted small">Leave/weekend/holiday counted as ${hm(dailyMin())}</span></span><input type="checkbox" id="countAll" ${st().countAll ? 'checked' : ''}></div>
   </div>
   <div class="card">
     <div class="stats">
@@ -556,10 +556,13 @@ function exportCsv() {
 }
 
 // ---- CLASSES ----
-let facQuery = '';
+let facQuery = '', crAll = false;
 function renderClasses() {
+  if (S.routine) ensureIds();
   const R = S.routine;
-  header('Classes', R ? `${R.semester || ''} · routine from ${R.effective || '?'}` : 'Routine upload করুন');
+  const upd = (R && R.updated) || {};
+  const updTxt = k => upd[k] ? `updated ${new Date(upd[k].at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}${upd[k].file ? ' · ' + esc(upd[k].file) : ''}` : (R && R.bundled ? 'built-in Fall 2026' : '');
+  header('Classes', R ? `${R.semester || ''} · routine from ${R.effective || '?'}` : 'Upload a routine');
   const byDay = [6, 0, 1, 2, 3, 4, 5].map(d => ({ d, list: S.classes.filter(c => +c.day === d).sort((a, b) => a.start - b.start) })).filter(x => x.list.length);
   const mySecs = [...new Set(S.classes.map(c => `${c.program || 'CSE'}|${c.section}`))].sort();
   const crs = (R && R.crs) || [];
@@ -567,32 +570,39 @@ function renderClasses() {
   view.innerHTML = `
   <div class="card">
     <div class="grid2">
-      <button class="btn primary" data-act="uploadPdf">📄 Upload routine PDF</button>
+      <button class="btn primary" data-act="uploadPdf">📄 Upload PDF</button>
       <button class="btn" data-act="addClass">＋ Add class</button>
       <button class="btn" data-act="calAdd" ${S.classes.length ? '' : 'disabled'}>📅 Add all to Calendar</button>
       <button class="btn" data-act="saveCRs" ${crs.length && S.classes.length ? '' : 'disabled'}>👥 Save my CR/ACR</button>
     </div>
-    <p class="muted small" style="margin:10px 0 0">PDF থেকে <b>${esc(st().initial || '?')}</b> initial এর class, teacher list আর CR/ACR list auto নেবে। Class শুরুর ${st().notifyMins.join(' ও ')} min আগে notification আসবে।</p>
+    <p class="muted small" style="margin:10px 0 0">Only the parts found in the PDF (routine / teacher list / CR-ACR list) are updated — the latest upload is used. <b>${esc(st().initial || '?')}</b> = your initial. ${updTxt('classes') ? `Routine: ${updTxt('classes')}.` : ''} Notifications ${st().notifyMins.join(' & ')} min before each class.</p>
   </div>
   <div class="card">
     <h3>My weekly routine <span class="sub">${S.classes.length} classes</span></h3>
     ${byDay.length ? byDay.map(x => `<div class="daytitle">${DOWL[x.d]}</div>${x.list.map(c => classCard(c, { edit: true })).join('')}`).join('') : '<div class="empty">No classes yet</div>'}
   </div>
-  ${mySecs.length && crs.length ? `<div class="card"><h3>My sections — CR / ACR <span class="sub">${esc(st().semester || R?.semester || '')}</span></h3>
-    ${mySecs.map(ks => { const [p, s] = ks.split('|'); const list = crs.filter(c => c.program === p && c.section === s); return list.map(c => personRow(`${c.role} · ${p} ${s}`, c.name || c.role, c.phone, 'cr', `${p}|${s}|${c.role}`)).join(''); }).join('')}
-  </div>` : ''}
+  <div class="card"><h3>CR / ACR <span class="sub">${updTxt('crs')}</span></h3>
+    <div class="chips" style="margin-bottom:6px"><button class="chip sm ${!crAll ? 'on' : ''}" data-act="crMode" data-v="0">My sections</button><button class="chip sm ${crAll ? 'on' : ''}" data-act="crMode" data-v="1">All sections (${crs.length})</button></div>
+    ${(() => {
+      const secs = crAll ? [...new Set(crs.map(c => `${c.program}|${c.section}`))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })) : mySecs;
+      const html = secs.map(ks => { const [p, s] = ks.split('|'); return crs.filter(c => c.program === p && c.section === s).sort((a, b) => a.role.length - b.role.length).map(c => personRow(`${c.role} · ${p} ${s}`, c.name || c.role, c.phone, 'cr', c.id)).join(''); }).join('');
+      return html || '<div class="empty">No CR/ACR</div>';
+    })()}
+    <div class="grid2" style="margin-top:8px"><button class="btn sm" data-act="addPerson" data-kind="cr">＋ Add CR/ACR</button><button class="btn sm" data-act="uploadPdf" data-part="crs">📄 Upload CR/ACR list</button></div>
+  </div>
   <div class="card">
-    <h3>Teachers <span class="sub">${(R && R.faculty || []).length}</span></h3>
+    <h3>Teachers (${(R && R.faculty || []).length}) <span class="sub">${updTxt('faculty')}</span></h3>
     ${R && R.faculty && R.faculty.length ? `<input id="facQ" placeholder="Search name / initial" value="${esc(facQuery)}">
-    <div style="margin-top:6px">${fac.map(f => personRow(`${f.initial || '—'} · ${f.designation || ''}${f.subject ? ' · ' + f.subject : ''}`, f.name, f.phone, 'fac', f.initial || f.name, f.initial)).join('')}</div>
-    <button class="btn block" style="margin-top:8px" data-act="saveAllFac">👥 Save all teachers to Contacts</button>` : '<div class="empty">Routine PDF upload করলে teacher list এখানে আসবে</div>'}
+    <div style="margin-top:6px">${fac.map(f => personRow(`${f.initial || '—'} · ${f.designation || ''}${f.subject ? ' · ' + f.subject : ''}`, f.name, f.phone, 'fac', f.id, f.initial)).join('')}</div>
+    <button class="btn block" style="margin-top:8px" data-act="saveAllFac">👥 Save all teachers to Contacts</button>` : '<div class="empty">Upload a teacher list or add manually</div>'}
+    <div class="grid2" style="margin-top:8px"><button class="btn sm" data-act="addPerson" data-kind="fac">＋ Add teacher</button><button class="btn sm" data-act="uploadPdf" data-part="faculty">📄 Upload teacher list</button></div>
   </div>
   ${S.calendarIds.length ? `<div class="card"><div class="row between"><span class="muted small">${S.calendarIds.length} class events in your calendar</span><button class="btn sm" data-act="calRemove">Remove from Calendar</button></div></div>` : ''}`;
   const q = $('#facQ'); if (q) q.oninput = () => { facQuery = q.value; const pos = q.selectionStart; renderClasses(); const n = $('#facQ'); n.focus(); n.setSelectionRange(pos, pos); };
 }
-function personRow(sub, name, phone, kind, key, av) {
+function personRow(sub, name, phone, kind, id, av) {
   return `<div class="li"><div class="avatar">${esc((av || name || '?').slice(0, 4))}</div><div class="grow"><b>${esc(name)}</b><span>${esc(sub)} · ${esc(phone || 'no number')}</span></div>
-    ${phone ? `<button class="call cr" data-act="dial" data-num="${esc(phone)}">📞</button><button class="call" data-act="saveOne" data-kind="${kind}" data-key="${esc(key)}">＋👤</button>` : ''}</div>`;
+    ${phone ? `<button class="call cr" data-act="dial" data-num="${esc(phone)}">📞</button><button class="call" data-act="saveOne" data-kind="${kind}" data-key="${esc(id)}">＋👤</button>` : ''}<button class="call" data-act="editPerson" data-kind="${kind}" data-key="${esc(id)}">✎</button></div>`;
 }
 
 function classForm(c) {
@@ -607,7 +617,7 @@ function classForm(c) {
   if ($('#cDel')) $('#cDel').onclick = () => { S.classes = S.classes.filter(x => x.id !== c.id); save(); closeModal(); render(); scheduleClassNotifications(); };
   $('#cSave').onclick = () => {
     const n = { ...c, day: +$('#cDay').value, start: t2m($('#cStart').value), end: t2m($('#cEnd').value), room: $('#cRoom').value.trim(), section: $('#cSec').value.trim().toUpperCase(), course: $('#cCourse').value.trim().toUpperCase(), program: $('#cProg').value };
-    if (n.start == null || n.end == null || !n.section) return toast('Time আর section দিন');
+    if (n.start == null || n.end == null || !n.section) return toast('Enter time and section');
     S.classes = S.classes.filter(x => x.id !== c.id).concat(n); save(); closeModal(); render(); scheduleClassNotifications();
   };
 }
@@ -620,7 +630,7 @@ async function loadPdfJs() {
   pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('../vendor/pdf.worker.min.mjs', import.meta.url).href;
   return pdfjsLib;
 }
-async function uploadPdf() {
+async function uploadPdf(prefer) {
   const f = await pickFile('application/pdf,.pdf');
   if (!f) return;
   toast('Reading PDF…', 5000);
@@ -629,33 +639,49 @@ async function uploadPdf() {
     const lib = await loadPdfJs();
     const doc = await lib.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise;
     parsed = await RoutineParser.parseRoutinePdf(doc);
-  } catch (e) { console.error(e); return toast('PDF পড়া গেল না: ' + e.message, 4000); }
-  if (!parsed.classes.length && !parsed.faculty.length && !parsed.crs.length) return toast('এই PDF এ routine পাওয়া যায়নি', 4000);
-  // detect my initial
+  } catch (e) { console.error(e); return toast('Could not read PDF: ' + e.message, 4000); }
+  const has = { classes: parsed.classes.length > 0, faculty: parsed.faculty.length > 0, crs: parsed.crs.length > 0 };
+  if (!has.classes && !has.faculty && !has.crs) return toast('No routine / teacher list / CR list found in this PDF', 4000);
+  const use = { ...has };
+  if (prefer && has[prefer]) { for (const k in use) use[k] = k === prefer; }
+  const R0 = S.routine || {};
+  const facForPick = has.faculty ? parsed.faculty : (R0.faculty || []);
   let ini = st().initial;
-  if (!ini && st().name) { const m = parsed.faculty.find(x => x.name.toLowerCase().replace(/\W/g, '') === st().name.toLowerCase().replace(/\W/g, '')); if (m) ini = m.initial; }
+  if (!ini && st().name) { const m = facForPick.find(x => x.name.toLowerCase().replace(/\W/g, '') === st().name.toLowerCase().replace(/\W/g, '')); if (m) ini = m.initial; }
   const counts = {}; parsed.classes.forEach(c => counts[c.teacher] = (counts[c.teacher] || 0) + 1);
-  const opts = parsed.faculty.filter(x => x.initial && counts[x.initial]).sort((a, b) => a.name.localeCompare(b.name));
+  const opts = Object.keys(counts).filter(Boolean).map(i => ({ initial: i, name: (facForPick.find(x => x.initial === i) || {}).name || i })).sort((a, b) => a.name.localeCompare(b.name));
   const drawPrev = () => {
     const mine = parsed.classes.filter(c => c.teacher === ini);
-    openModal(`<h2>Routine found ✓</h2>
-      <div class="muted small">${esc(parsed.semester)} · effective ${esc(parsed.effective || '?')} · ${parsed.classes.length} classes · ${parsed.faculty.length} teachers · ${parsed.crs.length} CR/ACR</div>
-      <label class="lbl">Teacher (your initial)</label>
+    const part = (k, label, n, old) => has[k] ? `<label class="switch" style="padding:6px 0"><span><b>${label}</b> <span class="muted small">${n} found${old != null ? ` · replaces ${old}` : ''}</span></span><input type="checkbox" data-use="${k}" ${use[k] ? 'checked' : ''}></label>` : `<div class="muted small" style="padding:4px 0">${label}: not in this PDF — previous one is kept</div>`;
+    openModal(`<h2>PDF found ✓</h2>
+      <div class="muted small">${esc(f.name)}${parsed.semester ? ' · ' + esc(parsed.semester) : ''}${parsed.effective ? ' · effective ' + esc(parsed.effective) : ''}</div>
+      <div style="margin-top:8px">
+        ${part('classes', 'Class routine', `${parsed.classes.length} classes`, R0.classes ? R0.classes.length : null)}
+        ${part('faculty', 'Teacher list', parsed.faculty.length, R0.faculty ? R0.faculty.length : null)}
+        ${part('crs', 'CR / ACR list', parsed.crs.length, R0.crs ? R0.crs.length : null)}
+      </div>
+      ${has.classes && use.classes ? `<label class="lbl">Teacher (your initial)</label>
       <select id="pIni"><option value="">— select —</option>${opts.map(o => `<option value="${esc(o.initial)}" ${o.initial === ini ? 'selected' : ''}>${esc(o.name)} (${esc(o.initial)}) · ${counts[o.initial]}</option>`).join('')}</select>
-      <div style="margin-top:10px;max-height:38vh;overflow:auto">${mine.length ? mine.map(c => `<div class="li"><div class="avatar">${DOW[c.day]}</div><div class="grow"><b>Room ${esc(c.room)} · Sec ${esc(c.section)}</b><span>${m12(c.start)}–${m12(c.end)} · ${esc(c.course)}${c.program === 'ECSE' ? ' · ECSE' : ''}</span></div></div>`).join('') : '<div class="empty">Initial select করুন</div>'}</div>
-      <div class="grid2" style="margin-top:14px"><button class="btn" id="pCancel">Cancel</button><button class="btn primary" id="pOk" ${ini ? '' : 'disabled'}>Import ${mine.length} classes</button></div>
-      <p class="muted small">Manual ভাবে add করা class গুলো থেকে যাবে; আগের PDF এর class replace হবে।</p>`);
-    $('#pIni').onchange = e => { ini = e.target.value; drawPrev(); };
+      <div style="margin-top:10px;max-height:30vh;overflow:auto">${mine.length ? mine.map(c => `<div class="li"><div class="avatar">${DOW[c.day]}</div><div class="grow"><b>Room ${esc(c.room)} · Sec ${esc(c.section)}</b><span>${m12(c.start)}–${m12(c.end)} · ${esc(c.course)}${c.program === 'ECSE' ? ' · ECSE' : ''}</span></div></div>`).join('') : '<div class="empty">Select an initial</div>'}</div>` : ''}
+      <div class="grid2" style="margin-top:14px"><button class="btn" id="pCancel">Cancel</button><button class="btn primary" id="pOk" ${(use.classes && !ini) || !(use.classes || use.faculty || use.crs) ? 'disabled' : ''}>Update</button></div>
+      <p class="muted small">Only the checked parts are updated. Manual edits in those parts are replaced by the new upload.</p>`);
+    $$('#sheet [data-use]').forEach(c => c.onchange = () => { use[c.dataset.use] = c.checked; drawPrev(); });
+    if ($('#pIni')) $('#pIni').onchange = e => { ini = e.target.value; drawPrev(); };
     $('#pCancel').onclick = closeModal;
     $('#pOk').onclick = () => {
-      const me = parsed.faculty.find(x => x.initial === ini);
-      st().initial = ini; if (me && !st().name) st().name = me.name;
-      if (parsed.semester) st().semester = parsed.semester;
-      S.routine = { semester: parsed.semester, effective: parsed.effective, faculty: parsed.faculty, crs: parsed.crs, classes: parsed.classes, importedAt: Date.now() };
-      const mine = parsed.classes.filter(c => c.teacher === ini).map(c => ({ id: uid(), day: c.day, start: c.start, end: c.end, room: c.room, section: c.section, course: c.course, program: c.program, source: 'pdf' }));
-      S.classes = S.classes.filter(c => c.source !== 'pdf').concat(mine);
-      save(); closeModal(); render(); scheduleClassNotifications();
-      toast(`${mine.length} classes imported ✓`);
+      const R = ensureRoutine(); const stamp = { at: Date.now(), file: f.name };
+      R.bundled = false;
+      if (use.faculty) { R.faculty = parsed.faculty; R.updated.faculty = stamp; }
+      if (use.crs) { R.crs = parsed.crs; R.updated.crs = stamp; }
+      if (parsed.semester && (use.classes || use.crs)) { R.semester = parsed.semester; st().semester = parsed.semester; }
+      let n = null;
+      if (use.classes) {
+        R.classes = parsed.classes; R.effective = parsed.effective; R.updated.classes = stamp;
+        st().initial = ini; const me = R.faculty.find(x => x.initial === ini); if (me && !st().name) st().name = me.name;
+        n = reapplyInitial();
+      }
+      ensureIds(); save(); closeModal(); render(); scheduleClassNotifications();
+      toast(['✓ Updated', use.classes ? `${n} classes` : '', use.faculty ? `${parsed.faculty.length} teachers` : '', use.crs ? `${parsed.crs.length} CR/ACR` : ''].filter(Boolean).join(' · '), 3500);
     };
   };
   drawPrev();
@@ -670,9 +696,9 @@ function reapplyInitial() { // when initial changes in settings and a routine is
 // Calendar
 async function calAdd() {
   if (!S.classes.length) return;
-  if (!isNative || !NT) return toast('Calendar শুধু Android app এ কাজ করে');
+  if (!isNative || !NT) return toast('Calendar works only in the Android app');
   const endDefault = dkey(addDays(new Date(), 120));
-  openModal(`<h2>Add classes to Calendar</h2><p class="muted small">প্রতিটা class weekly repeat event হিসেবে আপনার phone calendar এ যাবে, ${st().notifyMins.join(' ও ')} min আগে reminder সহ। আগের add করা event গুলো replace হবে।</p>
+  openModal(`<h2>Add classes to Calendar</h2><p class="muted small">Each class is added to your phone calendar as a weekly repeating event with reminders ${st().notifyMins.join(' & ')} min before. Previously added events are replaced.</p>
    <label class="lbl">Repeat until (semester end)</label><input type="date" id="calEnd" value="${st().semesterEnd || endDefault}">
    <div class="grid2" style="margin-top:14px"><button class="btn" id="calNo">Cancel</button><button class="btn primary" id="calYes">Add ${S.classes.length} classes</button></div>`);
   $('#calNo').onclick = closeModal;
@@ -691,14 +717,41 @@ async function calAdd() {
     });
     try {
       const r = await NT.addCalendarEvents({ events, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Dhaka' });
-      S.calendarIds = r.ids || []; save(); render(); toast(`📅 ${S.calendarIds.length} classes calendar এ add হয়েছে`, 3500);
+      S.calendarIds = r.ids || []; save(); render(); toast(`📅 ${S.calendarIds.length} classes added to calendar`, 3500);
     } catch (e) { toast(e.message || 'Calendar error', 4000); }
   };
 }
 async function calRemove() {
-  if (!(await confirmBox('Remove from Calendar?', `${S.calendarIds.length}টা class event calendar থেকে মুছে যাবে।`, 'Remove', true))) return;
+  if (!(await confirmBox('Remove from Calendar?', `${S.calendarIds.length} class events will be removed from the calendar.`, 'Remove', true))) return;
   const r = await safe(() => NT.removeCalendarEvents({ ids: S.calendarIds }));
   S.calendarIds = []; save(); render(); toast(`Removed ${r ? r.removed : 0}`);
+}
+
+// People (teachers / CR-ACR) — always the last upload, editable by hand
+function ensureRoutine() { if (!S.routine) S.routine = { semester: st().semester || '', effective: '', faculty: [], crs: [], classes: [], updated: {} }; S.routine.updated = S.routine.updated || {}; S.routine.faculty = S.routine.faculty || []; S.routine.crs = S.routine.crs || []; return S.routine; }
+function ensureIds() { const R = ensureRoutine(); R.faculty.forEach(f => f.id = f.id || uid()); R.crs.forEach(c => c.id = c.id || uid()); }
+function personForm(kind, id) {
+  const R = ensureRoutine(); const list = kind === 'fac' ? R.faculty : R.crs;
+  const isNew = !id; const p = isNew ? (kind === 'fac' ? { id: uid(), name: '', initial: '', designation: 'Lecturer', subject: 'CSE', phone: '', email: '' } : { id: uid(), program: 'CSE', section: '', role: 'CR', name: '', studentId: '', phone: '', email: '' }) : { ...list.find(x => x.id === id) };
+  const f = (k, l, ph = '', type = 'text') => `<label class="lbl">${l}</label><input id="pf_${k}" type="${type}" value="${esc(p[k] || '')}" placeholder="${ph}">`;
+  openModal(`<h2>${isNew ? 'Add' : 'Edit'} ${kind === 'fac' ? 'teacher' : 'CR / ACR'}</h2>
+    ${kind === 'fac' ? `${f('name', 'Name', 'Shovon Mandal')}<div class="grid2"><div>${f('initial', 'Initial', 'SM')}</div><div>${f('subject', 'Subject', 'CSE')}</div></div>${f('designation', 'Designation', 'Lecturer')}`
+      : `<div class="grid3"><div><label class="lbl">Program</label><select id="pf_program">${['CSE', 'ECSE'].map(x => `<option ${p.program === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div><div>${f('section', 'Section', '4B')}</div><div><label class="lbl">Role</label><select id="pf_role">${['CR', 'ACR'].map(x => `<option ${p.role === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div></div>${f('name', 'Name')}${f('studentId', 'Student ID')}`}
+    ${f('phone', 'Phone', '01XXXXXXXXX', 'tel')}${f('email', 'Email', '', 'email')}
+    <div class="grid2" style="margin-top:14px">${isNew ? '<button class="btn" id="pfCancel">Cancel</button>' : '<button class="btn bad" id="pfDel">Delete</button>'}<button class="btn primary" id="pfSave">Save</button></div>`);
+  if ($('#pfCancel')) $('#pfCancel').onclick = closeModal;
+  if ($('#pfDel')) $('#pfDel').onclick = async () => { closeModal(); if (await confirmBox('Delete?', esc(p.name || p.role), 'Delete', true)) { if (kind === 'fac') R.faculty = R.faculty.filter(x => x.id !== p.id); else R.crs = R.crs.filter(x => x.id !== p.id); save(); render(); } };
+  $('#pfSave').onclick = () => {
+    $$('#sheet [id^=pf_]').forEach(i => { p[i.id.slice(3)] = i.value.trim(); });
+    if (p.section) p.section = p.section.toUpperCase(); if (p.initial) p.initial = p.initial.toUpperCase();
+    p.phone = (p.phone || '').replace(/[^\d+]/g, '');
+    if (!p.name && kind === 'fac') return toast('Enter a name');
+    if (kind === 'cr' && !p.section) return toast('Enter a section');
+    p.edited = true;
+    const arr = kind === 'fac' ? R.faculty : R.crs; const i = arr.findIndex(x => x.id === p.id);
+    if (i >= 0) arr[i] = p; else arr.push(p);
+    save(); closeModal(); render(); toast('Saved ✓');
+  };
 }
 
 // Contacts
@@ -707,9 +760,9 @@ function contactForFac(f) { return { name: `${f.name}${f.initial ? ` (${f.initia
 function contactForCR(c) { return { name: `${c.name || c.role} ${c.role} ${c.program} ${c.section} ${sem()} NUBTK`.replace(/\s+/g, ' '), phone: c.phone, email: c.email, note: `Student ID ${c.studentId || ''}` }; }
 async function saveContacts(list, what) {
   list = list.filter(x => x.phone);
-  if (!list.length) return toast('কোনো number নেই');
-  if (!isNative || !NT) return toast('Contacts শুধু Android app এ কাজ করে');
-  if (!(await confirmBox('Save to Contacts', `${list.length}টা ${what} contact "${esc(st().contactGroup)}" group এ save হবে।<br><span class="small">e.g. ${esc(list[0].name)}</span>`, 'Save'))) return;
+  if (!list.length) return toast('No phone numbers');
+  if (!isNative || !NT) return toast('Contacts work only in the Android app');
+  if (!(await confirmBox('Save to Contacts', `${list.length} ${what} contact(s) will be saved to the "${esc(st().contactGroup)}" group.<br><span class="small">e.g. ${esc(list[0].name)}</span>`, 'Save'))) return;
   try {
     const r = await NT.saveContacts({ contacts: list, group: st().contactGroup || 'NUBTK' });
     toast(`✓ ${r.saved} saved${r.skipped ? `, ${r.skipped} already existed` : ''} · group ${r.group}`, 3500);
@@ -742,32 +795,33 @@ function renderSettings() {
     <label class="lbl">Week starts</label>
     <select id="sWS"><option value="auto" ${s.weekStartMode === 'auto' ? 'selected' : ''}>Auto — day after weekend (${DOWL[weekStartDay()]})</option>
       ${[6, 0, 1, 2, 3, 4, 5].map(d => `<option value="${d}" ${s.weekStartMode === 'manual' && +s.weekStart === d ? 'selected' : ''}>${DOWL[d]}</option>`).join('')}</select>
-    <div class="switch"><span><b>Count all days</b><br><span class="muted small">Leave/weekend/holiday কে ${hm(dailyMin())} ধরে হিসাব</span></span><input type="checkbox" id="sCount" ${s.countAll ? 'checked' : ''}></div>
+    <div class="switch"><span><b>Count all days</b><br><span class="muted small">Leave/weekend/holiday counted as ${hm(dailyMin())}</span></span><input type="checkbox" id="sCount" ${s.countAll ? 'checked' : ''}></div>
   </div>
   <div class="card"><h3>Weekly office schedule & target <span class="sub">week total ${hm([0, 1, 2, 3, 4, 5, 6].filter(d => !s.weekend.includes(d)).reduce((a, d) => a + weekdayTarget(d), 0))}</span></h3>
     <div class="row muted small" style="margin-bottom:4px"><span style="width:44px"></span><span class="grow">Start</span><span class="grow">End</span><span style="width:64px">Target h</span></div>
     ${[6, 0, 1, 2, 3, 4, 5].map(d => `<div class="row" style="margin-bottom:6px"><b style="width:44px">${DOW[d]}</b>
       ${s.weekend.includes(d) ? '<span class="muted small grow">Weekend</span>' : `<input type="time" class="grow" data-sch="${d}" data-i="0" value="${(s.schedule[d] || [])[0] || ''}"><input type="time" class="grow" data-sch="${d}" data-i="1" value="${(s.schedule[d] || [])[1] || ''}"><input type="number" step="0.25" min="0" max="24" style="width:64px;padding:10px 6px" data-tgt="${d}" value="${s.dayTargets[d] ?? ''}" placeholder="${(dailyMin() / 60).toFixed(2).replace(/\.?0+$/, '')}">`}</div>`).join('')}
-    <p class="muted small">Target খালি রাখলে = weekly hours ÷ working days। কোনো নির্দিষ্ট দিনের target বদলাতে Today তে 🎯 এ tap করুন বা Days থেকে সেই দিন edit করুন।</p>
+    <p class="muted small">Empty target = weekly hours ÷ working days. To change one day's target, tap 🎯 on Today or edit that day in Days.</p>
     <button class="btn sm" data-act="copySch">Copy ${DOW[weekStartDay()]} time to all days</button>
-    <p class="muted small">Count সবসময় Punch In থেকে Punch Out পর্যন্ত হয় — preset শুধু দেখানোর জন্য।</p>
+    <p class="muted small">Time is always counted from Punch In to Punch Out — the preset is for display only.</p>
   </div>
   <div class="card"><h3>Notifications</h3>
     <div class="switch"><span><b>Class reminders</b><br><span class="muted small">Room → Section → Time → Course</span></span><input type="checkbox" id="sNC" ${s.notifyClass ? 'checked' : ''}></div>
     <label class="lbl">Minutes before class (comma separated)</label><input id="sNM" value="${s.notifyMins.join(', ')}">
-    <div class="switch"><span><b>Punch reminders</b><br><span class="muted small">Office শুরুর সময় punch in reminder + target complete alert</span></span><input type="checkbox" id="sNP" ${s.notifyPunch ? 'checked' : ''}></div>
+    <div class="switch"><span><b>Punch reminders</b><br><span class="muted small">Punch-in reminder at office start + target complete alert</span></span><input type="checkbox" id="sNP" ${s.notifyPunch ? 'checked' : ''}></div>
     <div class="grid2"><button class="btn sm" data-act="testNotif">Test notification</button><button class="btn sm" data-act="exactAlarm">Allow exact alarms</button></div>
     <label class="lbl">Contacts group name</label><input id="sGroup" value="${esc(s.contactGroup)}">
   </div>
   <div class="card"><h3>Backup & restore</h3>
-    <p class="muted small">সব data এই phone এ থাকে। Backup file টা Drive/WhatsApp/Files এ রেখে দিন — app reinstall করলে Restore করলেই সব ফিরে আসবে।</p>
+    <p class="muted small">All data stays on this phone. Keep the backup file in Drive/WhatsApp/Files — after reinstalling, Restore brings everything back.</p>
     <div class="grid2"><button class="btn primary" data-act="backup">⇩ Backup now</button><button class="btn" data-act="restore">⇧ Restore</button></div>
-    <div class="switch"><span><b>Daily auto-backup</b><br><span class="muted small">Documents/OfficeTimeTracker ফোল্ডারে ${S.meta.lastAutoBackup ? `· last ${esc(S.meta.lastAutoBackup)}` : ''}</span></span><input type="checkbox" id="sAB" ${s.autoBackup ? 'checked' : ''}></div>
+    <div class="switch"><span><b>Daily auto-backup</b><br><span class="muted small">to Documents/OfficeTimeTracker ${S.meta.lastAutoBackup ? `· last ${esc(S.meta.lastAutoBackup)}` : ''}</span></span><input type="checkbox" id="sAB" ${s.autoBackup ? 'checked' : ''}></div>
+    <button class="btn block" data-act="importWorklog" style="margin-bottom:8px">🗄 Import from Work Log app (worklog.db)</button>
     <button class="btn sm bad" data-act="resetAll">Delete all data</button>
   </div>
   <div class="card"><h3>App</h3>
     <div class="row between"><span class="muted small" id="verTxt">Version …</span><button class="btn sm" data-act="checkUpdate">Check for update</button></div>
-    <p class="muted small">নতুন feature লাগলে GitHub repo তে change করলে নতুন APK auto build হয় — এখান থেকে update করুন, data থেকে যাবে।</p>
+    <p class="muted small">New versions are built automatically from the GitHub repo. Updating keeps your data.</p>
   </div>
   <div style="text-align:center;padding:18px 10px 8px" class="muted small">
     <div style="font-size:13px">Developed by</div>
@@ -814,29 +868,30 @@ async function fetchLatest() {
 }
 // silent check on open/resume (max every 3 h) -> banner + one notification per new version
 async function autoCheckUpdate(force) {
-  if (!force && Date.now() - (S.meta.lastUpdateCheck || 0) < 3 * 3600000) return;
+  if (!force && Date.now() - (S.meta.lastUpdateCheck || 0) < 20 * 60000) return;
   try {
     const u = await fetchLatest();
     S.meta.lastUpdateCheck = Date.now();
     S.meta.update = u.cur && u.latest > u.cur && u.url ? { tag: u.tag, url: u.url, code: u.latest } : null;
     if (S.meta.update && S.meta.notifiedVersion !== u.latest && isNative && LN) {
       S.meta.notifiedVersion = u.latest;
-      if (await notifReady()) await safe(() => LN.schedule({ notifications: [{ id: 40, title: '🆕 Office Time Tracker update', body: `New version ${u.tag} available — app খুলে Update চাপুন`, schedule: { at: new Date(Date.now() + 1500) }, channelId: 'timer', smallIcon: 'ic_stat_notify' }] }));
+      if (await notifReady()) await safe(() => LN.schedule({ notifications: [{ id: 40, title: '🆕 New version available', body: `Office Time Tracker ${u.tag} — tap to download`, schedule: { at: new Date(Date.now() + 1500) }, channelId: 'timer', smallIcon: 'ic_stat_notify' }] }));
     }
     localStorage.setItem(KEY, JSON.stringify(S));
     if (tab === 'home') renderHome();
+    if (S.meta.update && !force && autoCheckUpdate.prompted !== u.latest && $('#modal').classList.contains('hidden')) { autoCheckUpdate.prompted = u.latest; doUpdate(); }
   } catch { /* offline — ignore */ }
 }
 async function doUpdate() {
   const u = S.meta.update; if (!u) return checkUpdate();
-  if (await confirmBox('Update available', `New version <b>${esc(u.tag)}</b>. Download করে install করুন — data থাকবে। (আগে একটা backup নিয়ে রাখা ভালো)`, 'Download')) openExternal(u.url);
+  if (await confirmBox('🆕 New version available', `New version <b>${esc(u.tag)}</b>. Download and install it — your data is kept. (Taking a backup first is a good idea.)`, 'Download')) openExternal(u.url);
 }
 async function checkUpdate() {
   toast('Checking…');
   try {
     await autoCheckUpdate(true);
     if (S.meta.update) doUpdate(); else toast('You have the latest version ✓');
-  } catch (e) { toast('Internet লাগবে update check এর জন্য', 3000); }
+  } catch (e) { toast('Internet is needed to check for updates', 3000); }
 }
 function openExternal(url) { if (isNative) window.location.href = url; else window.open(url, '_blank'); }
 
@@ -860,8 +915,8 @@ function renderReminders() {
   const past = S.reminders.filter(r => r.done || remAt(r) < now - 3600000).sort((a, b) => remAt(b) - remAt(a)).slice(0, 30);
   view.innerHTML = `
   <div class="card"><button class="btn primary block" data-act="addRem">＋ New reminder</button>
-    <p class="muted small" style="margin:8px 0 0">প্রতিটা reminder এর <b>1 দিন আগে</b> আর <b>${st().remMins || 5} min আগে</b> notification আসবে।</p></div>
-  <div class="card"><h3>Upcoming <span class="sub">${up.length}</span></h3>${up.length ? up.map(reminderRow).join('') : '<div class="empty">কোনো reminder নেই</div>'}</div>
+    <p class="muted small" style="margin:8px 0 0">You get a notification <b>1 day before</b> and <b>${st().remMins || 5} min before</b> each reminder.</p></div>
+  <div class="card"><h3>Upcoming <span class="sub">${up.length}</span></h3>${up.length ? up.map(reminderRow).join('') : '<div class="empty">No reminders</div>'}</div>
   ${past.length ? `<div class="card"><h3>Done / past</h3>${past.map(reminderRow).join('')}</div>` : ''}`;
 }
 function reminderForm(r) {
@@ -881,7 +936,7 @@ function reminderForm(r) {
   if ($('#rDel')) $('#rDel').onclick = async () => { closeModal(); if (await confirmBox('Delete reminder?', esc(r.title), 'Delete', true)) { S.reminders = S.reminders.filter(x => x.id !== r.id); save(); render(); scheduleReminderNotifications(); } };
   $('#rSave').onclick = () => {
     const n = { ...r, title: $('#rTitle').value.trim(), date: $('#rDate').value, time: $('#rTime').value || '09:00', note: $('#rNote').value.trim() };
-    if (!n.title || !n.date) return toast('কী আর কবে — দুটোই দিন');
+    if (!n.title || !n.date) return toast('Enter what and when');
     S.reminders = S.reminders.filter(x => x.id !== r.id).concat(n); save(); closeModal(); render(); scheduleReminderNotifications();
     toast('Reminder set ✓');
   };
@@ -894,13 +949,82 @@ async function scheduleReminderNotifications() {
   for (const r of S.reminders) {
     if (r.done) continue;
     const at = remAt(r), d = new Date(at), whenTxt = `${DOW[d.getDay()]} ${fmtD(d)}, ${m12(d.getHours() * 60 + d.getMinutes())}`;
-    const before = [{ ms: 86400000, label: 'কাল' }, { ms: (st().remMins || 5) * 60000, label: `${st().remMins || 5} min পরে` }];
+    const before = [{ ms: 86400000, label: 'Tomorrow' }, { ms: (st().remMins || 5) * 60000, label: `In ${st().remMins || 5} min` }];
     for (const b of before) {
       const t = at - b.ms;
       if (t > now + 3000 && id < N_REM_BASE + 1990) list.push({ id: id++, title: `🔔 ${r.title}`, body: `${b.label} · ${whenTxt}${r.note ? '\n' + r.note : ''}`, schedule: { at: new Date(t), allowWhileIdle: true }, channelId: 'classes', smallIcon: 'ic_stat_notify' });
     }
   }
   if (list.length) await safe(() => LN.schedule({ notifications: list }));
+}
+
+// ---- Import from the old "Work Log" app database (worklog.db) ----
+function loadSqlJs() {
+  if (window.initSqlJs) return window.initSqlJs({ locateFile: f => 'vendor/' + f });
+  return new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'vendor/sql-wasm.js'; sc.onload = () => res(window.initSqlJs({ locateFile: f => 'vendor/' + f })); sc.onerror = rej; document.head.appendChild(sc); });
+}
+async function importWorklog() {
+  const f = await pickFile('*/*'); if (!f) return;
+  let rows;
+  try {
+    const SQL = await loadSqlJs();
+    const db = new SQL.Database(new Uint8Array(await f.arrayBuffer()));
+    const r = db.exec('SELECT start_time, end_time, notes FROM shifts ORDER BY start_time');
+    rows = r.length ? r[0].values : [];
+    db.close();
+  } catch (e) { return toast('Not a Work Log database: ' + (e.message || e), 4000); }
+  if (!rows.length) return toast('No shifts found in this database');
+  const days = {};
+  for (const [st0, en0, notes] of rows) {
+    const a = st0 * 1000, b = en0 * 1000, d = new Date(a), k = dkey(d), n = (notes || '').trim(), low = n.toLowerCase();
+    const r = days[k] = days[k] || {};
+    const allDay = d.getHours() === 0 && d.getMinutes() === 0 && en0 - st0 === 6 * 3600;
+    if (allDay) {
+      if (low === 'weekend') r.status = 'auto';
+      else if (low.includes('casual')) { r.status = 'cl'; r.reason = n; }
+      else if (low.includes('medical') || low.includes('sick')) { r.status = 'ml'; r.reason = n; }
+      else { r.status = 'holiday'; r.reason = n; }
+    } else {
+      if (!r.in || a < r.in) r.in = a;
+      if (!r.out || b > r.out) { r.out = b; r.outs = [{ at: b, type: 'punch' }]; }
+      if (n) r.note = n;
+    }
+  }
+  const keys = Object.keys(days).sort();
+  let from = keys[0], to = keys[keys.length - 1];
+  const draw = () => {
+    const sel = keys.filter(k => k >= from && k <= to);
+    const clash = sel.filter(k => S.days[k] && (S.days[k].in || (S.days[k].status && S.days[k].status !== 'auto'))).length;
+    openModal(`<h2>Import Work Log data</h2>
+      <div class="muted small">${esc(f.name)} · ${rows.length} entries · ${keys[0]} → ${keys[keys.length - 1]}</div>
+      <div class="grid2"><div><label class="lbl">From</label><input type="date" id="wlFrom" value="${from}"></div><div><label class="lbl">To</label><input type="date" id="wlTo" value="${to}"></div></div>
+      <div class="chips" style="margin-top:8px"><button class="chip" data-r="cycle">This month</button><button class="chip" data-r="2cycle">Last 2 months</button><button class="chip" data-r="all">All</button></div>
+      <p class="small">${sel.length} days will be imported${clash ? ` · <b>${clash}</b> days already have data` : ''}.</p>
+      ${clash ? `<label class="switch"><span><b>Overwrite existing days</b><br><span class="muted small">Off = keep what is already in this app</span></span><input type="checkbox" id="wlOver"></label>` : ''}
+      <div class="grid2" style="margin-top:14px"><button class="btn" id="wlNo">Cancel</button><button class="btn primary" id="wlYes" ${sel.length ? '' : 'disabled'}>Import ${sel.length} days</button></div>`);
+    $('#wlFrom').onchange = e => { from = e.target.value; draw(); };
+    $('#wlTo').onchange = e => { to = e.target.value; draw(); };
+    $$('#sheet [data-r]').forEach(b => b.onclick = () => {
+      const c = cycleOf(new Date());
+      if (b.dataset.r === 'cycle') { from = dkey(c.start); to = dkey(c.end); }
+      else if (b.dataset.r === '2cycle') { from = dkey(cycleOf(addDays(c.start, -1)).start); to = dkey(c.end); }
+      else { from = keys[0]; to = keys[keys.length - 1]; }
+      draw();
+    });
+    $('#wlNo').onclick = closeModal;
+    $('#wlYes').onclick = () => {
+      const over = $('#wlOver') ? $('#wlOver').checked : true; let n = 0;
+      for (const k of sel) {
+        const ex = S.days[k];
+        if (ex && !over && (ex.in || (ex.status && ex.status !== 'auto'))) continue;
+        const r = days[k];
+        if (r.status === 'auto' && !r.in && !r.note) { continue; }
+        S.days[k] = { ...(ex || {}), ...r }; n++;
+      }
+      save(); closeModal(); render(); toast(`✓ Imported ${n} days`);
+    };
+  };
+  draw();
 }
 
 // ---------------- Backup ----------------
@@ -930,9 +1054,9 @@ async function restore() {
   const f = await pickFile('application/json,.json,*/*'); if (!f) return;
   let obj; try { obj = JSON.parse(await f.text()); } catch { return toast('Invalid backup file'); }
   const data = obj && obj.data ? obj.data : obj;
-  if (!data || !data.settings) return toast('এটা Office Time Tracker backup না');
+  if (!data || !data.settings) return toast('This is not an Office Time Tracker backup');
   const nDays = Object.keys(data.days || {}).length;
-  if (!(await confirmBox('Restore backup?', `${nDays} days, ${(data.classes || []).length} classes। বর্তমান data replace হবে।`, 'Restore', true))) return;
+  if (!(await confirmBox('Restore backup?', `${nDays} days, ${(data.classes || []).length} classes. Current data will be replaced.`, 'Restore', true))) return;
   S = normalize(data); save(); applyTheme(); go('home'); scheduleAll(); toast('Restored ✓');
 }
 
@@ -963,7 +1087,7 @@ async function scheduleClassNotifications() {
         const at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, c.start - m).getTime();
         if (at <= now + 5000) continue;
         const cr = crFor(c).map(p => `${p.role} ${p.phone}`).join(' · ');
-        list.push({ id: id++, title: `🏫 Room ${c.room} · Sec ${c.section}`, body: `${m12(c.start)} · ${c.course} — ${m} min পরে শুরু${cr ? '\n' + cr : ''}`, schedule: { at: new Date(at), allowWhileIdle: true }, channelId: 'classes', smallIcon: 'ic_stat_notify' });
+        list.push({ id: id++, title: `🏫 Room ${c.room} · Sec ${c.section}`, body: `${m12(c.start)} · ${c.course} — starts in ${m} min${cr ? '\n' + cr : ''}`, schedule: { at: new Date(at), allowWhileIdle: true }, channelId: 'classes', smallIcon: 'ic_stat_notify' });
       }
     }
   }
@@ -975,9 +1099,9 @@ async function schedulePunchNotifications() {
   await cancelRange(N_PUNCH_REMIND, N_PUNCH_REMIND + 20);
   if (S.active) {
     const k = dkey(new Date(S.active.in));
-    await safe(() => LN.schedule({ notifications: [{ id: N_PUNCH_ONGOING, title: '⏱ Office timer running', body: `Punched in at ${ts12(S.active.in)} — app বন্ধ করলেও time count হতে থাকবে`, ongoing: true, autoCancel: false, channelId: 'timer', smallIcon: 'ic_stat_notify' }] }));
+    await safe(() => LN.schedule({ notifications: [{ id: N_PUNCH_ONGOING, title: '⏱ Office timer running', body: `Punched in at ${ts12(S.active.in)} — keeps counting even if the app is closed`, ongoing: true, autoCancel: false, channelId: 'timer', smallIcon: 'ic_stat_notify' }] }));
     const left = targetMin(k) - workedMin(k);
-    if (st().notifyPunch && left > 0) await safe(() => LN.schedule({ notifications: [{ id: N_PUNCH_DONE, title: '🎉 Today\'s target complete', body: `${hm(targetMin(k))} done. Punch out করতে ভুলবেন না।`, schedule: { at: new Date(Date.now() + left * 60000), allowWhileIdle: true }, channelId: 'timer', smallIcon: 'ic_stat_notify' }] }));
+    if (st().notifyPunch && left > 0) await safe(() => LN.schedule({ notifications: [{ id: N_PUNCH_DONE, title: '🎉 Today\'s target complete', body: `${hm(targetMin(k))} done. Don't forget to punch out.`, schedule: { at: new Date(Date.now() + left * 60000), allowWhileIdle: true }, channelId: 'timer', smallIcon: 'ic_stat_notify' }] }));
   }
   if (!st().notifyPunch) return;
   const list = [];
@@ -986,7 +1110,7 @@ async function schedulePunchNotifications() {
     if (dayType(k) !== 'work' || !sch || !sch[0]) continue;
     if (i === 0 && (S.active || recOf(k).in)) continue;
     const at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, t2m(sch[0])).getTime();
-    if (at > Date.now()) list.push({ id: N_PUNCH_REMIND + i, title: '🕘 Office time', body: `আজ office ${m12(t2m(sch[0]))} – ${m12(t2m(sch[1]))}. Punch in করতে ভুলবেন না।`, schedule: { at: new Date(at), allowWhileIdle: true }, channelId: 'timer', smallIcon: 'ic_stat_notify' });
+    if (at > Date.now()) list.push({ id: N_PUNCH_REMIND + i, title: '🕘 Office time', body: `Office today ${m12(t2m(sch[0]))} – ${m12(t2m(sch[1]))}. Don't forget to punch in.`, schedule: { at: new Date(at), allowWhileIdle: true }, channelId: 'timer', smallIcon: 'ic_stat_notify' });
   }
   if (list.length) await safe(() => LN.schedule({ notifications: list }));
 }
@@ -1013,7 +1137,7 @@ document.addEventListener('click', async e => {
     case 'repPrev': rep = { kind: rep.kind, ...periodContaining(rep.kind, addDays(rep.start, -1)) }; return renderReport();
     case 'repNext': rep = { kind: rep.kind, ...periodContaining(rep.kind, addDays(rep.end, 1)) }; return renderReport();
     case 'exportCsv': return exportCsv();
-    case 'uploadPdf': return uploadPdf();
+    case 'uploadPdf': return uploadPdf(el.dataset.part || null);
     case 'addClass': return classForm(null);
     case 'editClass': return classForm(S.classes.find(c => c.id === el.dataset.id));
     case 'calAdd': return calAdd();
@@ -1022,33 +1146,37 @@ document.addEventListener('click', async e => {
     case 'saveCRs': return saveContacts(myCRs().map(contactForCR), 'CR/ACR');
     case 'saveAllFac': return saveContacts(((S.routine && S.routine.faculty) || []).map(contactForFac), 'teacher');
     case 'saveOne': {
-      if (el.dataset.kind === 'fac') { const f = S.routine.faculty.find(x => (x.initial || x.name) === el.dataset.key); return saveContacts([contactForFac(f)], 'teacher'); }
-      const [p, s, r] = el.dataset.key.split('|'); const c = S.routine.crs.find(x => x.program === p && x.section === s && x.role === r); return saveContacts([contactForCR(c)], r);
+      if (el.dataset.kind === 'fac') { const f = S.routine.faculty.find(x => x.id === el.dataset.key); return saveContacts([contactForFac(f)], 'teacher'); }
+      const c = S.routine.crs.find(x => x.id === el.dataset.key); return saveContacts([contactForCR(c)], c.role);
     }
+    case 'editPerson': return personForm(el.dataset.kind, el.dataset.key);
+    case 'addPerson': return personForm(el.dataset.kind, null);
+    case 'crMode': crAll = el.dataset.v === '1'; return renderClasses();
     case 'toggleWeekend': { const d = +el.dataset.d, w = st().weekend; st().weekend = w.includes(d) ? w.filter(x => x !== d) : [...w, d].sort(); save(); renderSettings(); return scheduleAll(); }
     case 'copySch': { const src = st().schedule[weekStartDay()]; for (let d = 0; d < 7; d++) st().schedule[d] = [...src]; save(); renderSettings(); return toast('Copied'); }
     case 'testNotif': {
-      if (!(await notifReady())) return toast('Notification permission দিন');
-      await safe(() => LN.schedule({ notifications: [{ id: 9999, title: '🏫 Room 205 · Sec 4B', body: '10:30 AM · CSE 2217 — 5 min পরে শুরু', schedule: { at: new Date(Date.now() + 3000) }, channelId: 'classes', smallIcon: 'ic_stat_notify' }] }));
-      return toast('3 sec পরে test notification আসবে');
+      if (!(await notifReady())) return toast('Please allow notifications');
+      await safe(() => LN.schedule({ notifications: [{ id: 9999, title: '🏫 Room 205 · Sec 4B', body: '10:30 AM · CSE 2217 — starts in 5 min', schedule: { at: new Date(Date.now() + 3000) }, channelId: 'classes', smallIcon: 'ic_stat_notify' }] }));
+      return toast('Test notification in 3 seconds');
     }
     case 'exactAlarm': { if (!isNative) return; const r = await safe(() => LN.checkExactNotificationSetting()); if (r && r.exact_alarm === 'granted') return toast('Exact alarm already allowed ✓'); await safe(() => LN.changeExactNotificationSetting()); return; }
     case 'backup': return backupNow();
     case 'restore': return restore();
-    case 'resetAll': if (await confirmBox('Delete everything?', 'সব punch, leave, class, settings মুছে যাবে। আগে backup নিয়ে নিন।', 'Delete', true)) { localStorage.removeItem(KEY); S = normalize(null); save(); go('home'); } return;
+    case 'resetAll': if (await confirmBox('Delete everything?', 'All punches, leaves, classes and settings will be deleted. Take a backup first.', 'Delete', true)) { localStorage.removeItem(KEY); S = normalize(null); save(); go('home'); } return;
     case 'checkUpdate': return checkUpdate();
     case 'doUpdate': return doUpdate();
+    case 'importWorklog': return importWorklog();
     case 'addRem': return reminderForm(null);
     case 'togProg': { const p = el.dataset.p; st().progressShow[p] = !st().progressShow[p]; save(); return renderHome(); }
     case 'setTarget': {
       const k = todayKey(), r = recOf(k), def = weekdayTarget(new Date().getDay());
-      openModal(`<h2>আজকের target</h2><p class="muted small">Default ${hm(def)}। শুধু আজকের জন্য কম/বেশি করুন।</p>
+      openModal(`<h2>Today's target</h2><p class="muted small">Default ${hm(def)}. Change it for today only.</p>
         <label class="lbl">Hours</label><input type="number" step="0.25" min="0" max="24" id="tgH" value="${r.target != null ? +(r.target / 60).toFixed(2) : +(def / 60).toFixed(2)}">
         <div class="chips" style="margin-top:8px">${[4, 5, 6, 7, 8].map(h => `<button class="chip" data-h="${h}">${h}h</button>`).join('')}</div>
         <div class="grid2" style="margin-top:14px"><button class="btn" id="tgReset">Default</button><button class="btn primary" id="tgOk">Save</button></div>`);
       $$('#sheet [data-h]').forEach(b => b.onclick = () => { $('#tgH').value = b.dataset.h; });
       $('#tgReset').onclick = () => { delete dayRec(k).target; save(); closeModal(); renderHome(); schedulePunchNotifications(); };
-      $('#tgOk').onclick = () => { const v = parseFloat($('#tgH').value); if (isNaN(v)) return; if (Math.round(v * 60) === def) delete dayRec(k).target; else dayRec(k).target = Math.round(v * 60); save(); closeModal(); renderHome(); schedulePunchNotifications(); toast(`আজকের target ${hm(v * 60)}`); };
+      $('#tgOk').onclick = () => { const v = parseFloat($('#tgH').value); if (isNaN(v)) return; if (Math.round(v * 60) === def) delete dayRec(k).target; else dayRec(k).target = Math.round(v * 60); save(); closeModal(); renderHome(); schedulePunchNotifications(); toast(`Today's target ${hm(v * 60)}`); };
       return;
     }
     case 'editRem': return reminderForm(S.reminders.find(r => r.id === el.dataset.id));
@@ -1063,7 +1191,7 @@ async function dial(num) {
 
 // ---------------- Onboarding ----------------
 function onboarding() {
-  openModal(`<h2>👋 Welcome</h2><p class="muted small">Login লাগবে না — সব data আপনার phone এ থাকবে।</p>
+  openModal(`<h2>👋 Welcome</h2><p class="muted small">No login needed — all data stays on your phone.</p>
     <label class="lbl">Your name</label><input id="obName" placeholder="e.g. Shovon Mandal">
     <label class="lbl">Initial in routine (optional)</label><input id="obIni" placeholder="e.g. SM">
     <label class="lbl">Office hours per week</label><input type="number" id="obW" value="36">
@@ -1102,9 +1230,10 @@ async function boot() {
   if (firstRun) { save(); onboarding(); }
   if (isNative) {
     await setupChannels();
-    scheduleAll(); autoBackup(false); autoCheckUpdate(false);
+    scheduleAll(); autoBackup(false); autoCheckUpdate(true).then(() => { if (S.meta.update && $('#modal').classList.contains('hidden')) { autoCheckUpdate.prompted = S.meta.update.code; doUpdate(); } });
     if (AppP) {
       AppP.addListener('appStateChange', s => { if (s.isActive) { render(); scheduleAll(); autoBackup(false); autoCheckUpdate(false); } });
+      if (LN) LN.addListener('localNotificationActionPerformed', a => { if (a && a.notification && +a.notification.id === 40 && S.meta.update) openExternal(S.meta.update.url); });
       AppP.addListener('backButton', () => {
         if (!$('#modal').classList.contains('hidden')) return closeModal();
         if (tab !== 'home') return go('home');
