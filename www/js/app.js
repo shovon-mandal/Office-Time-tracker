@@ -437,18 +437,19 @@ function tick(full) {
   const diff = realT ? w - tgt : w;
   const d = $('#dlt');
   if (!realT) { d.textContent = w > 0 ? `+${hms(w * 60000)} extra` : `${TYPE_LABEL[dayType(k)]} · no target`; d.className = 'delta plus'; }
-  else { d.textContent = diff >= 0 ? `+${hms(diff * 60000)}` : `-${hms(-diff * 60000)}`; d.className = 'delta ' + (diff >= 0 ? 'plus' : 'minus'); }
+  else { d.textContent = ''; d.className = 'delta'; }
   const dd = $('#dlDone'), dlL = $('#dlLeft'), dlLbl = $('#dlLeftLbl'), box = $('#dlLeftBox');
   if (dd) {
     dd.textContent = hms(w * 60000);
     const over = realT ? diff >= 0 : true;
-    dlLbl.textContent = over ? '➕ Extra' : '⏳ Left';
+    const avgL = realT ? ` (${{ today: 'Today', week: 'Week', seg: '10 days', month: 'Month' }[hk] || '10 days'} avg)` : '';
+    dlLbl.textContent = (over ? '➕ Extra' : '⏳ Left') + avgL;
     dlL.textContent = realT ? hms(Math.abs(diff) * 60000) : hms(w * 60000);
     box.className = 'dlbox ' + (over ? 'plus' : 'minus');
   }
   const ring = $('#ring'); const p = realT && tgt > 0 ? Math.min(1, w / tgt) : 1;
   ring.style.strokeDashoffset = (326.7 * (1 - p)).toFixed(1); ring.classList.toggle('over', diff >= 0);
-  $('#finishAt').textContent = !realT ? '' : S.active && diff < 0 ? `🎯 ${hm(tgt)} needed today — complete at ${ts12(now.getTime() + (-diff) * 60000)}` : diff >= 0 ? "Today's need complete" : '';
+  $('#finishAt').textContent = !realT ? '' : S.active && diff < 0 ? `🎯 ${hm(tgt)} needed today — complete at ${ts12(now.getTime() + (-diff) * 60000)}` : '';
   // progress (refresh every 30s or on full render)
   if (full || !tick._p || Date.now() - tick._p > 30000) {
     tick._p = Date.now();
@@ -465,7 +466,7 @@ function tick(full) {
       const tl = Math.max(0, Math.round(n.need) - w);
       const line = (a, b) => `<div class="row between" style="padding:3px 0"><span>${a}</span><span>${b}</span></div>`;
       nh.innerHTML = st().needHint === false || !my ? '' : `<div class="stat" style="margin:0 0 10px;text-align:left">${sel}
-        ${line('Today', `${hm(Math.round(n.need))} − ${hm(w)} = ${tl > 0 ? `<b style="color:var(--warn)">${hm(tl)}</b> left` : `<b style="color:var(--ok)">+${hm(w - Math.round(n.need))}</b> extra`}`)}
+        ${line('Today', tl > 0 ? `<b style="color:var(--warn)">${hm(tl)}</b> left` : `<b style="color:var(--ok)">+${hm(w - Math.round(n.need))}</b> extra`)}
         ${hk === 'today' ? '' : (() => { const fut = q.days.filter(d => d.key > k && d.target > 0).length, rest = Math.max(0, need - tl);
           return line('Next days (avg)', !fut ? '—' : rest > 0 ? `<b>${hm(rest / fut)}</b> × ${fut} day${fut === 1 ? '' : 's'}` : '<b style="color:var(--ok)">nothing needed</b>'); })()}
         ${hk === 'today' ? '' : line(`${KL[hk]} left`, need > 0 ? `<b style="color:var(--warn)">${hm(need)}</b>` : '<b style="color:var(--ok)">complete</b>')}</div>`;
