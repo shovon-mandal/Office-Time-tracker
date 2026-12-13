@@ -3,14 +3,13 @@ import RoutineParser from './parser.js';
 
 const REPO = 'shovon-mandal/Office-Time-tracker';
 const APK_LINK = `https://github.com/${REPO}/releases/latest/download/OfficeTimeTracker.apk`;
-const SHARE_MSG = `📲 Office Time Tracker (NUBTK)
-Download APK: ${APK_LINK}
+const SHARE_MSG = `📲 Office Time Tracker
+Download: ${APK_LINK}
 
-📴 Works offline, only on your phone. All data stays on your phone.
-📄 Routine: enter your name. New routine → Classes → Upload PDF.
-💾 Auto-backup every night at 11 PM → Documents/OfficeTimeTracker. Restore from Settings.
+Install: open the downloaded file → Install (allow "Install unknown apps" if asked).
+Routine: Classes → Upload PDF. Old data (Work Log etc.): Settings → Import from another app.
 
-Developed by Shovon Mandal, Lecturer, Dept. of CSE, Northern University of Business and Technology Khulna`;
+📴 Works offline on your device. All data stays on your phone.`;
 const KEY = 'ott_data_v1';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
