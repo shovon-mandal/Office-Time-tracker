@@ -55,7 +55,7 @@ const DEFAULT_SCHEDULE = { 0: ['08:30', '14:30'], 1: ['08:30', '14:30'], 2: ['08
 const DEFAULTS = {
   settings: {
     name: '', initial: '', weekend: [1], weeklyHours: 36, cycleStart: 26, cycleEnd: 25,
-    weekStartMode: 'auto', weekStart: 2, schedule: DEFAULT_SCHEDULE, theme: 'auto', countAll: false,
+    weekStartMode: 'auto', weekStart: 2, schedule: DEFAULT_SCHEDULE, theme: 'auto', countAll: false, countWeekend: false, countLeave: false, countHoliday: false,
     notifyClass: true, notifyMins: [5, 2], notifyPunch: true, remMins: 5, invigOn: true, invigNotify: true, classesOn: true, showPct: false, balKind: 'month', targetFromSchedule: false, nightSummary: true, nightTime: '21:00', dayTargets: {}, progressShow: { today: true, week: true, seg: true, month: true }, contactGroup: 'NUBTK', semester: '', semesterEnd: '',
     autoBackup: true, backupTime: '23:00',
   },
@@ -85,6 +85,7 @@ function normalize(d) {
   out.settings.schedule = { ...DEFAULT_SCHEDULE, ...(out.settings.schedule || {}) };
   out.settings.progressShow = { ...DEFAULTS.settings.progressShow, ...(out.settings.progressShow || {}) };
   out.settings.dayTargets = out.settings.dayTargets || {};
+  if (!out.settings.countSplit) { out.settings.countSplit = true; out.settings.countWeekend = out.settings.countLeave = out.settings.countHoliday = false; out.settings.countAll = false; } // separate switches, all off
   if (!out.settings.countAllOff2) { out.settings.countAllOff2 = true; out.settings.countAllDefault = true; out.settings.countAll = false; } // default: weekends not counted (option to turn on)
   if (!out.settings.target6fix) { out.settings.target6fix = true; out.settings.targetFromSchedule = false; out.settings.dayTargets = {}; } // targets back to weekly ÷ working days
   if (!out.settings.invigDefault2) { out.settings.invigOn = true; out.settings.invigDefault2 = true; } // duty tab is on by default (one-time switch-on)
@@ -154,16 +155,19 @@ function weekdayTarget(dow) {
   return dailyMin();
 }
 const weekTotalMin = () => [0, 1, 2, 3, 4, 5, 6].filter(d => !st().weekend.includes(d)).reduce((a, d) => a + weekdayTarget(d), 0);
+// which off-days are counted as a full day (all off by default = only working days count)
+function countsAsDay(t) { const s0 = st(); return t === 'weekend' ? !!s0.countWeekend : (t === 'cl' || t === 'ml') ? !!s0.countLeave : t === 'holiday' ? !!s0.countHoliday : false; }
+const anyCounted = () => !!(st().countWeekend || st().countLeave || st().countHoliday);
 function targetMin(key) {
   const t = dayType(key), r = S.days[key];
-  if (r && r.target != null && r.target !== '') return t === 'work' || st().countAll ? Math.round(r.target) : 0;
+  if (r && r.target != null && r.target !== '') return t === 'work' || countsAsDay(t) ? Math.round(r.target) : 0;
   if (t === 'work') return weekdayTarget(pkey(key).getDay());
-  return st().countAll ? dailyMin() : 0;
+  return countsAsDay(t) ? dailyMin() : 0;
 }
 function creditMin(key, now) {
   const w = workedMin(key, now);
   const t = dayType(key);
-  if (t !== 'work' && st().countAll) return w + dailyMin();
+  if (t !== 'work' && countsAsDay(t)) return w + dailyMin();
   return w;
 }
 function summarize(start, end, now = Date.now()) {
@@ -365,7 +369,7 @@ function renderHome() {
   ${upcomingCard()}
   <div class="card" id="balCard">${balanceCardInner()}</div>
   <div class="card">
-    <h3><span>Progress ${ib('progress')}</span><span class="sub">${st().countAll ? 'Count-all mode' : 'Leave/weekend excluded'}</span></h3>
+    <h3><span>Progress ${ib('progress')}</span><span class="sub">${anyCounted() ? 'Counting ' + [st().countWeekend && 'weekend', st().countLeave && 'leave', st().countHoliday && 'holiday'].filter(Boolean).join(' + ') + ' as 6h' : 'Working days only'}</span></h3>
     <div class="chips">${[['today', 'Today'], ['week', 'Week'], ['seg', '10 days'], ['month', 'Month']].map(([k2, l]) => `<button class="chip sm ${st().progressShow[k2] ? 'on' : ''}" data-act="togProg" data-p="${k2}">${l}</button>`).join('')}</div>
     <div id="progs"></div>
   </div>
@@ -389,7 +393,7 @@ function dayStatusPicker(k, status, rec) {
     ${needReason ? `<input id="stReason" style="margin-top:8px" placeholder="${p.s === 'holiday' ? 'Reason (e.g. Semester break, Govt holiday)' : 'Reason (optional)'}" value="${esc(p.reason || '')}">
     ${p.s === 'holiday' ? `<div class="chips" style="margin-top:6px">${['Semester break', 'Govt holiday', 'University holiday'].map(x => `<button class="chip sm" data-act="pickReason" data-v="${x}">${x}</button>`).join('')}</div>` : ''}` : ''}
     ${changed ? `<button class="btn primary block" style="margin-top:8px" data-act="submitStatus">✓ Submit — mark today as ${TYPE_LABEL[p.s]}</button>` : ''}
-    ${off && !changed ? `<div class="muted small" style="margin-top:6px;text-align:center">${st().countAll ? `Counted as ${hm(dailyMin())} (Count all days is ON)` : `No target today · turn on "Count all days" to count it as ${hm(dailyMin())}`}</div>` : ''}
+    ${off && !changed ? `<div class="muted small" style="margin-top:6px;text-align:center">${countsAsDay(status) ? `Counted as ${hm(dailyMin())} (turned on in Settings)` : `No target today · only working days are counted`}</div>` : ''}
   </div>`;
 }
 function dayRec(k) { return (S.days[k] = S.days[k] || {}); }
@@ -588,11 +592,14 @@ function renderReport() {
     <div class="row between" style="margin-top:10px">
       <button class="btn sm" data-act="repPrev" ${rep.kind === 'custom' ? 'disabled' : ''}>‹</button><b>${rangeLabel(rep)}</b><button class="btn sm" data-act="repNext" ${rep.kind === 'custom' ? 'disabled' : ''}>›</button>
     </div>
-    <div class="switch"><span><b>Count all days</b> ${ib('countAll')}<br><span class="muted small">Leave/weekend/holiday counted as ${hm(dailyMin())}</span></span><input type="checkbox" id="countAll" ${st().countAll ? 'checked' : ''}></div>
+    <div class="muted small" style="margin:8px 0 2px"><b>Count these days as ${hm(dailyMin())}</b> ${ib('countAll')} <span class="muted">(off = working days only)</span></div>
+    <div class="switch"><span>😊 Weekend</span><input type="checkbox" data-cnt="countWeekend" ${st().countWeekend ? 'checked' : ''}></div>
+    <div class="switch"><span>🏖 Leave (CL / ML)</span><input type="checkbox" data-cnt="countLeave" ${st().countLeave ? 'checked' : ''}></div>
+    <div class="switch"><span>🎉 Holiday</span><input type="checkbox" data-cnt="countHoliday" ${st().countHoliday ? 'checked' : ''}></div>
   </div>
   <div class="card">
     <div class="stats">
-      <div class="stat"><div class="v">${hm(sum.credit)}</div><div class="k">${st().countAll ? 'Counted' : 'Worked'} · ${rangeLabel(rep)}</div></div>
+      <div class="stat"><div class="v">${hm(sum.credit)}</div><div class="k">${anyCounted() ? 'Counted' : 'Worked'} · ${rangeLabel(rep)}</div></div>
       <div class="stat"><div class="v">${hm(sum.target)}</div><div class="k">Required · ${rangeLabel(rep)}</div></div>
       <div class="stat"><div class="v ${bal >= 0 ? 'plus' : 'minus'}">${bal >= 0 ? '+' : ''}${hm(bal)}</div><div class="k">${bal >= 0 ? 'Extra' : 'Still needed'} in this range</div></div>
       ${ongoing ? `<div class="stat"><div class="v">${hm(sum.targetToDate)}</div><div class="k">Required up to ${asOf}</div></div>
@@ -617,7 +624,7 @@ function renderReport() {
   }).join('')}
     </tbody></table>
   </div>`;
-  $('#countAll').onchange = e => { st().countAll = e.target.checked; save(); renderReport(); };
+
   const f = $('#rcFrom'), t = $('#rcTo');
   if (f) { const upd = () => { if (f.value && t.value && f.value <= t.value) { rep.start = pkey(f.value); rep.end = pkey(t.value); renderReport(); } }; f.onchange = upd; t.onchange = upd; }
 }
@@ -899,7 +906,10 @@ function renderSettings() {
       ${[6, 0, 1, 2, 3, 4, 5].map(d => `<option value="${d}" ${s.weekStartMode === 'manual' && +s.weekStart === d ? 'selected' : ''}>${DOWL[d]}</option>`).join('')}</select>
     <div class="switch"><span><b>Show progress in %</b><br><span class="muted small">Off = hours & minutes (e.g. 4h 10m done)</span></span><input type="checkbox" id="sPct" ${s.showPct ? 'checked' : ''}></div>
     <div class="switch"><span><b>Weeks stay inside the month</b><br><span class="muted small">First week = month start → weekend, last week ends on day ${s.cycleEnd}</span></span><input type="checkbox" id="sWIM" ${s.weekInMonth !== false ? 'checked' : ''}></div>
-    <div class="switch"><span><b>Count all days</b> ${ib('countAll')}<br><span class="muted small">Leave/weekend/holiday counted as ${hm(dailyMin())}</span></span><input type="checkbox" id="sCount" ${s.countAll ? 'checked' : ''}></div>
+    <div class="muted small" style="margin:8px 0 2px"><b>Count these days as ${hm(dailyMin())}</b> ${ib('countAll')} <span class="muted">(off = working days only)</span></div>
+    <div class="switch"><span>😊 Weekend</span><input type="checkbox" data-cnt="countWeekend" ${st().countWeekend ? 'checked' : ''}></div>
+    <div class="switch"><span>🏖 Leave (CL / ML)</span><input type="checkbox" data-cnt="countLeave" ${st().countLeave ? 'checked' : ''}></div>
+    <div class="switch"><span>🎉 Holiday</span><input type="checkbox" data-cnt="countHoliday" ${st().countHoliday ? 'checked' : ''}></div>
   </div>
   <div class="card"><h3><span>Schedule & target ${ib('schedule')}</span></h3>
     <div class="row muted small" style="margin-bottom:4px"><span style="width:40px"></span><span class="grow">Office start</span><span class="grow">Office end</span><span style="width:70px;text-align:center">Target</span></div>
@@ -976,7 +986,7 @@ function renderSettings() {
   bind('sWS', e => { if (e.target.value === 'auto') s.weekStartMode = 'auto'; else { s.weekStartMode = 'manual'; s.weekStart = +e.target.value; } save(); });
   bind('sPct', e => { s.showPct = e.target.checked; save(); });
   bind('sWIM', e => { s.weekInMonth = e.target.checked; save(); });
-  bind('sCount', e => { s.countAll = e.target.checked; save(); });
+
   bind('sNC', e => { s.notifyClass = e.target.checked; save(); scheduleClassNotifications(); });
   bind('sNM', e => { const v = e.target.value.split(/[,\s]+/).map(Number).filter(n => n > 0 && n < 180); s.notifyMins = v.length ? v : [5, 2]; save(); scheduleClassNotifications(); });
   bind('sNP', e => { s.notifyPunch = e.target.checked; save(); schedulePunchNotifications(); });
@@ -1875,9 +1885,9 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
-  { id: 2, date: '13 Dec 2026', items: [
+  { id: 3, date: '13 Dec 2026', items: [
     '🧮 Fixed hour calculation: the daily target comes from your office hours (36h/week ÷ 6 = 6h). Office start/end time no longer changes it.',
-    '📅 By default weekends/leave/holidays are not counted: 10 days with 2 weekends = 48h. Turn on "Count all days" (Report or Settings) to count them as 6h each — then 10 days = 60h, a 30-day month = 180h.',
+    '📅 By default only working days count (10 days with 2 weekends = 48h). In Settings → Job settings you can separately turn on Weekend, Leave and Holiday to count them as 6h each.',
     '⏱ Minutes are counted like Work Log (no rounding up), so totals match exactly.',
     '⚖️ "Balance till today" on Today with Week / 10 days / Month — shows how much you are behind/ahead and your average per day vs the 6h needed.',
     '👥 Teachers list inside Exam Duty, shared with Classes.',
@@ -1910,7 +1920,7 @@ const HELP = {
   balToday: ['Balance till today', 'Compares what you have done with what was needed <b>up to today</b> (today\'s full target included) for this week, 10-day block or month.<br><b>Behind</b> = still owed so far, <b>Extra</b> = ahead. Below it: how much is still needed to finish the whole period and about how much per remaining working day.'],
   balance: ['Balance', '<b>Extra / Still needed in this range</b> = worked − required for the whole selected range.<br>For the current range, <b>Balance as of (date)</b> compares only the days up to that date.'],
   periods: ['Report period', '<b>Weekly</b> = current week (starts the day after your weekend). <b>Monthly</b> = 26 → 25. <b>26–05 / 06–15 / 16–25</b> = 10-day blocks. <b>Manual</b> = choose any dates. ‹ › moves to the previous / next period.'],
-  countAll: ['Count all days', 'Off: leave, holiday and weekend are left out — they have no target and add no hours.<br>On: those days are counted as a full working day (e.g. 6h) in both done and required hours.'],
+  countAll: ['Count off-days', 'By default only working days count: weekend, leave and holiday have no target and add no hours.<br>Turn on Weekend, Leave or Holiday separately to count that kind of day as a full working day (e.g. 6h) in both done and required hours.'],
   routine: ['My weekly routine', 'Your classes for each weekday. Tap ✎ Edit to change or delete a class, or <b>＋ Add class</b> to add one by hand.'],
   classButtons: ['Classes buttons', '<b>📄 Upload PDF</b> — new or updated routine / teacher list / CR-ACR list. Only the parts inside the PDF are updated; the latest upload is used.<br><b>＋ Add class</b> — add a class manually.<br><b>📅 Add all to Calendar</b> — puts every class into your phone calendar as a weekly event with reminders.<br><b>👥 Save my CR/ACR</b> — saves your sections\' CR/ACR to Contacts in the NUBTK group.'],
   crs: ['CR / ACR', 'Class representatives of your sections (or all sections). 📞 call, ＋👤 save to Contacts, ✎ edit name/phone. Upload a new CR/ACR list PDF to replace the whole list.'],
@@ -1931,6 +1941,10 @@ function showHelp(k) {
   $('#hlpOk').onclick = closeModal;
 }
 
+document.addEventListener('change', e => {
+  const el = e.target; if (!el.matches || !el.matches('input[data-cnt]')) return;
+  st()[el.dataset.cnt] = el.checked; save(); render(); scheduleAll();
+});
 // initials / sections: always CAPITAL letters while typing
 document.addEventListener('input', e => {
   const el = e.target;
