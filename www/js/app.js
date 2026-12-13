@@ -427,7 +427,9 @@ function tick(full) {
   if (tick._day && tick._day !== k) { tick._day = k; return renderHome(); }
   tick._day = k;
   const hk = st().hintKind || 'seg';
-  if (!tick._n || tick._nk !== hk + k || Date.now() - tick._nt > 30000) { tick._n = needTodayMin(hk); tick._nk = hk + k; tick._nt = Date.now(); }
+  if (!tick._n || tick._nk !== hk + k || Date.now() - tick._nt > 30000) { tick._n = needTodayMin(hk); tick._nk = hk + k; tick._nt = Date.now();
+    const n0 = new Date(), r0 = hk === 'week' ? weekOf(n0) : hk === 'seg' ? segOf(n0) : hk === 'month' ? cycleOf(n0) : null;
+    if (r0) { const q0 = summarize(r0.start, r0.end); tick._pn = Math.max(0, q0.target - q0.credit); tick._pw = workedMin(k, n0.getTime()); } else tick._pn = null; }
   const w = workedMin(k, now.getTime()), realT = targetMin(k) > 0, tgt = realT ? Math.round(tick._n.need) : 0;
   const np = $('#needPill'); if (np) np.textContent = realT ? hm(tgt) : '—';
   const myT = schedMin(now.getDay()), mt = $('#myTime');
@@ -442,10 +444,16 @@ function tick(full) {
   if (dd) {
     dd.textContent = hms(w * 60000);
     const over = realT ? diff >= 0 : true;
-    const avgL = realT ? ` (${{ today: 'Today', week: 'Week', seg: '10 days', month: 'Month' }[hk] || '10 days'} avg)` : '';
-    dlLbl.textContent = (over ? '➕ Extra' : '⏳ Left') + avgL;
-    dlL.textContent = realT ? hms(Math.abs(diff) * 60000) : hms(w * 60000);
-    box.className = 'dlbox ' + (over ? 'plus' : 'minus');
+    const KN = { today: 'Today', week: 'Week', seg: '10 days', month: 'Month' }[hk] || '10 days';
+    if (realT && over && tick._pn != null) {
+      const pl = Math.max(0, tick._pn - (w - tick._pw));
+      dlLbl.textContent = `📅 ${KN} left`; dlL.textContent = pl > 0 ? hm(pl) : 'Complete';
+      box.className = 'dlbox ' + (pl > 0 ? 'minus' : 'plus');
+    } else {
+      dlLbl.textContent = (over ? '➕ Extra' : '⏳ Left') + (realT ? ` (${KN} avg)` : '');
+      dlL.textContent = realT ? hms(Math.abs(diff) * 60000) : hms(w * 60000);
+      box.className = 'dlbox ' + (over ? 'plus' : 'minus');
+    }
   }
   const ring = $('#ring'); const p = realT && tgt > 0 ? Math.min(1, w / tgt) : 1;
   ring.style.strokeDashoffset = (326.7 * (1 - p)).toFixed(1); ring.classList.toggle('over', diff >= 0);
