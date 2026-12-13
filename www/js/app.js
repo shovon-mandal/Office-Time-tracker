@@ -458,7 +458,13 @@ function tick(full) {
       const sch = (st().schedule[new Date().getDay()] || []), schTxt = sch[0] && sch[1] ? ` (${m12(t2m(sch[0]))} – ${m12(t2m(sch[1]))})` : '';
       const more = n.need > my + 0.5, left = Math.max(0, n.need - w);
       const outDone = !S.active && recOf(k).out;
-      if (outDone && st().needHint !== false && my) { nh.innerHTML = `<div class="stat" style="margin:0 0 10px;text-align:center;font-size:15px">${left > 0 ? `<b style="color:var(--warn)">${hm(left)}</b> short today` : `<b style="color:var(--ok)">Today done</b>`}</div>`; }
+      if (outDone && st().needHint !== false && my) {
+        const pr = hk === 'month' ? cycleOf(now) : segOf(now), ps = summarize(pr.start, pr.end), pb = ps.creditToDate - ps.targetToDate;
+        const fut = ps.days.filter(d => d.key > k && d.target > 0).length, pneed = Math.max(0, ps.target - ps.credit);
+        nh.innerHTML = `<div class="stat" style="margin:0 0 10px;text-align:left">${sel}
+          <div style="font-size:15px">By ${hk === 'month' ? 'month' : '10-day'} average: ${pb >= 0 ? `<b style="color:var(--ok)">+${hm(pb)}</b> ahead` : `<b style="color:var(--warn)">${hm(-pb)}</b> short`}</div>
+          <div class="small" style="margin-top:2px">${pneed <= 0 ? `${hm(dailyMin())}/day average already complete` : fut ? `Need average <b>${hm(pneed / fut)}</b>/day for the next ${fut} working day${fut === 1 ? '' : 's'}` : `${hm(pneed)} still needed`}</div></div>`;
+      }
       else nh.innerHTML = st().needHint === false || !my ? '' : `<div class="${more ? 'banner' : 'stat'}" style="margin:0 0 10px;text-align:left">${sel}
         <div style="font-size:15px">${left <= 0 && w > 0 ? `Today's need done (${hm(n.need)} was enough)` : `${more ? '⚠️ ' : ''}Today <b>${hm(n.need)}</b> is enough${w > 0 ? ` · done ${hm(w)} · <b>${hm(left)}</b> left` : ''}`}</div>
         <div class="small" style="margin-top:4px">🏢 Your office hours today: <b>${hm(my)}</b>${schTxt}${more ? ` — <b>${hm(n.need - my)}</b> more than that` : ''}</div>
