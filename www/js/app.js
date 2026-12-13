@@ -166,6 +166,7 @@ const myWeekTotal = () => [0, 1, 2, 3, 4, 5, 6].filter(d => !st().weekend.includ
 // how much is needed today so the period balance (office 6h average) is back to zero
 function needTodayMin(kind) {
   const now = new Date(), tk = todayKey(); kind = kind || st().hintKind || 'seg';
+  if (kind === 'today') return { need: targetMin(tk), deficit: 0, kind, left: 1 };
   const r = kind === 'week' ? weekOf(now) : kind === 'seg' ? segOf(now) : cycleOf(now);
   let deficit = 0;
   const y = addDays(new Date(now.getFullYear(), now.getMonth(), now.getDate()), -1);
@@ -366,8 +367,8 @@ function renderHome() {
     <div style="position:absolute;right:12px;top:12px">${ib('punch')}</div>
     <div class="preset">
       <span class="pill ${status}">${TYPE_LABEL[status]}${reasonOf(k) ? ' · ' + esc(reasonOf(k)) : ''}${rec.present && status !== 'work' ? ' · Present' : ''}</span>
-      ${sch[0] ? `<span class="pill">🕘 Office ${m12(t2m(sch[0]))} – ${m12(t2m(sch[1]))}</span>` : ''}
-      <button class="pill" data-act="setTarget">🎯 Target ${targetMin(k) ? hm(targetMin(k)) : '—'} ✎</button>
+      ${sch[0] ? `<span class="pill">🕘 Office ${m12(t2m(sch[0]))} – ${m12(t2m(sch[1]))}${schedMin(now.getDay()) ? ' · ' + hm(schedMin(now.getDay())) : ''}</span>` : ''}
+      <button class="pill" data-act="setTarget">🎯 Need today <b id="needPill">—</b> ✎</button>
     </div>
     <div class="ring-wrap">
       <svg viewBox="0 0 120 120"><circle class="ring-bg" cx="60" cy="60" r="52" fill="none" stroke-width="9"/>
@@ -375,7 +376,7 @@ function renderHome() {
       <div class="ring-center"><div class="clock" id="clk">00:00:00</div><div class="clock-sub" id="clkSub">today</div><div class="delta" id="dlt"></div></div>
     </div>
     <div class="dl2"><div class="dlbox"><span>✅ Done</span><b id="dlDone">00:00:00</b></div><div class="dlbox" id="dlLeftBox"><span id="dlLeftLbl">⏳ Left</span><b id="dlLeft">00:00:00</b></div></div>
-    <div class="muted small" id="finishAt" style="margin-bottom:10px"></div>
+    <div class="small" id="myTime" style="text-align:center;margin:-2px 0 4px"></div><div class="muted small" id="finishAt" style="margin-bottom:10px"></div>
     <div id="needHint"></div>
     ${dayStatusPicker(k, status, rec)}
     ${status !== 'work' && !rec.present && !S.active && !rec.in ? `<div class="banner" style="text-align:center;margin:0">${{ holiday: '🎉', cl: '🏖', ml: '🩺', weekend: '😊' }[status] || ''} <b>${TYPE_LABEL[status]}${reasonOf(k) ? ' — ' + esc(reasonOf(k)) : ''}</b><br><span class="small">No punch needed today.</span></div>
@@ -425,7 +426,12 @@ function tick(full) {
   const now = new Date(), k = dkey(now);
   if (tick._day && tick._day !== k) { tick._day = k; return renderHome(); }
   tick._day = k;
-  const w = workedMin(k, now.getTime()), realT = targetMin(k), tgt = realT || dailyMin();
+  const hk = st().hintKind || 'seg';
+  if (!tick._n || tick._nk !== hk + k || Date.now() - tick._nt > 30000) { tick._n = needTodayMin(hk); tick._nk = hk + k; tick._nt = Date.now(); }
+  const w = workedMin(k, now.getTime()), realT = targetMin(k) > 0, tgt = realT ? Math.round(tick._n.need) : 0;
+  const np = $('#needPill'); if (np) np.textContent = realT ? hm(tgt) : '—';
+  const myT = schedMin(now.getDay()), mt = $('#myTime');
+  if (mt) mt.innerHTML = realT && myT ? `🕘 Your time ${hm(myT)} · ${w >= myT ? `<span style="color:var(--ok)">+${hm(w - myT)} over</span>` : `<span style="color:var(--warn)">${hm(myT - w)} left</span>`}` : '';
   $('#clk').textContent = hms(w * 60000);
   $('#clkSub').textContent = S.active ? `running since ${ts12(S.active.in)}` : 'worked today';
   const diff = realT ? w - tgt : w;
@@ -440,40 +446,32 @@ function tick(full) {
     dlL.textContent = realT ? hms(Math.abs(diff) * 60000) : hms(w * 60000);
     box.className = 'dlbox ' + (over ? 'plus' : 'minus');
   }
-  const ring = $('#ring'); const p = realT ? Math.min(1, w / tgt) : 1;
+  const ring = $('#ring'); const p = realT && tgt > 0 ? Math.min(1, w / tgt) : 1;
   ring.style.strokeDashoffset = (326.7 * (1 - p)).toFixed(1); ring.classList.toggle('over', diff >= 0);
-  $('#finishAt').textContent = !realT ? '' : S.active && diff < 0 ? `🎯 ${hm(tgt)} will be complete at ${ts12(now.getTime() + (-diff) * 60000)}` : diff >= 0 ? "✅ Today's target complete" : '';
+  $('#finishAt').textContent = !realT ? '' : S.active && diff < 0 ? `🎯 ${hm(tgt)} needed today — complete at ${ts12(now.getTime() + (-diff) * 60000)}` : diff >= 0 ? "Today's need complete" : '';
   // progress (refresh every 30s or on full render)
   if (full || !tick._p || Date.now() - tick._p > 30000) {
     tick._p = Date.now();
     const wk = weekOf(now), cy = cycleOf(now), sg = segOf(now);
     const sw = summarize(wk.start, wk.end), sc = summarize(cy.start, cy.end), ssg = summarize(sg.start, sg.end);
-    const todayNeed = Math.max(0, targetMin(k) - w);
+    const todayNeed = Math.max(0, tgt - w);
     const nh = $('#needHint');
     if (nh) {
-      const hk = st().hintKind || 'seg', n = needTodayMin(hk), my = targetMin(k), lbl = { seg: '10 days', month: 'Month' }[hk] || '10 days';
-      const sel = `<div class="chips" style="justify-content:flex-start;margin-bottom:6px">${[['seg', '10 days'], ['month', 'Month']].map(([a, l]) => `<button class="chip sm ${hk === a ? 'on' : ''}" data-act="hintKind" data-v="${a}">${l}</button>`).join('')}</div>`;
-      const pos = n.deficit < 0 ? `<b style="color:var(--ok)">+${hm(-n.deficit)}</b> ahead` : n.deficit > 0 ? `<b style="color:var(--warn)">${hm(n.deficit)}</b> behind` : 'exactly on track';
-      const sch = (st().schedule[new Date().getDay()] || []), schTxt = sch[0] && sch[1] ? ` (${m12(t2m(sch[0]))} – ${m12(t2m(sch[1]))})` : '';
-      const more = n.need > my + 0.5, left = Math.max(0, n.need - w);
-      const outDone = !S.active && recOf(k).out;
-      const pr = hk === 'month' ? cycleOf(now) : segOf(now), ps = summarize(pr.start, pr.end), pb = ps.creditToDate - ps.targetToDate;
-      const pneed = Math.max(0, ps.target - ps.credit), pdays = ps.days.filter(d => d.key > k && d.target > 0).length + (!outDone && left > 0 ? 1 : 0);
-      const avgLine = `<div class="small" style="margin-top:4px">🏢 Office avg ${hm(dailyMin())}/day · ${lbl}: ${pneed > 0 ? `<b>${hm(pneed)}</b> left${pdays ? ` · ${pdays} working day${pdays === 1 ? '' : 's'} · avg <b>${hm(pneed / pdays)}</b>/day` : ''}` : '<b style="color:var(--ok)">complete</b>'}</div>`;
-      if (outDone && st().needHint !== false && my) {
-        const fut = ps.days.filter(d => d.key > k && d.target > 0).length;
-        nh.innerHTML = `<div class="stat" style="margin:0 0 10px;text-align:left">${sel}
-          <div style="font-size:15px">By ${hk === 'month' ? 'month' : '10-day'} average: ${pb >= 0 ? `<b style="color:var(--ok)">+${hm(pb)}</b> ahead` : `<b style="color:var(--warn)">${hm(-pb)}</b> short`}</div>
-          ${avgLine}</div>`;
-      }
-      else nh.innerHTML = st().needHint === false || !my ? '' : `<div class="stat" style="margin:0 0 10px;text-align:left">${sel}
-        <div style="font-size:15px">${left <= 0 && w > 0 ? `Today's need done (${hm(n.need)} was enough)` : `Today <b>${hm(n.need)}</b> is enough${w > 0 ? ` · <b>${hm(left)}</b> left` : ''}`}</div>
-        <div class="small muted" style="margin-top:2px">${lbl}: ${pos}</div>${avgLine}</div>`;
+      const n = needTodayMin(hk), my = targetMin(k), outDone = !S.active && recOf(k).out;
+      const KL = { today: 'Today', week: 'Week', seg: '10 days', month: 'Month' };
+      const sel = `<div class="chips" style="justify-content:flex-start;margin-bottom:6px">${Object.entries(KL).map(([a, l]) => `<button class="chip sm ${hk === a ? 'on' : ''}" data-act="hintKind" data-v="${a}">${l}</button>`).join('')}</div>`;
+      const rowOf = (kd) => { const r0 = kd === 'today' ? { start: new Date(now.getFullYear(), now.getMonth(), now.getDate()), end: new Date(now.getFullYear(), now.getMonth(), now.getDate()) } : kd === 'week' ? weekOf(now) : kd === 'seg' ? segOf(now) : cycleOf(now);
+        const q = summarize(r0.start, r0.end), need = Math.max(0, q.target - q.credit), dl = q.days.filter(d => (d.key > k || (d.key === k && !outDone)) && d.target > 0).length;
+        return `<div class="row between small" style="padding:3px 0;${kd === hk ? 'font-weight:600' : ''}"><span>${KL[kd]}</span><span>${need > 0 ? `<b style="color:var(--warn)">${hm(need)}</b> left${kd !== 'today' && dl ? ` · ${dl} day${dl === 1 ? '' : 's'} · avg ${hm(need / dl)}/day` : ''}` : '<b style="color:var(--ok)">complete</b>'}</span></div>`; };
+      const pos = hk === 'today' ? '' : n.deficit < 0 ? ` · ${KL[hk]}: <b style="color:var(--ok)">+${hm(-n.deficit)}</b> ahead before today` : n.deficit > 0 ? ` · ${KL[hk]}: <b style="color:var(--warn)">${hm(n.deficit)}</b> behind before today` : '';
+      nh.innerHTML = st().needHint === false || !my ? '' : `<div class="stat" style="margin:0 0 10px;text-align:left">${sel}
+        <div class="small muted" style="margin-bottom:4px">Timer uses <b>${KL[hk]}</b> average (${hm(dailyMin())}/day)${pos}</div>
+        ${['today', 'week', 'seg', 'month'].map(rowOf).join('')}</div>`;
     }
     const bc = $('#balCard'); if (bc) bc.innerHTML = balanceCardInner();
     const ps = st().progressShow;
     $('#progs').innerHTML =
-      (ps.today ? progressHTML('Today', `target`, creditMin(k), targetMin(k), { extra: todayNeed > 0 ? `${hm(todayNeed)} more today` : '' }) : '') +
+      (ps.today ? progressHTML('Today', `needed today`, creditMin(k), tgt, { extra: todayNeed > 0 ? `${hm(todayNeed)} more today` : '' }) : '') +
       (ps.week ? progressHTML('This week', rangeLabel(wk), sw.credit, sw.target, { extra: `required up to ${fmtD(now)}: ${hm(sw.targetToDate)}` }) : '') +
       (ps.seg ? progressHTML('10 days', rangeLabel(sg), ssg.credit, ssg.target) : '') +
       (ps.month ? progressHTML('This month', rangeLabel(cy), sc.credit, sc.target, { extra: `${sc.counts.work} working days` }) : '') ||
@@ -485,7 +483,7 @@ setInterval(() => tick(false), 1000);
 async function punch() {
   const now = Date.now(), k = todayKey(), r = dayRec(k);
   if (S.active) {
-    const ak0 = dkey(new Date(S.active.in)), w0 = (now - S.active.in) / 60000, t0 = targetMin(ak0), d0 = w0 - t0;
+    const ak0 = dkey(new Date(S.active.in)), w0 = (now - S.active.in) / 60000, t0 = ak0 === todayKey() ? needTodayMin().need : targetMin(ak0), d0 = w0 - t0;
     if (!(await confirmBox('Punch out now?', `Punch out at <b>${ts12(now)}</b> (in at ${ts12(S.active.in)}).<br>Worked <b>${hm(w0)}</b>${t0 ? ` · ${d0 >= 0 ? `<span style="color:var(--ok)">+${hm(d0)} extra</span>` : `<span style="color:var(--warn)">${hm(-d0)} still left</span>`}` : ''}.`, 'Yes, punch out'))) return;
     const ak = dkey(new Date(S.active.in)), ar = dayRec(ak);
     ar.in = S.active.in; ar.out = now; ar.outs = [...(ar.outs || []), { at: now, type: 'punch' }];
@@ -1842,7 +1840,7 @@ async function schedulePunchNotifications() {
   if (S.active) {
     const k = dkey(new Date(S.active.in));
     await safe(() => LN.schedule({ notifications: [{ id: N_PUNCH_ONGOING, title: '⏱ Office timer running', body: `Punched in at ${ts12(S.active.in)} — keeps counting even if the app is closed`, ongoing: true, autoCancel: false, channelId: 'timer', smallIcon: 'ic_stat_notify' }] }));
-    const left = targetMin(k) - workedMin(k);
+    const left = needTodayMin().need - workedMin(k);
     if (st().notifyPunch && left > 0) await safe(() => LN.schedule({ notifications: [{ id: N_PUNCH_DONE, title: '🎉 Today\'s target complete', body: `${hm(targetMin(k))} done. Don't forget to punch out.`, schedule: { at: new Date(Date.now() + left * 60000), allowWhileIdle: true }, channelId: 'timer', smallIcon: 'ic_stat_notify' }] }));
   }
   if (!st().notifyPunch) return;
@@ -1937,6 +1935,9 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 8, date: '13 Dec 2026', items: [
+    '⏱ Timer now runs to what you need today by the average you choose (Today / Week / 10 days / Month) at 6h/day for the days left.',
+    'Today shows hours left for Today, Week, 10 days and Month, plus your own office time.'] },
   { id: 7, date: '13 Dec 2026', items: [
     'Today page counts everything with the office 6h/day average only — simple and easy.',
     '📊 Report → "Your office time vs worked" shows each day (e.g. your time 5h · worked 7h).'] },
@@ -2025,7 +2026,7 @@ document.addEventListener('click', async e => {
     case 'setStatus': return setStatus(el.dataset.s);
     case 'perms': return permissionsScreen(false);
     case 'dutyUpload': return uploadDuty('duty');
-    case 'hintKind': { st().hintKind = el.dataset.v; save(); tick._p = 0; return tick(true); }
+    case 'hintKind': { st().hintKind = el.dataset.v; save(); tick._p = 0; tick._n = null; return tick(true); }
     case 'balKind': { st().balKind = el.dataset.v; save(); const b = $('#balCard'); if (b) b.innerHTML = balanceCardInner(); return; }
     case 'whatsNew': return showWhatsNew(true);
     case 'upToggle': upOpen = !upOpen; return renderHome();
