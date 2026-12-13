@@ -1,0 +1,9 @@
+{
+  "appId": "com.shovon.officetracker",
+  "appName": "Office Time Tracker",
+  "webDir": "www",
+  "android": { "allowMixedContent": false },
+  "plugins": {
+    "LocalNotifications": { "smallIcon": "ic_stat_notify", "iconColor": "#2563EB" }
+  }
+}

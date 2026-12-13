@@ -1,0 +1,7 @@
+node_modules/
+dist/
+www/vendor/
+www/version.json
+*.db
+backups/
+.DS_Store

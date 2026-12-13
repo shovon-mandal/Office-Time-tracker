@@ -1,0 +1,336 @@
+package com.shovon.officetracker;
+
+import android.Manifest;
+import android.content.ContentProviderOperation;
+import android.content.ContentResolver;
+import android.content.ContentUris;
+import android.content.ContentValues;
+import android.content.Intent;
+import android.database.Cursor;
+import android.net.Uri;
+import android.provider.CalendarContract;
+import android.provider.ContactsContract;
+
+import com.getcapacitor.JSArray;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+
+/**
+ * Small native helpers: phone dialer, calendar events (weekly recurring classes),
+ * contacts saved into a named group (e.g. "NUBTK").
+ */
+@CapacitorPlugin(
+    name = "NativeTools",
+    permissions = {
+        @Permission(alias = "calendar", strings = { Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR }),
+        @Permission(alias = "contacts", strings = { Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS })
+    }
+)
+public class NativeToolsPlugin extends Plugin {
+
+    // ---------------- Dialer ----------------
+    @PluginMethod
+    public void dial(PluginCall call) {
+        String num = call.getString("number", "");
+        try {
+            Intent i = new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + num));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("Could not open dialer: " + e.getMessage());
+        }
+    }
+
+    // ---------------- Calendar ----------------
+    @PluginMethod
+    public void addCalendarEvents(PluginCall call) {
+        if (getPermissionState("calendar") != PermissionState.GRANTED) {
+            requestPermissionForAlias("calendar", call, "calendarPermsCallback");
+            return;
+        }
+        doAddCalendar(call);
+    }
+
+    @PluginMethod
+    public void removeCalendarEvents(PluginCall call) {
+        if (getPermissionState("calendar") != PermissionState.GRANTED) {
+            requestPermissionForAlias("calendar", call, "calendarPermsCallback");
+            return;
+        }
+        doRemoveCalendar(call);
+    }
+
+    @PermissionCallback
+    private void calendarPermsCallback(PluginCall call) {
+        if (getPermissionState("calendar") != PermissionState.GRANTED) {
+            call.reject("Calendar permission denied");
+            return;
+        }
+        if ("removeCalendarEvents".equals(call.getMethodName())) doRemoveCalendar(call);
+        else doAddCalendar(call);
+    }
+
+    private long findCalendarId(ContentResolver cr) {
+        String[] proj = {
+            CalendarContract.Calendars._ID,
+            CalendarContract.Calendars.ACCOUNT_TYPE,
+            CalendarContract.Calendars.IS_PRIMARY,
+            CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL,
+            CalendarContract.Calendars.VISIBLE
+        };
+        long best = -1;
+        int bestScore = -1;
+        Cursor c = cr.query(CalendarContract.Calendars.CONTENT_URI, proj, null, null, null);
+        if (c == null) return -1;
+        try {
+            while (c.moveToNext()) {
+                long id = c.getLong(0);
+                String type = c.getString(1);
+                int primary = c.isNull(2) ? 0 : c.getInt(2);
+                int access = c.isNull(3) ? 0 : c.getInt(3);
+                int vis = c.isNull(4) ? 0 : c.getInt(4);
+                if (access < CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR) continue;
+                int score = (vis == 1 ? 1 : 0) + ("com.google".equals(type) ? 2 : 0) + (primary == 1 ? 4 : 0);
+                if (score > bestScore) {
+                    bestScore = score;
+                    best = id;
+                }
+            }
+        } finally {
+            c.close();
+        }
+        return best;
+    }
+
+    private void doAddCalendar(PluginCall call) {
+        try {
+            ContentResolver cr = getContext().getContentResolver();
+            long calId = findCalendarId(cr);
+            if (calId < 0) {
+                call.reject("No writable calendar found. Please add a Google account / calendar on the phone.");
+                return;
+            }
+            JSArray events = call.getArray("events", new JSArray());
+            String tz = call.getString("timezone", "Asia/Dhaka");
+            JSArray ids = new JSArray();
+            for (int i = 0; i < events.length(); i++) {
+                JSONObject ev = events.getJSONObject(i);
+                ContentValues v = new ContentValues();
+                v.put(CalendarContract.Events.CALENDAR_ID, calId);
+                v.put(CalendarContract.Events.TITLE, ev.optString("title", "Class"));
+                v.put(CalendarContract.Events.DESCRIPTION, ev.optString("description", ""));
+                v.put(CalendarContract.Events.EVENT_LOCATION, ev.optString("location", ""));
+                v.put(CalendarContract.Events.DTSTART, ev.getLong("start"));
+                v.put(CalendarContract.Events.EVENT_TIMEZONE, tz);
+                String rrule = ev.optString("rrule", "");
+                int dur = ev.optInt("durationMin", 60);
+                if (rrule.length() > 0) {
+                    v.put(CalendarContract.Events.RRULE, rrule);
+                    v.put(CalendarContract.Events.DURATION, "P" + (dur * 60) + "S");
+                } else {
+                    v.put(CalendarContract.Events.DTEND, ev.getLong("start") + dur * 60000L);
+                }
+                v.put(CalendarContract.Events.HAS_ALARM, 1);
+                Uri uri = cr.insert(CalendarContract.Events.CONTENT_URI, v);
+                if (uri == null) continue;
+                long eventId = ContentUris.parseId(uri);
+                ids.put(eventId);
+                JSONArray rem = ev.optJSONArray("reminders");
+                if (rem != null) {
+                    for (int r = 0; r < rem.length(); r++) {
+                        ContentValues rv = new ContentValues();
+                        rv.put(CalendarContract.Reminders.EVENT_ID, eventId);
+                        rv.put(CalendarContract.Reminders.MINUTES, rem.getInt(r));
+                        rv.put(CalendarContract.Reminders.METHOD, CalendarContract.Reminders.METHOD_ALERT);
+                        cr.insert(CalendarContract.Reminders.CONTENT_URI, rv);
+                    }
+                }
+            }
+            JSObject ret = new JSObject();
+            ret.put("ids", ids);
+            ret.put("calendarId", calId);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("Calendar error: " + e.getMessage());
+        }
+    }
+
+    private void doRemoveCalendar(PluginCall call) {
+        try {
+            ContentResolver cr = getContext().getContentResolver();
+            JSArray ids = call.getArray("ids", new JSArray());
+            int n = 0;
+            for (int i = 0; i < ids.length(); i++) {
+                long id = ids.getLong(i);
+                n += cr.delete(ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id), null, null);
+            }
+            JSObject ret = new JSObject();
+            ret.put("removed", n);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("Calendar error: " + e.getMessage());
+        }
+    }
+
+    // ---------------- Contacts ----------------
+    @PluginMethod
+    public void saveContacts(PluginCall call) {
+        if (getPermissionState("contacts") != PermissionState.GRANTED) {
+            requestPermissionForAlias("contacts", call, "contactsPermsCallback");
+            return;
+        }
+        doSaveContacts(call);
+    }
+
+    @PermissionCallback
+    private void contactsPermsCallback(PluginCall call) {
+        if (getPermissionState("contacts") != PermissionState.GRANTED) {
+            call.reject("Contacts permission denied");
+            return;
+        }
+        doSaveContacts(call);
+    }
+
+    private String[] findAccount(ContentResolver cr) {
+        // Prefer a Google account that already has contact groups
+        Cursor c = cr.query(ContactsContract.Groups.CONTENT_URI,
+            new String[] { ContactsContract.Groups.ACCOUNT_NAME, ContactsContract.Groups.ACCOUNT_TYPE },
+            ContactsContract.Groups.ACCOUNT_TYPE + "=?", new String[] { "com.google" }, null);
+        if (c != null) {
+            try {
+                if (c.moveToFirst()) return new String[] { c.getString(0), c.getString(1) };
+            } finally {
+                c.close();
+            }
+        }
+        c = cr.query(ContactsContract.RawContacts.CONTENT_URI,
+            new String[] { ContactsContract.RawContacts.ACCOUNT_NAME, ContactsContract.RawContacts.ACCOUNT_TYPE },
+            ContactsContract.RawContacts.ACCOUNT_TYPE + "=?", new String[] { "com.google" }, null);
+        if (c != null) {
+            try {
+                if (c.moveToFirst()) return new String[] { c.getString(0), c.getString(1) };
+            } finally {
+                c.close();
+            }
+        }
+        return new String[] { null, null };
+    }
+
+    /** returns {groupId, accountName, accountType} */
+    private Object[] ensureGroup(ContentResolver cr, String title) {
+        Cursor c = cr.query(ContactsContract.Groups.CONTENT_URI,
+            new String[] { ContactsContract.Groups._ID, ContactsContract.Groups.ACCOUNT_NAME, ContactsContract.Groups.ACCOUNT_TYPE },
+            ContactsContract.Groups.TITLE + "=? AND " + ContactsContract.Groups.DELETED + "=0", new String[] { title }, null);
+        if (c != null) {
+            try {
+                if (c.moveToFirst()) return new Object[] { c.getLong(0), c.getString(1), c.getString(2) };
+            } finally {
+                c.close();
+            }
+        }
+        String[] acc = findAccount(cr);
+        ContentValues v = new ContentValues();
+        v.put(ContactsContract.Groups.TITLE, title);
+        v.put(ContactsContract.Groups.GROUP_VISIBLE, 1);
+        v.put(ContactsContract.Groups.ACCOUNT_NAME, acc[0]);
+        v.put(ContactsContract.Groups.ACCOUNT_TYPE, acc[1]);
+        Uri uri = cr.insert(ContactsContract.Groups.CONTENT_URI, v);
+        long gid = uri == null ? -1 : ContentUris.parseId(uri);
+        return new Object[] { gid, acc[0], acc[1] };
+    }
+
+    private boolean contactExists(ContentResolver cr, String name) {
+        Cursor c = cr.query(ContactsContract.Contacts.CONTENT_URI,
+            new String[] { ContactsContract.Contacts._ID },
+            ContactsContract.Contacts.DISPLAY_NAME + "=?", new String[] { name }, null);
+        if (c == null) return false;
+        try {
+            return c.getCount() > 0;
+        } finally {
+            c.close();
+        }
+    }
+
+    private void doSaveContacts(PluginCall call) {
+        try {
+            ContentResolver cr = getContext().getContentResolver();
+            String groupName = call.getString("group", "NUBTK");
+            JSArray list = call.getArray("contacts", new JSArray());
+            Object[] g = ensureGroup(cr, groupName);
+            long groupId = (Long) g[0];
+            String accName = (String) g[1];
+            String accType = (String) g[2];
+            int saved = 0, skipped = 0;
+            for (int i = 0; i < list.length(); i++) {
+                JSONObject ct = list.getJSONObject(i);
+                String name = ct.optString("name", "").trim();
+                String phone = ct.optString("phone", "").trim();
+                if (name.isEmpty() || phone.isEmpty() || contactExists(cr, name)) {
+                    skipped++;
+                    continue;
+                }
+                ArrayList<ContentProviderOperation> ops = new ArrayList<>();
+                ops.add(ContentProviderOperation.newInsert(ContactsContract.RawContacts.CONTENT_URI)
+                    .withValue(ContactsContract.RawContacts.ACCOUNT_TYPE, accType)
+                    .withValue(ContactsContract.RawContacts.ACCOUNT_NAME, accName)
+                    .build());
+                ops.add(ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
+                    .withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, 0)
+                    .withValue(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE)
+                    .withValue(ContactsContract.CommonDataKinds.StructuredName.DISPLAY_NAME, name)
+                    .build());
+                ops.add(ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
+                    .withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, 0)
+                    .withValue(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE)
+                    .withValue(ContactsContract.CommonDataKinds.Phone.NUMBER, phone)
+                    .withValue(ContactsContract.CommonDataKinds.Phone.TYPE, ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE)
+                    .build());
+                String email = ct.optString("email", "").trim();
+                if (!email.isEmpty()) {
+                    ops.add(ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
+                        .withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, 0)
+                        .withValue(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.Email.CONTENT_ITEM_TYPE)
+                        .withValue(ContactsContract.CommonDataKinds.Email.ADDRESS, email)
+                        .withValue(ContactsContract.CommonDataKinds.Email.TYPE, ContactsContract.CommonDataKinds.Email.TYPE_WORK)
+                        .build());
+                }
+                String note = ct.optString("note", "").trim();
+                if (!note.isEmpty()) {
+                    ops.add(ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
+                        .withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, 0)
+                        .withValue(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.Note.CONTENT_ITEM_TYPE)
+                        .withValue(ContactsContract.CommonDataKinds.Note.NOTE, note)
+                        .build());
+                }
+                if (groupId >= 0) {
+                    ops.add(ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
+                        .withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, 0)
+                        .withValue(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.GroupMembership.CONTENT_ITEM_TYPE)
+                        .withValue(ContactsContract.CommonDataKinds.GroupMembership.GROUP_ROW_ID, groupId)
+                        .build());
+                }
+                cr.applyBatch(ContactsContract.AUTHORITY, ops);
+                saved++;
+            }
+            JSObject ret = new JSObject();
+            ret.put("saved", saved);
+            ret.put("skipped", skipped);
+            ret.put("group", groupName);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("Contacts error: " + e.getMessage());
+        }
+    }
+}
