@@ -298,7 +298,8 @@ function renderHome() {
   const upd = S.meta.update;
   const updBanner = upd ? `<div class="banner" style="background:var(--primary-soft);color:var(--primary);display:flex;align-items:center;gap:8px"><span class="grow">🆕 New version <b>${esc(upd.tag)}</b> available</span><button class="btn sm primary" data-act="doUpdate">Update</button></div>` : '';
   view.innerHTML = `${updBanner}${banner}
-  <div class="card punch">
+  <div class="card punch" style="position:relative">
+    <div style="position:absolute;right:12px;top:12px">${ib('punch')}</div>
     <div class="preset">
       <span class="pill ${status}">${TYPE_LABEL[status]}${reasonOf(k) ? ' · ' + esc(reasonOf(k)) : ''}${rec.present && status !== 'work' ? ' · Present' : ''}</span>
       ${sch[0] ? `<span class="pill">🕘 Office ${m12(t2m(sch[0]))} – ${m12(t2m(sch[1]))}</span>` : ''}
@@ -321,20 +322,20 @@ function renderHome() {
   </div>
 
   <div class="card">
-    <h3>Progress <span class="sub">${st().countAll ? 'Count-all mode' : 'Leave/weekend excluded'}</span></h3>
+    <h3><span>Progress ${ib('progress')}</span><span class="sub">${st().countAll ? 'Count-all mode' : 'Leave/weekend excluded'}</span></h3>
     <div class="chips">${[['today', 'Today'], ['week', 'Week'], ['seg', '10 days'], ['month', 'Month']].map(([k2, l]) => `<button class="chip sm ${st().progressShow[k2] ? 'on' : ''}" data-act="togProg" data-p="${k2}">${l}</button>`).join('')}</div>
     <div id="progs"></div>
   </div>
 
   <div class="card">
-    <h3>Today's classes <span class="sub">${todays.length} class${todays.length === 1 ? '' : 'es'}</span></h3>
+    <h3><span>Today's classes ${ib('todayClasses')}</span><span class="sub">${todays.length} class${todays.length === 1 ? '' : 'es'}</span></h3>
     ${todays.length ? todays.map((c, i) => classCard(c, { today: true, next: i === nextIdx })).join('') : `<div class="empty">${S.classes.length ? 'No classes today 🎉' : 'Upload a routine PDF (Classes tab)'}</div>`}
     ${nx && !(dkey(nx.date) === k) ? `<div class="daytitle">Next class · ${DOWL[nx.date.getDay()]} ${fmtD(nx.date)}</div>${classCard(nx.c)}` : ''}
   </div>
 
-  ${upcomingReminders(7).length ? `<div class="card"><h3>Reminders <span class="sub">next 7 days</span></h3>${upcomingReminders(7).map(reminderRow).join('')}</div>` : ''}
+  ${upcomingReminders(7).length ? `<div class="card"><h3><span>Reminders ${ib('reminders')}</span><span class="sub">next 7 days</span></h3>${upcomingReminders(7).map(reminderRow).join('')}</div>` : ''}
   <div class="card">
-    <h3>Note</h3>
+    <h3><span>Note ${ib('note')}</span></h3>
     <textarea id="note" placeholder="Write a note for today…">${esc(rec.note || '')}</textarea>
   </div>`;
   const rs = $('#stReason'); if (rs) rs.oninput = () => { homePick.reason = rs.value; };
@@ -349,7 +350,7 @@ function dayStatusPicker(k, status, rec) {
   const needReason = ['cl', 'ml', 'holiday'].includes(p.s);
   const off = status !== 'work';
   return `<div style="text-align:left;margin:0 0 12px">
-    <div class="chips" style="justify-content:center">${['work', 'cl', 'ml', 'holiday', 'weekend'].map(s => `<button class="chip ${s} ${p.s === s ? 'on' : ''}" data-act="pickStatus" data-s="${s}">${{ work: 'Working', cl: 'Casual Leave', ml: 'Medical Leave', holiday: 'Holiday', weekend: 'Weekend' }[s]}</button>`).join('')}</div>
+    <div class="chips" style="justify-content:center;align-items:center">${ib('status')}${['work', 'cl', 'ml', 'holiday', 'weekend'].map(s => `<button class="chip ${s} ${p.s === s ? 'on' : ''}" data-act="pickStatus" data-s="${s}">${{ work: 'Working', cl: 'Casual Leave', ml: 'Medical Leave', holiday: 'Holiday', weekend: 'Weekend' }[s]}</button>`).join('')}</div>
     ${needReason ? `<input id="stReason" style="margin-top:8px" placeholder="${p.s === 'holiday' ? 'Reason (e.g. Semester break, Govt holiday)' : 'Reason (optional)'}" value="${esc(p.reason || '')}">
     ${p.s === 'holiday' ? `<div class="chips" style="margin-top:6px">${['Semester break', 'Govt holiday', 'University holiday'].map(x => `<button class="chip sm" data-act="pickReason" data-v="${x}">${x}</button>`).join('')}</div>` : ''}` : ''}
     ${changed ? `<button class="btn primary block" style="margin-top:8px" data-act="submitStatus">✓ Submit — mark today as ${TYPE_LABEL[p.s]}</button>` : ''}
@@ -442,7 +443,7 @@ function renderHistory() {
     <div class="legend"><span class="pill work">Work</span><span class="pill weekend">Weekend</span><span class="pill cl">CL</span><span class="pill ml">ML</span><span class="pill holiday">Holiday</span></div>
     <p class="muted small">Tap any day to edit punch time, leave, holiday or note.</p>
   </div>
-  <div class="card"><h3>Holiday list <span class="sub">${S.holidays.length} saved</span></h3>
+  <div class="card"><h3><span>Holiday list ${ib('holidays')}</span><span class="sub">${S.holidays.length} saved</span></h3>
     ${(() => { const up = S.holidays.filter(h => (h.to || h.from) >= todayKey()).sort((a, b) => a.from.localeCompare(b.from)).slice(0, 4); return up.length ? up.map(h => `<div class="li"><div class="avatar">${pkey(h.from).getDate()}<br>${MON[pkey(h.from).getMonth()]}</div><div class="grow"><b>${esc(h.name)}</b><span>${hRange(h)}</span></div></div>`).join('') : '<div class="muted small">No upcoming holidays. Add your academic calendar holiday list once — those days become holidays automatically.</div>'; })()}
     <button class="btn block" style="margin-top:8px" data-act="holidays">📅 Manage holiday list</button>
   </div>
@@ -528,8 +529,8 @@ function renderReport() {
   const bal = sum.credit - sum.target, balDue = sum.creditToDate - sum.targetToDate;
   view.innerHTML = `
   <div class="card">
-    <div class="seg">
-      <button class="chip ${rep.kind === 'week' ? 'on' : ''}" data-act="repKind" data-k="week">Weekly</button>
+    <div class="seg" style="align-items:center">
+      ${ib('periods')}<button class="chip ${rep.kind === 'week' ? 'on' : ''}" data-act="repKind" data-k="week">Weekly</button>
       <button class="chip ${rep.kind === 'cycle' ? 'on' : ''}" data-act="repKind" data-k="cycle">Monthly</button>
       ${segLabels.map(s => `<button class="chip ${curSeg === s.i ? 'on' : ''}" data-act="repSeg" data-i="${s.i}">${s.label}</button>`).join('')}
       <button class="chip ${rep.kind === 'custom' ? 'on' : ''}" data-act="repCustom">Manual</button>
@@ -538,7 +539,7 @@ function renderReport() {
     <div class="row between" style="margin-top:10px">
       <button class="btn sm" data-act="repPrev" ${rep.kind === 'custom' ? 'disabled' : ''}>‹</button><b>${rangeLabel(rep)}</b><button class="btn sm" data-act="repNext" ${rep.kind === 'custom' ? 'disabled' : ''}>›</button>
     </div>
-    <div class="switch"><span><b>Count all days</b><br><span class="muted small">Leave/weekend/holiday counted as ${hm(dailyMin())}</span></span><input type="checkbox" id="countAll" ${st().countAll ? 'checked' : ''}></div>
+    <div class="switch"><span><b>Count all days</b> ${ib('countAll')}<br><span class="muted small">Leave/weekend/holiday counted as ${hm(dailyMin())}</span></span><input type="checkbox" id="countAll" ${st().countAll ? 'checked' : ''}></div>
   </div>
   <div class="card">
     <div class="stats">
@@ -552,7 +553,7 @@ function renderReport() {
     ${progressHTML('Progress', '', sum.credit, sum.target)}
   </div>
   <div class="card">
-    <h3>Day by day <button class="btn sm" data-act="exportCsv">⇩ CSV</button></h3>
+    <h3><span>Day by day ${ib('dayByDay')}</span><button class="btn sm" data-act="exportCsv">⇩ CSV</button></h3>
     <table class="t"><thead><tr><th>Date</th><th>Time</th><th class="r">Hours</th></tr></thead><tbody>
     ${sum.days.map(d => {
     const ses = d.rec && d.rec.in ? `${ts12(d.rec.in)}–${d.rec.out ? ts12(d.rec.out) : (S.active && d.key === dkey(new Date(S.active.in)) ? 'running' : '?')}${(d.rec.outs || []).length > 1 ? ` <span class="muted small">(${ORD(d.rec.outs.length)} out)</span>` : ''}` : '';
@@ -596,13 +597,13 @@ function renderClasses() {
       <button class="btn" data-act="calAdd" ${S.classes.length ? '' : 'disabled'}>📅 Add all to Calendar</button>
       <button class="btn" data-act="saveCRs" ${crs.length && S.classes.length ? '' : 'disabled'}>👥 Save my CR/ACR</button>
     </div>
-    <p class="muted small" style="margin:10px 0 0">Only the parts found in the PDF (routine / teacher list / CR-ACR list) are updated — the latest upload is used. <b>${esc(st().initial || '?')}</b> = your initial. ${updTxt('classes') ? `Routine: ${updTxt('classes')}.` : ''} Notifications ${st().notifyMins.join(' & ')} min before each class.</p>
+    <p class="muted small" style="margin:10px 0 0">${ib('classButtons')} Only the parts found in the PDF (routine / teacher list / CR-ACR list) are updated — the latest upload is used. <b>${esc(st().initial || '?')}</b> = your initial. ${updTxt('classes') ? `Routine: ${updTxt('classes')}.` : ''} Notifications ${st().notifyMins.join(' & ')} min before each class.</p>
   </div>
   <div class="card">
-    <h3>My weekly routine <span class="sub">${S.classes.length} classes</span></h3>
+    <h3><span>My weekly routine ${ib('routine')}</span><span class="sub">${S.classes.length} classes</span></h3>
     ${byDay.length ? byDay.map(x => `<div class="daytitle">${DOWL[x.d]}</div>${x.list.map(c => classCard(c, { edit: true })).join('')}`).join('') : '<div class="empty">No classes yet</div>'}
   </div>
-  <div class="card"><h3>CR / ACR <span class="sub">${updTxt('crs')}</span></h3>
+  <div class="card"><h3><span>CR / ACR ${ib('crs')}</span><span class="sub">${updTxt('crs')}</span></h3>
     <div class="chips" style="margin-bottom:6px"><button class="chip sm ${!crAll ? 'on' : ''}" data-act="crMode" data-v="0">My sections</button><button class="chip sm ${crAll ? 'on' : ''}" data-act="crMode" data-v="1">All sections (${crs.length})</button></div>
     ${(() => {
       const secs = crAll ? [...new Set(crs.map(c => `${c.program}|${c.section}`))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })) : mySecs;
@@ -612,7 +613,7 @@ function renderClasses() {
     <div class="grid2" style="margin-top:8px"><button class="btn sm" data-act="addPerson" data-kind="cr">＋ Add CR/ACR</button><button class="btn sm" data-act="uploadPdf" data-part="crs">📄 Upload CR/ACR list</button></div>
   </div>
   <div class="card">
-    <h3>Teachers (${(R && R.faculty || []).length}) <span class="sub">${updTxt('faculty')}</span></h3>
+    <h3><span>Teachers (${(R && R.faculty || []).length}) ${ib('teachers')}</span><span class="sub">${updTxt('faculty')}</span></h3>
     ${R && R.faculty && R.faculty.length ? `<input id="facQ" placeholder="Search name / initial" value="${esc(facQuery)}">
     <div style="margin-top:6px">${fac.map(f => personRow(`${f.initial || '—'} · ${f.designation || ''}${f.subject ? ' · ' + f.subject : ''}`, f.name, f.phone, 'fac', f.id, f.initial)).join('')}</div>
     <button class="btn block" style="margin-top:8px" data-act="saveAllFac">👥 Save all teachers to Contacts</button>` : '<div class="empty">Upload a teacher list or add manually</div>'}
@@ -799,14 +800,14 @@ function renderSettings() {
   const s = st();
   header('Settings', 'Job, schedule, backup');
   view.innerHTML = `
-  <div class="card"><h3>Profile</h3>
+  <div class="card"><h3><span>Profile ${ib('profile')}</span></h3>
     <label class="lbl">Your name</label><input id="sName" value="${esc(s.name)}" placeholder="Shovon Mandal">
     ${S.routine && S.routine.faculty && S.routine.faculty.length ? `<label class="lbl">Select teacher from routine</label>
     <select id="sTeacher"><option value="">— choose —</option>${S.routine.faculty.filter(f => f.initial).sort((a, b) => a.name.localeCompare(b.name)).map(f => `<option value="${esc(f.initial)}" ${f.initial === s.initial ? 'selected' : ''}>${esc(f.name)} (${esc(f.initial)})</option>`).join('')}</select>` : ''}
     <div class="grid2"><div><label class="lbl">Initial (routine e)</label><input id="sIni" value="${esc(s.initial)}" placeholder="SM"></div>
     <div><label class="lbl">Semester</label><input id="sSem" value="${esc(s.semester)}" placeholder="Fall 2026"></div></div>
   </div>
-  <div class="card"><h3>Job settings</h3>
+  <div class="card"><h3><span>Job settings ${ib('job')}</span></h3>
     <div class="grid2"><div><label class="lbl">Office hours / week</label><input type="number" id="sWeekly" min="1" max="90" step="0.5" value="${s.weeklyHours}"></div>
     <div><label class="lbl">Per working day</label><input disabled value="${hm(dailyMin())}"></div></div>
     <label class="lbl">Weekend</label>
@@ -816,9 +817,9 @@ function renderSettings() {
     <label class="lbl">Week starts</label>
     <select id="sWS"><option value="auto" ${s.weekStartMode === 'auto' ? 'selected' : ''}>Auto — day after weekend (${DOWL[weekStartDay()]})</option>
       ${[6, 0, 1, 2, 3, 4, 5].map(d => `<option value="${d}" ${s.weekStartMode === 'manual' && +s.weekStart === d ? 'selected' : ''}>${DOWL[d]}</option>`).join('')}</select>
-    <div class="switch"><span><b>Count all days</b><br><span class="muted small">Leave/weekend/holiday counted as ${hm(dailyMin())}</span></span><input type="checkbox" id="sCount" ${s.countAll ? 'checked' : ''}></div>
+    <div class="switch"><span><b>Count all days</b> ${ib('countAll')}<br><span class="muted small">Leave/weekend/holiday counted as ${hm(dailyMin())}</span></span><input type="checkbox" id="sCount" ${s.countAll ? 'checked' : ''}></div>
   </div>
-  <div class="card"><h3>Weekly office schedule & target <span class="sub">week total ${hm([0, 1, 2, 3, 4, 5, 6].filter(d => !s.weekend.includes(d)).reduce((a, d) => a + weekdayTarget(d), 0))}</span></h3>
+  <div class="card"><h3><span>Schedule & target ${ib('schedule')}</span><span class="sub">week total ${hm([0, 1, 2, 3, 4, 5, 6].filter(d => !s.weekend.includes(d)).reduce((a, d) => a + weekdayTarget(d), 0))}</span></h3>
     <div class="row muted small" style="margin-bottom:4px"><span style="width:44px"></span><span class="grow">Start</span><span class="grow">End</span><span style="width:64px">Target h</span></div>
     ${[6, 0, 1, 2, 3, 4, 5].map(d => `<div class="row" style="margin-bottom:6px"><b style="width:44px">${DOW[d]}</b>
       ${s.weekend.includes(d) ? '<span class="muted small grow">Weekend</span>' : `<input type="time" class="grow" data-sch="${d}" data-i="0" value="${(s.schedule[d] || [])[0] || ''}"><input type="time" class="grow" data-sch="${d}" data-i="1" value="${(s.schedule[d] || [])[1] || ''}"><input type="number" step="0.25" min="0" max="24" style="width:64px;padding:10px 6px" data-tgt="${d}" value="${s.dayTargets[d] ?? ''}" placeholder="${(dailyMin() / 60).toFixed(2).replace(/\.?0+$/, '')}">`}</div>`).join('')}
@@ -826,22 +827,22 @@ function renderSettings() {
     <button class="btn sm" data-act="copySch">Copy ${DOW[weekStartDay()]} time to all days</button>
     <p class="muted small">Time is always counted from Punch In to Punch Out — the preset is for display only.</p>
   </div>
-  <div class="card"><h3>Holiday list <span class="sub">${S.holidays.length} saved</span></h3><button class="btn block" data-act="holidays">📅 Manage holiday list</button></div>
-  <div class="card"><h3>Notifications</h3>
-    <div class="switch"><span><b>Class reminders</b><br><span class="muted small">Room → Section → Time → Course</span></span><input type="checkbox" id="sNC" ${s.notifyClass ? 'checked' : ''}></div>
+  <div class="card"><h3><span>Holiday list ${ib('holidays')}</span><span class="sub">${S.holidays.length} saved</span></h3><button class="btn block" data-act="holidays">📅 Manage holiday list</button></div>
+  <div class="card"><h3><span>Notifications ${ib('notifications')}</span></h3>
+    <div class="switch"><span><b>Class reminders</b> ${ib('classNotif')}<br><span class="muted small">Room → Section → Time → Course</span></span><input type="checkbox" id="sNC" ${s.notifyClass ? 'checked' : ''}></div>
     <label class="lbl">Minutes before class (comma separated)</label><input id="sNM" value="${s.notifyMins.join(', ')}">
     <div class="switch"><span><b>Punch reminders</b><br><span class="muted small">Punch-in reminder at office start + target complete alert</span></span><input type="checkbox" id="sNP" ${s.notifyPunch ? 'checked' : ''}></div>
     <div class="grid2"><button class="btn sm" data-act="testNotif">Test notification</button><button class="btn sm" data-act="exactAlarm">Allow exact alarms</button></div>
     <label class="lbl">Contacts group name</label><input id="sGroup" value="${esc(s.contactGroup)}">
   </div>
-  <div class="card"><h3>Backup & restore</h3>
+  <div class="card"><h3><span>Backup & restore ${ib('backup')}</span></h3>
     <p class="muted small">All data stays on this phone. Keep the backup file in Drive/WhatsApp/Files — after reinstalling, Restore brings everything back.</p>
     <div class="grid2"><button class="btn primary" data-act="backup">⇩ Backup now</button><button class="btn" data-act="restore">⇧ Restore</button></div>
     <div class="switch"><span><b>Daily auto-backup</b><br><span class="muted small">to Documents/OfficeTimeTracker ${S.meta.lastAutoBackup ? `· last ${esc(S.meta.lastAutoBackup)}` : ''}</span></span><input type="checkbox" id="sAB" ${s.autoBackup ? 'checked' : ''}></div>
-    <button class="btn block" data-act="importWorklog" style="margin-bottom:8px">🗄 Import from Work Log app (worklog.db)</button>
+    <div class="row" style="margin-bottom:8px"><button class="btn grow" data-act="importWorklog">🗄 Import from Work Log app (worklog.db)</button>${ib('worklog')}</div>
     <button class="btn sm bad" data-act="resetAll">Delete all data</button>
   </div>
-  <div class="card"><h3>App</h3>
+  <div class="card"><h3><span>App ${ib('app')}</span></h3>
     <div class="row between"><span class="muted small" id="verTxt">Version …</span><button class="btn sm" data-act="checkUpdate">Check for update</button></div>
     <p class="muted small">New versions are built automatically from the GitHub repo. Updating keeps your data.</p>
   </div>
@@ -994,7 +995,7 @@ function renderReminders() {
   view.innerHTML = `
   <div class="card"><button class="btn primary block" data-act="addRem">＋ New reminder</button>
     <p class="muted small" style="margin:8px 0 0">You get a notification <b>1 day before</b> and <b>${st().remMins || 5} min before</b> each reminder.</p></div>
-  <div class="card"><h3>Upcoming <span class="sub">${up.length}</span></h3>${up.length ? up.map(reminderRow).join('') : '<div class="empty">No reminders</div>'}</div>
+  <div class="card"><h3><span>Upcoming ${ib('reminders')}</span><span class="sub">${up.length}</span></h3>${up.length ? up.map(reminderRow).join('') : '<div class="empty">No reminders</div>'}</div>
   ${past.length ? `<div class="card"><h3>Done / past</h3>${past.map(reminderRow).join('')}</div>` : ''}`;
 }
 function reminderForm(r) {
@@ -1199,6 +1200,38 @@ async function setupChannels() {
 }
 async function scheduleAll() { await scheduleClassNotifications(); await schedulePunchNotifications(); await scheduleReminderNotifications(); }
 
+// ---------------- Help ("i" buttons) ----------------
+const HELP = {
+  punch: ['Punch In / Out', 'Tap <b>Punch In</b> when you reach the office and <b>Punch Out</b> when you leave. Time is counted from punch in to punch out — closing or killing the app does not stop it.<br><br>One in/out per day. Tapping <b>Punch Out again</b> asks first and replaces the out time; the history (1st, 2nd… last) is kept and the <b>last</b> one counts.<br><br><b>✎ Edit time</b> changes the in/out time (asks for confirmation). <b>🎯</b> changes today\'s target only.'],
+  status: ['Day status', 'Choose what today is: Working, Casual Leave, Medical Leave, Holiday or Weekend, then tap <b>Submit</b>.<br><br>On leave / holiday / weekend no punch is needed and the day has no target. If you still go to the office, tap <b>Present / office today anyway</b> to punch.<br><br>If <b>Count all days</b> is on, these days are counted as a full day (e.g. 6h).'],
+  progress: ['Progress', 'Shows how many hours are done vs required for today, this week, the current 10-day block (26–05, 06–15, 16–25) and this month (26 → 25).<br><br>Use the buttons to choose which bars to show. Orange = hours still needed, green = extra.'],
+  todayClasses: ['Today\'s classes', 'Your classes for today from the routine: room, section, time and course. Running class is green, finished ones are faded.<br><br>📞 CR / ACR calls that section\'s class representative.'],
+  reminders: ['Reminders', 'Add things like a meeting, class test or presentation with date & time. You get a notification <b>1 day before</b> and <b>5 minutes before</b>. Tap ✓ to mark done, tap the title to edit.'],
+  note: ['Note', 'An optional note for today (saved automatically). Shown in Days and Report.'],
+  holidays: ['Holiday list', 'Add holidays once (e.g. from the academic calendar). Those days automatically become holidays: no punch needed, no class reminders.<br><br>Add one date or a range (Semester break), or paste many lines at once like <i>16 Dec 2026 Govt holiday</i>.'],
+  dayByDay: ['Day by day', 'Every day of the selected period with punch in–out time, leave/holiday and hours. Tap a row to edit that day. <b>CSV</b> exports the table (opens in Excel/Sheets).'],
+  periods: ['Report period', '<b>Weekly</b> = current week (starts the day after your weekend). <b>Monthly</b> = 26 → 25. <b>26–05 / 06–15 / 16–25</b> = 10-day blocks. <b>Manual</b> = choose any dates. ‹ › moves to the previous / next period.'],
+  countAll: ['Count all days', 'Off: leave, holiday and weekend are left out — they have no target and add no hours.<br>On: those days are counted as a full working day (e.g. 6h) in both done and required hours.'],
+  routine: ['My weekly routine', 'Your classes for each weekday. Tap ✎ Edit to change or delete a class, or <b>＋ Add class</b> to add one by hand.'],
+  classButtons: ['Classes buttons', '<b>📄 Upload PDF</b> — new or updated routine / teacher list / CR-ACR list. Only the parts inside the PDF are updated; the latest upload is used.<br><b>＋ Add class</b> — add a class manually.<br><b>📅 Add all to Calendar</b> — puts every class into your phone calendar as a weekly event with reminders.<br><b>👥 Save my CR/ACR</b> — saves your sections\' CR/ACR to Contacts in the NUBTK group.'],
+  crs: ['CR / ACR', 'Class representatives of your sections (or all sections). 📞 call, ＋👤 save to Contacts, ✎ edit name/phone. Upload a new CR/ACR list PDF to replace the whole list.'],
+  teachers: ['Teachers', 'Faculty list with phone numbers. Search, 📞 call, ＋👤 save to Contacts (as "Name (Initial) NUBTK"), ✎ edit. Upload a new teacher list PDF to replace it.'],
+  profile: ['Profile', 'Your name and routine initial. Choose yourself from the teacher list and your classes load from the routine automatically.'],
+  job: ['Job settings', 'Office hours per week (36h → 6h per working day), weekend days, the month cycle (26 → 25) and which day the week starts.'],
+  schedule: ['Schedule & target', 'Office start/end time for each weekday (shown on Today and used for the punch-in reminder). <b>Target h</b> sets required hours for that weekday — leave empty to use weekly hours ÷ working days.'],
+  notifications: ['Notifications', 'Class reminders before each class, punch-in reminder at office time and an alert when today\'s target is complete. Tap <b>Allow exact alarms</b> so reminders arrive on time.'],
+  classNotif: ['Class reminders', 'Notification before each class showing Room → Section → Time → Course. Set the minutes (default 5 and 2). Skipped on leave and holidays.'],
+  backup: ['Backup & restore', '<b>Backup now</b> saves all your data to a file — keep it in Drive/WhatsApp. After reinstalling, <b>Restore</b> that file to get everything back. Daily auto-backup also saves a copy in Documents/OfficeTimeTracker.'],
+  worklog: ['Import Work Log', 'Imports your old Work Log app database (worklog.db). Choose the date range; punch times, leave and holiday names are converted. Days that already exist are updated.'],
+  app: ['App', 'Shows the version. When a new version is released, the app tells you on opening — tap Download and install it over the old one; data is kept.'],
+};
+const ib = k => `<button class="info-i" data-act="help" data-k="${k}" aria-label="Help">i</button>`;
+function showHelp(k) {
+  const h = HELP[k]; if (!h) return;
+  openModal(`<h2>ⓘ ${h[0]}</h2><p style="line-height:1.55">${h[1]}</p><button class="btn primary block" style="margin-top:12px" id="hlpOk">Got it</button>`);
+  $('#hlpOk').onclick = closeModal;
+}
+
 // ---------------- Global actions ----------------
 document.addEventListener('click', async e => {
   const el = e.target.closest('[data-act]'); if (!el) return;
@@ -1206,6 +1239,7 @@ document.addEventListener('click', async e => {
   switch (a) {
     case 'punch': return punch();
     case 'setStatus': return setStatus(el.dataset.s);
+    case 'help': e.stopPropagation(); return showHelp(el.dataset.k);
     case 'present': { dayRec(todayKey()).present = true; save(); renderHome(); return toast('Marked present — you can punch in'); }
     case 'notPresent': { delete dayRec(todayKey()).present; save(); return renderHome(); }
     case 'holidays': return holidayManager();

@@ -169,3 +169,6 @@ table.t td.r, table.t th.r { text-align: right; font-variant-numeric: tabular-nu
 .empty { text-align: center; padding: 18px 6px; color: var(--muted); font-size: 14px; }
 .daytitle { font-size: 12px; font-weight: 800; color: var(--muted); text-transform: uppercase; margin: 14px 0 6px; letter-spacing: .04em; }
 .banner { background: var(--warn-soft); color: var(--warn); padding: 10px 12px; border-radius: 12px; font-size: 13px; font-weight: 600; margin-bottom: 12px; }
+.info-i { width: 20px; height: 20px; min-width: 20px; border-radius: 50%; border: 1.5px solid var(--muted); background: transparent; color: var(--muted); font: italic 700 12px/1 Georgia, serif; display: inline-grid; place-items: center; padding: 0; vertical-align: middle; margin-left: 4px; }
+.info-i:active { background: var(--primary-soft); color: var(--primary); border-color: var(--primary); }
+.card h3 > span:first-child { display: inline-flex; align-items: center; gap: 2px; }
