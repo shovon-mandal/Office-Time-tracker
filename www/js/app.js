@@ -894,7 +894,7 @@ function renderSettings() {
   </div>
   <div class="card"><h3><span>Features ${ib('invig')}</span></h3>
     <div class="switch"><span><b>📚 Classes</b><br><span class="muted small">Class routine tab, class reminders, CR/ACR</span></span><input type="checkbox" id="sClassesOn" ${s.classesOn !== false ? 'checked' : ''}></div>
-    <div class="switch"><span><b>📝 Exam duty (invigilation)</b><br><span class="muted small">Duty tab — upload the invigilator list and see your exam duties</span></span><input type="checkbox" id="sInvig" ${s.invigOn ? 'checked' : ''}></div>
+    <div class="switch"><span><b>📝 Exam duty (invigilation)</b><br><span class="muted small">Exam Duty tab — upload the invigilator list and see your exam duties</span></span><input type="checkbox" id="sInvig" ${s.invigOn ? 'checked' : ''}></div>
     ${s.invigOn ? `<div class="switch"><span><b>Duty reminders</b><br><span class="muted small">9 PM the evening before, then 1 hour, 15 min and 1 min before</span></span><input type="checkbox" id="sInvigN" ${s.invigNotify ? 'checked' : ''}></div>` : ''}
   </div>
   <div class="card"><h3><span>Holiday list ${ib('holidays')}</span><span class="sub">${S.holidays.length} saved</span></h3><button class="btn block" data-act="holidays">📅 Manage holiday list</button></div>
@@ -953,7 +953,7 @@ function renderSettings() {
   bind('sNM', e => { const v = e.target.value.split(/[,\s]+/).map(Number).filter(n => n > 0 && n < 180); s.notifyMins = v.length ? v : [5, 2]; save(); scheduleClassNotifications(); });
   bind('sNP', e => { s.notifyPunch = e.target.checked; save(); schedulePunchNotifications(); });
   bind('sGroup', e => { s.contactGroup = e.target.value.trim() || 'NUBTK'; save(); });
-  bind('sInvig', e => { s.invigOn = e.target.checked; save(); render(); scheduleDutyNotifications(); toast(s.invigOn ? 'Duty tab on' : 'Duty tab off'); });
+  bind('sInvig', e => { s.invigOn = e.target.checked; save(); render(); scheduleDutyNotifications(); toast(s.invigOn ? 'Exam Duty tab on' : 'Exam Duty tab off'); });
   bind('sClassesOn', e => { s.classesOn = e.target.checked; save(); render(); scheduleClassNotifications(); toast(s.classesOn ? 'Classes on' : 'Classes off'); });
   bind('sInvigN', e => { s.invigNotify = e.target.checked; save(); scheduleDutyNotifications(); });
   bind('sAB', e => { s.autoBackup = e.target.checked; save(); configureBackup(); });
