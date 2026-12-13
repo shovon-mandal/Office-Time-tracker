@@ -768,6 +768,12 @@ function renderSettings() {
   <div class="card"><h3>App</h3>
     <div class="row between"><span class="muted small" id="verTxt">Version …</span><button class="btn sm" data-act="checkUpdate">Check for update</button></div>
     <p class="muted small">নতুন feature লাগলে GitHub repo তে change করলে নতুন APK auto build হয় — এখান থেকে update করুন, data থেকে যাবে।</p>
+  </div>
+  <div style="text-align:center;padding:18px 10px 8px" class="muted small">
+    <div style="font-size:13px">Developed by</div>
+    <div style="font-size:16px;font-weight:800;color:var(--text);margin:2px 0">Shovon Mandal</div>
+    <div>Lecturer, Department of CSE</div>
+    <div>Northern University of Business and Technology Khulna</div>
   </div>`;
   const bind = (id, fn, ev = 'change') => { const el = $('#' + id); if (el) el.addEventListener(ev, fn); };
   const setTeacher = ini => { s.initial = ini; const n = reapplyInitial(); save(); scheduleClassNotifications(); if (S.routine) toast(`${n} classes loaded for ${ini}`); renderSettings(); };
