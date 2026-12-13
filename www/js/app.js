@@ -466,7 +466,6 @@ function tick(full) {
       const tl = Math.max(0, Math.round(n.need) - w);
       const line = (a, b) => `<div class="row between" style="padding:3px 0"><span>${a}</span><span>${b}</span></div>`;
       nh.innerHTML = st().needHint === false || !my ? '' : `<div class="stat" style="margin:0 0 10px;text-align:left">${sel}
-        ${line('Today', tl > 0 ? `<b style="color:var(--warn)">${hm(tl)}</b> left` : `<b style="color:var(--ok)">+${hm(w - Math.round(n.need))}</b> extra`)}
         ${hk === 'today' ? '' : (() => { const fut = q.days.filter(d => d.key > k && d.target > 0).length, rest = Math.max(0, need - tl);
           return line('Next days (avg)', !fut ? '—' : rest > 0 ? `<b>${hm(rest / fut)}</b> × ${fut} day${fut === 1 ? '' : 's'}` : '<b style="color:var(--ok)">nothing needed</b>'); })()}
         ${hk === 'today' ? '' : line(`${KL[hk]} left`, need > 0 ? `<b style="color:var(--warn)">${hm(need)}</b>` : '<b style="color:var(--ok)">complete</b>')}</div>`;
