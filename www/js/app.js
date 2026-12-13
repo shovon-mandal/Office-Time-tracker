@@ -368,7 +368,7 @@ function renderHome() {
     <div class="preset">
       <span class="pill ${status}">${TYPE_LABEL[status]}${reasonOf(k) ? ' · ' + esc(reasonOf(k)) : ''}${rec.present && status !== 'work' ? ' · Present' : ''}</span>
       ${sch[0] ? `<span class="pill">🕘 Office ${m12(t2m(sch[0]))} – ${m12(t2m(sch[1]))}${schedMin(now.getDay()) ? ' · ' + hm(schedMin(now.getDay())) : ''}</span>` : ''}
-      <button class="pill" data-act="setTarget">🎯 Need today <b id="needPill">—</b> ✎</button>
+
     </div>
     <div class="ring-wrap">
       <svg viewBox="0 0 120 120"><circle class="ring-bg" cx="60" cy="60" r="52" fill="none" stroke-width="9"/>
@@ -475,8 +475,8 @@ function tick(full) {
       const line = (a, b) => `<div class="row between" style="padding:3px 0"><span>${a}</span><span>${b}</span></div>`;
       nh.innerHTML = st().needHint === false || !my ? '' : `<div class="stat" style="margin:0 0 10px;text-align:left">${sel}
         ${hk === 'today' ? '' : (() => { const fut = q.days.filter(d => d.key > k && d.target > 0).length, rest = Math.max(0, need - tl);
-          return line('Next days (avg)', !fut ? '—' : rest > 0 ? `<b>${hm(rest / fut)}</b> × ${fut} day${fut === 1 ? '' : 's'}` : '<b style="color:var(--ok)">nothing needed</b>'); })()}
-        ${hk === 'today' ? '' : line(`${KL[hk]} left`, need > 0 ? `<b style="color:var(--warn)">${hm(need)}</b>` : '<b style="color:var(--ok)">complete</b>')}</div>`;
+          return `<div class="small" style="padding:2px 0">${need <= 0 ? `${KL[hk]}: <b style="color:var(--ok)">complete</b>` : `${KL[hk]} left <b style="color:var(--warn)">${hm(need)}</b>${fut && rest > 0 ? ` · next days avg <b>${hm(rest / fut)}</b>/day` : ''}`}</div>`; })()}
+      </div>`;
     }
     const bc = $('#balCard'); if (bc) bc.innerHTML = balanceCardInner();
     const ps = st().progressShow;
