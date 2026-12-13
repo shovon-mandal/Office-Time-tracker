@@ -48,7 +48,7 @@ const DEFAULTS = {
   settings: {
     name: '', initial: '', weekend: [1], weeklyHours: 36, cycleStart: 26, cycleEnd: 25,
     weekStartMode: 'auto', weekStart: 2, schedule: DEFAULT_SCHEDULE, theme: 'auto', countAll: false,
-    notifyClass: true, notifyMins: [5, 2], notifyPunch: true, remMins: 5, invigOn: false, invigNotify: true, dayTargets: {}, progressShow: { today: true, week: true, seg: true, month: true }, contactGroup: 'NUBTK', semester: '', semesterEnd: '',
+    notifyClass: true, notifyMins: [5, 2], notifyPunch: true, remMins: 5, invigOn: true, invigNotify: true, classesOn: true, dayTargets: {}, progressShow: { today: true, week: true, seg: true, month: true }, contactGroup: 'NUBTK', semester: '', semesterEnd: '',
     autoBackup: true, backupTime: '23:00',
   },
   days: {},          // 'YYYY-MM-DD' -> { status, reason, note, in, out, outs:[{at,type,when}], ins:[...] }
@@ -77,6 +77,7 @@ function normalize(d) {
   out.settings.schedule = { ...DEFAULT_SCHEDULE, ...(out.settings.schedule || {}) };
   out.settings.progressShow = { ...DEFAULTS.settings.progressShow, ...(out.settings.progressShow || {}) };
   out.settings.dayTargets = out.settings.dayTargets || {};
+  if (!out.settings.invigDefault2) { out.settings.invigOn = true; out.settings.invigDefault2 = true; } // duty tab is on by default (one-time switch-on)
   out.meta = { ...DEFAULTS.meta, ...(d.meta || {}) };
   if (out.settings.initial) out.settings.initial = String(out.settings.initial).toUpperCase();
   out.days = out.days || {}; out.classes = out.classes || []; out.reminders = out.reminders || []; out.holidays = out.holidays || [];
@@ -302,7 +303,8 @@ function go(t) {
 function render() {
   applyTheme(); showUpdateBar();
   $('#tabDuty').classList.toggle('hidden', !st().invigOn);
-  if (tab === 'duty' && !st().invigOn) tab = 'home';
+  $('#tabs [data-tab=classes]').classList.toggle('hidden', st().classesOn === false);
+  if ((tab === 'duty' && !st().invigOn) || (tab === 'classes' && st().classesOn === false)) tab = 'home';
   ({ home: renderHome, history: renderHistory, report: renderReport, classes: renderClasses, reminders: renderReminders, settings: renderSettings, duty: renderDuty })[tab]();
 }
 function header(title, sub) { $('#hdrTitle').textContent = title; $('#hdrSub').textContent = sub || ''; }
@@ -314,7 +316,7 @@ function renderHome() {
   const sch = st().schedule[now.getDay()] || [];
   const tgt = weekdayTarget(now.getDay());
   const status = rec.status && rec.status !== 'auto' ? rec.status : type;
-  const todays = type === 'work' || rec.status === 'work' ? classesOn(now) : [];
+  const todays = st().classesOn !== false && (type === 'work' || rec.status === 'work') ? classesOn(now) : [];
   const nm = now.getHours() * 60 + now.getMinutes();
   const nextIdx = todays.findIndex(c => c.start > nm);
   const nx = nextClass(now);
@@ -351,12 +353,12 @@ function renderHome() {
     <div id="progs"></div>
   </div>
 
-  <div class="card">
+  ${st().classesOn === false ? '' : `<div class="card">
     ${S.classes.length ? `<div style="float:right">${routineDateHTML(true)}</div>` : ''}
     <h3><span>Today's classes ${ib('todayClasses')}</span><span class="sub">${todays.length} class${todays.length === 1 ? '' : 'es'}</span></h3>
     ${todays.length ? todays.map((c, i) => classCard(c, { today: true, next: i === nextIdx })).join('') : S.classes.length ? '<div class="empty">No classes today 🎉</div>' : needRoutine('classes')}
     ${nx && !(dkey(nx.date) === k) ? `<div class="daytitle">Next class · ${DOWL[nx.date.getDay()]} ${fmtD(nx.date)}</div>${classCard(nx.c)}` : ''}
-  </div>
+  </div>`}
 
   ${dutyTodayCard()}
   ${upcomingReminders(7).length ? `<div class="card"><h3><span>Reminders ${ib('reminders')}</span><span class="sub">next 7 days</span></h3>${upcomingReminders(7).map(reminderRow).join('')}</div>` : ''}
@@ -613,6 +615,7 @@ function exportCsv() {
 
 // ---- CLASSES ----
 const SRC_NOTE = `<div class="srcnote">ⓘ This data is retrieved from the officially shared PDF. To avoid anomalies, please recheck with the main shared file.</div>`;
+const BIG_CHECK = `<div class="bigcheck">⚠️ <b>Always match your duties with the main officially shared invigilator list.</b><span>This app reads the PDF/Excel automatically — mistakes are possible. The official file is final.</span></div>`;
 const UPLOAD_NOTE = 'Please upload the latest officially shared file.';
 const editMode = { classes: false, duty: false };
 let facQuery = '', crAll = false; const selMode = { cr: false, fac: false }; const selected = { cr: new Set(), fac: new Set() };
@@ -889,8 +892,9 @@ function renderSettings() {
     <button class="btn sm" data-act="copySch">Copy ${DOW[weekStartDay()]} time to all days</button>
     <p class="muted small">Worked time is always counted from Punch In to Punch Out. The schedule sets each day's target and the punch-in reminder.</p>
   </div>
-  <div class="card"><h3><span>Exam duty (invigilation) ${ib('invig')}</span></h3>
-    <div class="switch"><span><b>Show the Duty tab</b><br><span class="muted small">Upload the invigilator list and see your exam duties</span></span><input type="checkbox" id="sInvig" ${s.invigOn ? 'checked' : ''}></div>
+  <div class="card"><h3><span>Features ${ib('invig')}</span></h3>
+    <div class="switch"><span><b>📚 Classes</b><br><span class="muted small">Class routine tab, class reminders, CR/ACR</span></span><input type="checkbox" id="sClassesOn" ${s.classesOn !== false ? 'checked' : ''}></div>
+    <div class="switch"><span><b>📝 Exam duty (invigilation)</b><br><span class="muted small">Duty tab — upload the invigilator list and see your exam duties</span></span><input type="checkbox" id="sInvig" ${s.invigOn ? 'checked' : ''}></div>
     ${s.invigOn ? `<div class="switch"><span><b>Duty reminders</b><br><span class="muted small">9 PM the evening before, then 1 hour, 15 min and 1 min before</span></span><input type="checkbox" id="sInvigN" ${s.invigNotify ? 'checked' : ''}></div>` : ''}
   </div>
   <div class="card"><h3><span>Holiday list ${ib('holidays')}</span><span class="sub">${S.holidays.length} saved</span></h3><button class="btn block" data-act="holidays">📅 Manage holiday list</button></div>
@@ -949,7 +953,8 @@ function renderSettings() {
   bind('sNM', e => { const v = e.target.value.split(/[,\s]+/).map(Number).filter(n => n > 0 && n < 180); s.notifyMins = v.length ? v : [5, 2]; save(); scheduleClassNotifications(); });
   bind('sNP', e => { s.notifyPunch = e.target.checked; save(); schedulePunchNotifications(); });
   bind('sGroup', e => { s.contactGroup = e.target.value.trim() || 'NUBTK'; save(); });
-  bind('sInvig', e => { s.invigOn = e.target.checked; save(); renderSettings(); $('#tabDuty').classList.toggle('hidden', !s.invigOn); scheduleDutyNotifications(); if (s.invigOn) toast('Duty tab added ✓'); });
+  bind('sInvig', e => { s.invigOn = e.target.checked; save(); render(); scheduleDutyNotifications(); toast(s.invigOn ? 'Duty tab on' : 'Duty tab off'); });
+  bind('sClassesOn', e => { s.classesOn = e.target.checked; save(); render(); scheduleClassNotifications(); toast(s.classesOn ? 'Classes on' : 'Classes off'); });
   bind('sInvigN', e => { s.invigNotify = e.target.checked; save(); scheduleDutyNotifications(); });
   bind('sAB', e => { s.autoBackup = e.target.checked; save(); configureBackup(); });
   bind('sABt', e => { s.backupTime = e.target.value || '23:00'; save(); configureBackup(); toast(`Daily backup at ${m12(t2m(s.backupTime))}`); });
@@ -1412,7 +1417,7 @@ function dutyTodayCard() {
   const t = todayKey(), tm = dkey(addDays(new Date(), 1));
   const ds = myDuties().filter(d => d.date === t || d.date === tm);
   if (!ds.length) return '';
-  return `<div class="card"><h3><span>📝 Exam duty</span><span class="sub">today & tomorrow</span></h3>${ds.map(d => dutyCard(d)).join('')}</div>`;
+  return `<div class="card"><h3><span>📝 Exam duty</span><span class="sub">today & tomorrow</span></h3>${ds.map(d => dutyCard(d)).join('')}<div class="srcnote" style="border-color:var(--warn);color:var(--warn)">⚠️ Match with the main officially shared invigilator list.</div></div>`;
 }
 function dutyTimeFields(d) {
   const t = `${m12(d.start)}–${m12(d.end)}`; const x = pkey(d.date);
@@ -1442,7 +1447,7 @@ function dutyForm(id) {
 async function renderDuty() {
   header('Exam duty', S.invig ? `${S.invig.file || ''}` : 'Upload the invigilator list');
   if (!S.invig) {
-    view.innerHTML = `<div class="card"><div class="needbox"><div class="needghost">${[1, 2, 3].map(i => `<div class="cls" style="margin-bottom:6px"><div class="room"><b>30${i}</b><span>Room</span></div><div class="info"><div class="l1">Tue, 0${i} Dec · 10:30 AM</div><div class="l2">Invigilator</div></div></div>`).join('')}</div>
+    view.innerHTML = `${BIG_CHECK}<div class="card"><div class="needbox"><div class="needghost">${[1, 2, 3].map(i => `<div class="cls" style="margin-bottom:6px"><div class="room"><b>30${i}</b><span>Room</span></div><div class="info"><div class="l1">Tue, 0${i} Dec · 10:30 AM</div><div class="l2">Invigilator</div></div></div>`).join('')}</div>
       <div class="needover"><div style="font-size:26px">📝</div><b>To see your exam duties, please upload the invigilator list</b><span class="small muted">${UPLOAD_NOTE} Excel or PDF. Works offline.</span>
       <button class="btn sm primary" data-act="dutyUpload">📄 Upload invigilator list</button></div></div></div>`;
     return;
@@ -1473,7 +1478,7 @@ async function renderDuty() {
     body = P.ciRoster(sched).filter(d => d.date >= t).sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start).map(d => `<div class="li"><div class="avatar">${esc(d.fac)}</div><div class="grow"><b>${dutyDateLbl(d)} · ${esc(d.time || '')}</b><span>Room ${esc(d.room)} · ${esc(facInfo(d.fac).name || d.fac)}</span></div>${facInfo(d.fac).phone ? `<button class="call cr" data-act="dial" data-num="${esc(facInfo(d.fac).phone)}">📞</button>` : ''}</div>`).join('') || '<div class="empty">No upcoming chief invigilators</div>';
   }
   const nf = Object.keys(S.invig.faculty || {}).length;
-  view.innerHTML = `
+  view.innerHTML = `${BIG_CHECK}
   <div class="card">
     <div class="row wrap" style="gap:6px;margin-bottom:8px"><button class="btn sm ${editMode.duty ? 'primary' : ''}" data-act="toggleEdit" data-k="duty">${editMode.duty ? '✓ Done editing' : '✏️ Edit manually'}</button>${editMode.duty ? '<button class="btn sm" data-act="addDuty">＋ Add duty</button>' : ''}</div>
     ${editMode.duty ? '<div class="banner" style="margin:0 0 8px;background:var(--primary-soft);color:var(--primary)">✏️ Edit mode: tap ✎ on any duty to change or delete it.</div>' : ''}
@@ -1577,7 +1582,7 @@ async function cancelRange(lo, hi) {
 async function scheduleClassNotifications() {
   if (!(await notifReady())) return;
   await cancelRange(N_CLASS_BASE, N_CLASS_BASE + 5000);
-  if (!st().notifyClass || !S.classes.length) return;
+  if (!st().notifyClass || st().classesOn === false || !S.classes.length) return;
   const now = Date.now(); const list = []; let id = N_CLASS_BASE;
   for (let i = 0; i < 14; i++) {
     const d = addDays(new Date(), i), k = dkey(d);
