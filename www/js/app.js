@@ -56,7 +56,7 @@ const DEFAULTS = {
   settings: {
     name: '', initial: '', weekend: [1], weeklyHours: 36, cycleStart: 26, cycleEnd: 25,
     weekStartMode: 'auto', weekStart: 2, schedule: DEFAULT_SCHEDULE, theme: 'auto', countAll: false,
-    notifyClass: true, notifyMins: [5, 2], notifyPunch: true, remMins: 5, invigOn: true, invigNotify: true, classesOn: true, showPct: false, nightSummary: true, nightTime: '21:00', dayTargets: {}, progressShow: { today: true, week: true, seg: true, month: true }, contactGroup: 'NUBTK', semester: '', semesterEnd: '',
+    notifyClass: true, notifyMins: [5, 2], notifyPunch: true, remMins: 5, invigOn: true, invigNotify: true, classesOn: true, showPct: false, balKind: 'month', nightSummary: true, nightTime: '21:00', dayTargets: {}, progressShow: { today: true, week: true, seg: true, month: true }, contactGroup: 'NUBTK', semester: '', semesterEnd: '',
     autoBackup: true, backupTime: '23:00',
   },
   days: {},          // 'YYYY-MM-DD' -> { status, reason, note, in, out, outs:[{at,type,when}], ins:[...] }
@@ -361,6 +361,7 @@ function renderHome() {
 
   ${todayTasksCard(now, todays, nextIdx, nx, k)}
   ${upcomingCard()}
+  <div class="card" id="balCard">${balanceCardInner()}</div>
   <div class="card">
     <h3><span>Progress ${ib('progress')}</span><span class="sub">${st().countAll ? 'Count-all mode' : 'Leave/weekend excluded'}</span></h3>
     <div class="chips">${[['today', 'Today'], ['week', 'Week'], ['seg', '10 days'], ['month', 'Month']].map(([k2, l]) => `<button class="chip sm ${st().progressShow[k2] ? 'on' : ''}" data-act="togProg" data-p="${k2}">${l}</button>`).join('')}</div>
@@ -420,6 +421,7 @@ function tick(full) {
     const wk = weekOf(now), cy = cycleOf(now), sg = segOf(now);
     const sw = summarize(wk.start, wk.end), sc = summarize(cy.start, cy.end), ssg = summarize(sg.start, sg.end);
     const todayNeed = Math.max(0, targetMin(k) - w);
+    const bc = $('#balCard'); if (bc) bc.innerHTML = balanceCardInner();
     const ps = st().progressShow;
     $('#progs').innerHTML =
       (ps.today ? progressHTML('Today', '', creditMin(k), targetMin(k), { extra: todayNeed > 0 ? `${hm(todayNeed)} more today` : '' }) : '') +
@@ -1533,6 +1535,24 @@ function slotCard(g) {
   return `<div class="cls"><div class="room"><b>${esc(g.room)}</b><span>Room</span></div><div class="info"><div class="l1">${dutyDateLbl(g)} · ${esc(g.time || g.shiftDisplay || '')}</div>
     <div class="small" style="margin-top:4px">${g.facs.map(f => facChip(f) + (editMode.duty ? (() => { const o = S.invig.duties.find(x => x.date === g.date && x.slot === g.slot && x.room === g.room && x.fac === f); return o ? `<button class="call" data-act="editDuty" data-id="${o.id}" style="padding:2px 6px">✎</button> ` : ''; })() : '')).join('')}</div>${g.ciList && g.ciList.length ? `<div class="small"><span class="muted">CI:</span> ${g.ciList.map(facChip).join('')}</div>` : ''}</div></div>`;
 }
+function balanceCardInner() {
+  const now = new Date(), kind = st().balKind || 'month';
+  const r = kind === 'week' ? weekOf(now) : kind === 'seg' ? segOf(now) : cycleOf(now);
+  const sum = summarize(r.start, r.end), tk = todayKey();
+  const bal = sum.creditToDate - sum.targetToDate;
+  const needAll = Math.max(0, sum.target - sum.credit);
+  const daysLeft = sum.days.filter(d => d.key > tk && d.target > 0).length;
+  const todayLeft = Math.max(0, targetMin(tk) - creditMin(tk));
+  const perDay = daysLeft ? needAll / (daysLeft + (todayLeft > 0 ? 1 : 0)) : needAll;
+  return `<h3><span>⚖️ Balance till today ${ib('balToday')}</span><span class="sub">${rangeLabel(r)}</span></h3>
+    <div class="chips" style="margin-bottom:10px">${[['week', 'Week'], ['seg', '10 days'], ['month', 'Month']].map(([k2, l]) => `<button class="chip sm ${kind === k2 ? 'on' : ''}" data-act="balKind" data-v="${k2}">${l}</button>`).join('')}</div>
+    <div class="stats" style="margin-bottom:8px">
+      <div class="stat"><div class="v">${hm(sum.creditToDate)}</div><div class="k">Done up to ${fmtD(now)}</div></div>
+      <div class="stat"><div class="v">${hm(sum.targetToDate)}</div><div class="k">Needed up to ${fmtD(now)}</div></div>
+      <div class="stat"><div class="v ${bal >= 0 ? 'plus' : 'minus'}">${bal >= 0 ? '+' : '−'}${hm(Math.abs(bal))}</div><div class="k">${bal >= 0 ? 'Extra so far' : 'Behind so far'}</div></div>
+    </div>
+    <div class="muted small">${needAll > 0 ? `To finish ${kind === 'week' ? 'this week' : kind === 'seg' ? 'this 10-day block' : 'this month'}: <b>${hm(needAll)}</b> more${daysLeft || todayLeft ? ` · ${daysLeft + (todayLeft > 0 ? 1 : 0)} working day${daysLeft + (todayLeft > 0 ? 1 : 0) === 1 ? '' : 's'} left · about <b>${hm(perDay)}</b>/day` : ''}.` : `✅ ${kind === 'week' ? 'Week' : kind === 'seg' ? '10-day block' : 'Month'} target already complete (+${hm(sum.credit - sum.target)}).`}</div>`;
+}
 function todayTasksCard(now, todays, nextIdx, nx, k) {
   const showCls = st().classesOn !== false;
   if (st().invigOn && S.invig && !window.Parser) loadInvigParser().then(() => { if (tab === 'home' && homeView === 'today') renderHome(); });
@@ -1848,6 +1868,7 @@ const HELP = {
   holidays: ['Holiday list', 'Add holidays once (e.g. from the academic calendar). Those days automatically become holidays: no punch needed, no class reminders.<br><br>Add one date or a range (Semester break), or paste many lines at once like <i>16 Dec 2026 Govt holiday</i>.'],
   dayByDay: ['Day by day', 'Every day of the selected period with punch in–out time, leave/holiday and hours. Tap a row to edit that day. <b>CSV</b> exports the table (opens in Excel/Sheets).'],
   invig: ['Exam duty (invigilation)', 'Turn on to get a <b>Duty</b> tab. Upload the invigilator list (Excel or PDF) — and the faculty list if it is separate. You see your duties (date, time, room, Chief Invigilator, who is with you), can search by date, room or teacher, see the CI list, add your duties to the calendar and get reminders at 9 PM the evening before, and 1 hour, 15 minutes and 1 minute before.'],
+  balToday: ['Balance till today', 'Compares what you have done with what was needed <b>up to today</b> (today\'s full target included) for this week, 10-day block or month.<br><b>Behind</b> = still owed so far, <b>Extra</b> = ahead. Below it: how much is still needed to finish the whole period and about how much per remaining working day.'],
   balance: ['Balance', '<b>Extra / Still needed in this range</b> = worked − required for the whole selected range.<br>For the current range, <b>Balance as of (date)</b> compares only the days up to that date.'],
   periods: ['Report period', '<b>Weekly</b> = current week (starts the day after your weekend). <b>Monthly</b> = 26 → 25. <b>26–05 / 06–15 / 16–25</b> = 10-day blocks. <b>Manual</b> = choose any dates. ‹ › moves to the previous / next period.'],
   countAll: ['Count all days', 'Off: leave, holiday and weekend are left out — they have no target and add no hours.<br>On: those days are counted as a full working day (e.g. 6h) in both done and required hours.'],
@@ -1888,6 +1909,7 @@ document.addEventListener('click', async e => {
     case 'setStatus': return setStatus(el.dataset.s);
     case 'perms': return permissionsScreen(false);
     case 'dutyUpload': return uploadDuty('duty');
+    case 'balKind': { st().balKind = el.dataset.v; save(); const b = $('#balCard'); if (b) b.innerHTML = balanceCardInner(); return; }
     case 'upToggle': upOpen = !upOpen; return renderHome();
     case 'homeView': homeView = el.dataset.v; window.scrollTo(0, 0); return renderHome();
     case 'toggleEdit': editMode[el.dataset.k] = !editMode[el.dataset.k]; return render();
