@@ -56,7 +56,7 @@ const DEFAULTS = {
   settings: {
     name: '', initial: '', weekend: [1], weeklyHours: 36, cycleStart: 26, cycleEnd: 25,
     weekStartMode: 'auto', weekStart: 2, schedule: DEFAULT_SCHEDULE, theme: 'auto', countAll: false, countWeekend: false, countLeave: false, countHoliday: false,
-    notifyClass: true, notifyMins: [5, 2], notifyPunch: true, remMins: 5, invigOn: true, invigNotify: true, classesOn: true, showPct: false, balKind: 'month', targetFromSchedule: false, nightSummary: true, nightTime: '21:00', dayTargets: {}, progressShow: { today: true, week: true, seg: true, month: true }, contactGroup: 'NUBTK', semester: '', semesterEnd: '',
+    notifyClass: true, notifyMins: [5, 2], notifyPunch: true, remMins: 5, invigOn: true, invigNotify: true, classesOn: true, showPct: false, balKind: 'month', targetFromSchedule: false, needHint: true, nightSummary: true, nightTime: '21:00', dayTargets: {}, progressShow: { today: true, week: true, seg: true, month: true }, contactGroup: 'NUBTK', semester: '', semesterEnd: '',
     autoBackup: true, backupTime: '23:00',
   },
   days: {},          // 'YYYY-MM-DD' -> { status, reason, note, in, out, outs:[{at,type,when}], ins:[...] }
@@ -153,6 +153,27 @@ function weekdayTarget(dow) {
   const h = st().dayTargets[dow]; if (h !== undefined && h !== null && h !== '') return Math.round(h * 60);
   if (st().targetFromSchedule !== false) { const m = schedMin(dow); if (m) return m; }
   return dailyMin();
+}
+// personal target = your own office time for that weekday (start → end); office balance uses the 6h average (targetMin)
+function myWeekdayMin(dow) { return schedMin(dow) || dailyMin(); }
+function myTargetMin(key) {
+  const t = dayType(key), r = S.days[key];
+  if (r && r.target != null && r.target !== '') return t === 'work' || countsAsDay(t) ? Math.round(r.target) : 0;
+  if (t !== 'work') return countsAsDay(t) ? dailyMin() : 0;
+  return myWeekdayMin(pkey(key).getDay());
+}
+const myWeekTotal = () => [0, 1, 2, 3, 4, 5, 6].filter(d => !st().weekend.includes(d)).reduce((a, d) => a + myWeekdayMin(d), 0);
+// how much is needed today so the period balance (office 6h average) is back to zero
+function needTodayMin() {
+  const now = new Date(), kind = st().balKind || 'month', tk = todayKey();
+  const r = kind === 'week' ? weekOf(now) : kind === 'seg' ? segOf(now) : cycleOf(now);
+  let deficit = 0;
+  const y = addDays(new Date(now.getFullYear(), now.getMonth(), now.getDate()), -1);
+  if (r.start <= y) { const sm = summarize(r.start, y); deficit = sm.target - sm.credit; }
+  // spread what is behind over the working days left in the period (today included)
+  const left = Math.max(1, summarize(new Date(now.getFullYear(), now.getMonth(), now.getDate()), r.end).days.filter(d => d.target > 0).length);
+  const extra = deficit > 0 ? deficit / left : 0;
+  return { need: Math.max(0, targetMin(tk) + extra), deficit, kind, left };
 }
 const weekTotalMin = () => [0, 1, 2, 3, 4, 5, 6].filter(d => !st().weekend.includes(d)).reduce((a, d) => a + weekdayTarget(d), 0);
 // which off-days are counted as a full day (all off by default = only working days count)
@@ -331,7 +352,7 @@ function renderHome() {
   const now = new Date(), k = dkey(now), type = dayType(k), rec = S.days[k] || {};
   header('Today', fmtDL(now));
   const sch = st().schedule[now.getDay()] || [];
-  const tgt = weekdayTarget(now.getDay());
+  const tgt = myTargetMin(k) || dailyMin();
   const status = rec.status && rec.status !== 'auto' ? rec.status : type;
   const todays = st().classesOn !== false && (type === 'work' || rec.status === 'work') ? classesOn(now) : [];
   const nm = now.getHours() * 60 + now.getMinutes();
@@ -346,7 +367,8 @@ function renderHome() {
     <div class="preset">
       <span class="pill ${status}">${TYPE_LABEL[status]}${reasonOf(k) ? ' · ' + esc(reasonOf(k)) : ''}${rec.present && status !== 'work' ? ' · Present' : ''}</span>
       ${sch[0] ? `<span class="pill">🕘 Office ${m12(t2m(sch[0]))} – ${m12(t2m(sch[1]))}</span>` : ''}
-      <button class="pill" data-act="setTarget">🎯 ${targetMin(k) ? hm(targetMin(k)) : 'No target'} ✎</button>
+      <button class="pill" data-act="setTarget">🎯 My target ${myTargetMin(k) ? hm(myTargetMin(k)) : '—'} ✎</button>
+      ${targetMin(k) && targetMin(k) !== myTargetMin(k) ? `<span class="pill">Office avg ${hm(targetMin(k))}</span>` : ''}
     </div>
     <div class="ring-wrap">
       <svg viewBox="0 0 120 120"><circle class="ring-bg" cx="60" cy="60" r="52" fill="none" stroke-width="9"/>
@@ -355,6 +377,7 @@ function renderHome() {
     </div>
     <div class="dl2"><div class="dlbox"><span>✅ Done</span><b id="dlDone">00:00:00</b></div><div class="dlbox" id="dlLeftBox"><span id="dlLeftLbl">⏳ Left</span><b id="dlLeft">00:00:00</b></div></div>
     <div class="muted small" id="finishAt" style="margin-bottom:10px"></div>
+    <div id="needHint"></div>
     ${dayStatusPicker(k, status, rec)}
     ${status !== 'work' && !rec.present && !S.active && !rec.in ? `<div class="banner" style="text-align:center;margin:0">${{ holiday: '🎉', cl: '🏖', ml: '🩺', weekend: '😊' }[status] || ''} <b>${TYPE_LABEL[status]}${reasonOf(k) ? ' — ' + esc(reasonOf(k)) : ''}</b><br><span class="small">No punch needed today.</span></div>
       <button class="btn block" style="margin-top:8px" data-act="present">🏢 Present / office today anyway</button>` : `
@@ -403,7 +426,7 @@ function tick(full) {
   const now = new Date(), k = dkey(now);
   if (tick._day && tick._day !== k) { tick._day = k; return renderHome(); }
   tick._day = k;
-  const w = workedMin(k, now.getTime()), realT = targetMin(k), tgt = realT || dailyMin();
+  const w = workedMin(k, now.getTime()), realT = myTargetMin(k), tgt = realT || dailyMin();
   $('#clk').textContent = hms(w * 60000);
   $('#clkSub').textContent = S.active ? `running since ${ts12(S.active.in)}` : 'worked today';
   const diff = realT ? w - tgt : w;
@@ -426,11 +449,18 @@ function tick(full) {
     tick._p = Date.now();
     const wk = weekOf(now), cy = cycleOf(now), sg = segOf(now);
     const sw = summarize(wk.start, wk.end), sc = summarize(cy.start, cy.end), ssg = summarize(sg.start, sg.end);
-    const todayNeed = Math.max(0, targetMin(k) - w);
+    const todayNeed = Math.max(0, myTargetMin(k) - w);
+    const nh = $('#needHint');
+    if (nh) {
+      const n = needTodayMin(), my = myTargetMin(k), lbl = { week: 'week', seg: '10 days', month: 'month' }[n.kind];
+      nh.innerHTML = st().needHint === false || !my ? '' : n.need > my + 0.5
+        ? `<div class="banner" style="margin:0 0 10px;text-align:left">⚠️ Your target today is <b>${hm(my)}</b>, but to keep the ${hm(dailyMin())} average you need <b>${hm(n.need)}</b> today${w > 0 ? ` (${hm(Math.max(0, n.need - w))} more from now)` : ''}.<br><span class="small">${n.deficit > 0 ? `You are ${hm(n.deficit)} behind this ${lbl} — spread over ${n.left} working day${n.left === 1 ? '' : 's'} left.` : `Today's office average is ${hm(targetMin(k))}.`}</span></div>`
+        : `<div class="muted small" style="margin:-4px 0 10px">✅ Your ${hm(my)} target keeps the ${hm(dailyMin())} average (${lbl})${n.deficit < 0 ? ` — you are ${hm(-n.deficit)} ahead` : ''}.</div>`;
+    }
     const bc = $('#balCard'); if (bc) bc.innerHTML = balanceCardInner();
     const ps = st().progressShow;
     $('#progs').innerHTML =
-      (ps.today ? progressHTML('Today', '', creditMin(k), targetMin(k), { extra: todayNeed > 0 ? `${hm(todayNeed)} more today` : '' }) : '') +
+      (ps.today ? progressHTML('Today', `my target`, creditMin(k), myTargetMin(k), { extra: todayNeed > 0 ? `${hm(todayNeed)} more today` : '' }) : '') +
       (ps.week ? progressHTML('This week', rangeLabel(wk), sw.credit, sw.target, { extra: `required up to ${fmtD(now)}: ${hm(sw.targetToDate)}` }) : '') +
       (ps.seg ? progressHTML('10 days', rangeLabel(sg), ssg.credit, ssg.target) : '') +
       (ps.month ? progressHTML('This month', rangeLabel(cy), sc.credit, sc.target, { extra: `${sc.counts.work} working days` }) : '') ||
@@ -442,7 +472,7 @@ setInterval(() => tick(false), 1000);
 async function punch() {
   const now = Date.now(), k = todayKey(), r = dayRec(k);
   if (S.active) {
-    const ak0 = dkey(new Date(S.active.in)), w0 = (now - S.active.in) / 60000, t0 = targetMin(ak0), d0 = w0 - t0;
+    const ak0 = dkey(new Date(S.active.in)), w0 = (now - S.active.in) / 60000, t0 = myTargetMin(ak0), d0 = w0 - t0;
     if (!(await confirmBox('Punch out now?', `Punch out at <b>${ts12(now)}</b> (in at ${ts12(S.active.in)}).<br>Worked <b>${hm(w0)}</b>${t0 ? ` · ${d0 >= 0 ? `<span style="color:var(--ok)">+${hm(d0)} extra</span>` : `<span style="color:var(--warn)">${hm(-d0)} still left</span>`}` : ''}.`, 'Yes, punch out'))) return;
     const ak = dkey(new Date(S.active.in)), ar = dayRec(ak);
     ar.in = S.active.in; ar.out = now; ar.outs = [...(ar.outs || []), { at: now, type: 'punch' }];
@@ -912,16 +942,17 @@ function renderSettings() {
     <div class="switch"><span>🎉 Holiday</span><input type="checkbox" data-cnt="countHoliday" ${st().countHoliday ? 'checked' : ''}></div>
   </div>
   <div class="card"><h3><span>Schedule & target ${ib('schedule')}</span></h3>
-    <div class="row muted small" style="margin-bottom:4px"><span style="width:40px"></span><span class="grow">Office start</span><span class="grow">Office end</span><span style="width:70px;text-align:center">Target</span></div>
+    <div class="row muted small" style="margin-bottom:4px"><span style="width:40px"></span><span class="grow">Office start</span><span class="grow">Office end</span><span style="width:70px;text-align:center">My target</span></div>
     ${[6, 0, 1, 2, 3, 4, 5].map(d => { const man = s.dayTargets[d] !== undefined && s.dayTargets[d] !== null && s.dayTargets[d] !== ''; return `<div class="row" style="margin-bottom:6px"><b style="width:40px">${DOW[d]}</b>
       ${s.weekend.includes(d) ? '<span class="muted small grow">Weekend 😊</span>' : `<input type="time" class="grow" style="min-width:0;padding:10px 6px" data-sch="${d}" data-i="0" value="${(s.schedule[d] || [])[0] || ''}"><input type="time" class="grow" style="min-width:0;padding:10px 6px" data-sch="${d}" data-i="1" value="${(s.schedule[d] || [])[1] || ''}">
-      <input ${DUR_ATTR} style="width:70px;padding:10px 6px;text-align:center;${man ? 'border-color:var(--warn)' : ''}" data-tgt="${d}" value="${hmc(weekdayTarget(d))}" title="${man ? 'manual' : 'default'}">`}</div>`; }).join('')}
+      <b style="width:70px;text-align:center">${hmc(myWeekdayMin(d))}</b>`}</div>`; }).join('')}
     <div class="stat" style="margin:8px 0;display:flex;justify-content:space-between;align-items:center">
-      <div><div class="k">Week total (targets)</div><div class="v">${hm(weekTotalMin())}</div></div>
-      <div style="text-align:right"><div class="k">Weekly office hours setting</div><div class="v ${Math.round(weekTotalMin()) === Math.round(s.weeklyHours * 60) ? 'plus' : 'minus'}">${hm(s.weeklyHours * 60)}</div></div>
+      <div><div class="k">My week (from times)</div><div class="v">${hm(myWeekTotal())}</div></div>
+      <div style="text-align:right"><div class="k">Office needs (avg ${hm(dailyMin())}/day)</div><div class="v ${myWeekTotal() >= s.weeklyHours * 60 - 0.5 ? 'plus' : 'minus'}">${hm(s.weeklyHours * 60)}</div></div>
     </div>
-    ${Math.round(weekTotalMin()) !== Math.round(s.weeklyHours * 60) ? `<button class="btn sm primary" data-act="useSchTotal" style="margin-bottom:8px">Set weekly office hours = ${hm(weekTotalMin())}</button>` : ''}
-    <p class="muted small"><b>Target</b> = weekly office hours ÷ working days (${hmc(dailyMin())} per day). Office Start/End time is only shown on Today and used for the punch-in reminder — it does not change the target. To change one weekday's target type e.g. 4:30 (orange box); clear it to go back to ${hmc(dailyMin())}.</p>
+    ${myWeekTotal() < s.weeklyHours * 60 - 0.5 ? `<div class="banner" style="margin-bottom:8px">⚠️ Your weekly times add up to ${hm(myWeekTotal())}, ${hm(s.weeklyHours * 60 - myWeekTotal())} less than the office needs.</div>` : ''}
+    <p class="muted small"><b>My target</b> for each day = your office start → end (e.g. Sat 2:30–6:30 = 4h). Today's timer and "Left" use it.<br><b>Balance</b> (week / 10 days / month) uses the office average of ${hm(dailyMin())} per working day.</p>
+    <div class="switch"><span><b>Warn me if I need more than my target</b><br><span class="muted small">Shown on Today when the ${hm(dailyMin())} average needs extra time</span></span><input type="checkbox" id="sNeed" ${s.needHint !== false ? 'checked' : ''}></div>
     <button class="btn sm ghost" data-act="copySch" style="color:var(--muted)">Copy ${DOW[weekStartDay()]} time to all days…</button>
     <p class="muted small">Worked time is always counted from Punch In to Punch Out.</p>
   </div>
@@ -984,6 +1015,7 @@ function renderSettings() {
   bind('sCS', e => { const v = +e.target.value; if (v >= 1 && v <= 31) { s.cycleStart = v; if (!e.target.dataset.touched) s.cycleEnd = v === 1 ? 31 : v - 1; save(); renderSettings(); } });
   bind('sCE', e => { const v = +e.target.value; if (v >= 1 && v <= 31) { s.cycleEnd = v; save(); } });
   bind('sWS', e => { if (e.target.value === 'auto') s.weekStartMode = 'auto'; else { s.weekStartMode = 'manual'; s.weekStart = +e.target.value; } save(); });
+  bind('sNeed', e => { s.needHint = e.target.checked; save(); });
   bind('sPct', e => { s.showPct = e.target.checked; save(); });
   bind('sWIM', e => { s.weekInMonth = e.target.checked; save(); });
 
@@ -1790,7 +1822,7 @@ async function schedulePunchNotifications() {
   if (S.active) {
     const k = dkey(new Date(S.active.in));
     await safe(() => LN.schedule({ notifications: [{ id: N_PUNCH_ONGOING, title: '⏱ Office timer running', body: `Punched in at ${ts12(S.active.in)} — keeps counting even if the app is closed`, ongoing: true, autoCancel: false, channelId: 'timer', smallIcon: 'ic_stat_notify' }] }));
-    const left = targetMin(k) - workedMin(k);
+    const left = myTargetMin(k) - workedMin(k);
     if (st().notifyPunch && left > 0) await safe(() => LN.schedule({ notifications: [{ id: N_PUNCH_DONE, title: '🎉 Today\'s target complete', body: `${hm(targetMin(k))} done. Don't forget to punch out.`, schedule: { at: new Date(Date.now() + left * 60000), allowWhileIdle: true }, channelId: 'timer', smallIcon: 'ic_stat_notify' }] }));
   }
   if (!st().notifyPunch) return;
@@ -1885,7 +1917,9 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
-  { id: 3, date: '13 Dec 2026', items: [
+  { id: 4, date: '13 Dec 2026', items: [
+    '🎯 Two targets: "My target" from your own office time (e.g. Sat 4h) for today\'s timer, and the office 6h average for balance.',
+    '⚠️ Today warns you when your target is not enough to keep the 6h average (turn off in Settings).',
     '🧮 Fixed hour calculation: the daily target comes from your office hours (36h/week ÷ 6 = 6h). Office start/end time no longer changes it.',
     '📅 By default only working days count (10 days with 2 weekends = 48h). In Settings → Job settings you can separately turn on Weekend, Leave and Holiday to count them as 6h each.',
     '⏱ Minutes are counted like Work Log (no rounding up), so totals match exactly.',
@@ -1927,7 +1961,7 @@ const HELP = {
   teachers: ['Teachers', 'Faculty list with phone numbers. Search, 📞 call, ＋👤 save to Contacts (as "Name (Initial) NUBTK"), ✎ edit. Upload a new teacher list PDF to replace it.'],
   profile: ['Profile', 'Your name and routine initial. Choose yourself from the teacher list and your classes load from the routine automatically.'],
   job: ['Job settings', 'Office hours per week (36h → 6h per working day), weekend days, the month cycle (26 → 25) and which day the week starts. With "Weeks stay inside the month" on, a week is cut at the month start/end, so a short first week (e.g. Fri 26 → Mon) is counted on its own.'],
-  schedule: ['Schedule & target', 'Office start/end time for each weekday is only shown on Today and used for the punch-in reminder. The <b>target</b> of every working day is weekly office hours ÷ working days (36h ÷ 6 = 6h). You can change one weekday\'s target if you need to.'],
+  schedule: ['Schedule & target', '<b>My target</b> = your office start → end for that weekday (e.g. Sat 4h, Thu 8h). Today\'s timer and Left/Extra use it.<br><b>Office average</b> = weekly office hours ÷ working days (36h ÷ 6 = 6h). Balance for the week, 10 days and month uses this average. If your day\'s target is not enough to keep the average, Today warns you (can be turned off).'],
   notifications: ['Notifications', 'Class reminders before each class, punch-in reminder at office time and an alert when today\'s target is complete. Tap <b>Permissions</b> to allow exact alarms and battery Unrestricted so reminders arrive on time.'],
   classNotif: ['Class reminders', 'Notification before each class showing Room → Section → Time → Course. Set the minutes (default 5 and 2). Skipped on leave and holidays.'],
   backup: ['Backup & restore', '<b>Backup now</b> saves all your data to a file — keep it in Drive/WhatsApp. After reinstalling, <b>Restore</b> that file to get everything back.<br><br><b>Daily auto-backup</b> runs every day at the set time (default 11:00 PM), even when the app is closed, and updates one file: <b>Documents/FacultyDay/FacultyDay-backup.json</b>. It is the same file every day (always the newest data). To restore, pick that file in Restore.'],
