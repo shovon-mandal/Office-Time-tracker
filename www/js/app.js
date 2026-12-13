@@ -893,7 +893,7 @@ function renderSettings() {
     </div>
     ${Math.round(weekTotalMin()) !== Math.round(s.weeklyHours * 60) ? `<button class="btn sm primary" data-act="useSchTotal" style="margin-bottom:8px">Set weekly office hours = ${hm(weekTotalMin())}</button>` : ''}
     <p class="muted small">Hours (h:mm) are calculated automatically from Start → End. Type e.g. 4:30 to override a day (orange box); clear it to go back to automatic. Changing the time resets that day to automatic.</p>
-    <button class="btn sm" data-act="copySch">Copy ${DOW[weekStartDay()]} time to all days</button>
+    <button class="btn sm ghost" data-act="copySch" style="color:var(--muted)">Copy ${DOW[weekStartDay()]} time to all days…</button>
     <p class="muted small">Worked time is always counted from Punch In to Punch Out. The schedule sets each day's target and the punch-in reminder.</p>
   </div>
   <div class="card"><h3><span>Features ${ib('invig')}</span></h3>
@@ -1930,7 +1930,11 @@ document.addEventListener('click', async e => {
     case 'addPerson': return personForm(el.dataset.kind, null);
     case 'crMode': crAll = el.dataset.v === '1'; return renderClasses();
     case 'toggleWeekend': { const d = +el.dataset.d, w = st().weekend; st().weekend = w.includes(d) ? w.filter(x => x !== d) : [...w, d].sort(); save(); renderSettings(); return scheduleAll(); }
-    case 'copySch': { const src = st().schedule[weekStartDay()]; st().dayTargets = {}; for (let d = 0; d < 7; d++) st().schedule[d] = [...src]; save(); renderSettings(); return toast('Copied'); }
+    case 'copySch': {
+      const wd = weekStartDay(), src = st().schedule[wd] || [];
+      if (!(await confirmBox(`Copy ${DOWL[wd]} to all days?`, `Every day's office time will become <b>${src[0] ? m12(t2m(src[0])) : '?'} – ${src[1] ? m12(t2m(src[1])) : '?'}</b> and all custom hours will be reset. This cannot be undone.`, 'Yes, copy', true))) return;
+      st().dayTargets = {}; for (let d = 0; d < 7; d++) st().schedule[d] = [...src]; save(); renderSettings(); schedulePunchNotifications(); return toast('Copied to all days');
+    }
     case 'testNotif': {
       if (!(await notifReady())) return toast('Please allow notifications');
       await safe(() => LN.schedule({ notifications: [{ id: 9999, title: '🏫 Room 205 · Sec 4B', body: '10:30 AM · CSE 2217 — starts in 5 min', schedule: { at: new Date(Date.now() + 3000) }, channelId: 'classes', smallIcon: 'ic_stat_notify' }] }));
