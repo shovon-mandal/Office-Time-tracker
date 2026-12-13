@@ -298,7 +298,7 @@ function renderHome() {
     <div class="preset">
       <span class="pill ${status}">${TYPE_LABEL[status]}${rec.reason ? ' · ' + esc(rec.reason) : ''}</span>
       ${sch[0] ? `<span class="pill">🕘 Office ${m12(t2m(sch[0]))} – ${m12(t2m(sch[1]))}</span>` : ''}
-      <button class="pill" data-act="setTarget">🎯 ${hm(targetMin(k) || tgt)} ✎</button>
+      <button class="pill" data-act="setTarget">🎯 ${targetMin(k) ? hm(targetMin(k)) : 'No target'} ✎</button>
     </div>
     <div class="ring-wrap">
       <svg viewBox="0 0 120 120"><circle class="ring-bg" cx="60" cy="60" r="52" fill="none" stroke-width="9"/>
@@ -306,6 +306,7 @@ function renderHome() {
       <div class="ring-center"><div class="clock" id="clk">00:00:00</div><div class="clock-sub" id="clkSub">today</div><div class="delta" id="dlt"></div></div>
     </div>
     <div class="muted small" id="finishAt" style="margin-bottom:10px"></div>
+    ${dayStatusPicker(k, status, rec)}
     <button class="btn punch-btn ${S.active || rec.out ? 'bad' : 'ok'}" data-act="punch" id="punchBtn">${S.active ? '■  Punch Out' : rec.out ? '↻  Punch Out again' : '▶  Punch In'}</button>
     ${rec.in || S.active ? `<div class="row between" style="margin-top:10px;text-align:left">
       <div class="small"><div>In: <b>${ts12(S.active ? S.active.in : rec.in)}</b></div><div>Out: <b>${rec.out && !S.active ? ts12(rec.out) + ((rec.outs || []).length > 1 ? ` (${ORD(rec.outs.length)})` : '') : '—'}</b></div></div>
@@ -326,20 +327,27 @@ function renderHome() {
 
   ${upcomingReminders(7).length ? `<div class="card"><h3>Reminders <span class="sub">next 7 days</span></h3>${upcomingReminders(7).map(reminderRow).join('')}</div>` : ''}
   <div class="card">
-    <h3>Day status</h3>
-    <div class="chips" id="statusChips">
-      ${['work', 'cl', 'ml', 'holiday', 'weekend'].map(s => `<button class="chip ${s} ${status === s ? 'on' : ''}" data-act="setStatus" data-s="${s}">${{ work: 'Working', cl: 'Casual Leave', ml: 'Medical Leave', holiday: 'Holiday', weekend: 'Weekend' }[s]}</button>`).join('')}
-    </div>
-    <div id="reasonBox" class="${status === 'holiday' || status === 'cl' || status === 'ml' ? '' : 'hidden'}">
-      <label class="lbl">Reason</label><input id="reason" placeholder="e.g. Kali Puja, Semester break" value="${esc(rec.reason || '')}">
-    </div>
-    <label class="lbl">Note (optional)</label>
+    <h3>Note</h3>
     <textarea id="note" placeholder="Write a note for today…">${esc(rec.note || '')}</textarea>
   </div>`;
+  const rs = $('#stReason'); if (rs) rs.oninput = () => { homePick.reason = rs.value; };
   const deb = (fn) => { let t; return e => { clearTimeout(t); t = setTimeout(() => fn(e), 400); }; };
   $('#note').oninput = deb(() => { dayRec(k).note = $('#note').value; save(); });
-  const r = $('#reason'); if (r) r.oninput = deb(() => { dayRec(k).reason = r.value; save(); });
   tick(true);
+}
+let homePick = null; // pending status choice on Today (saved only on Submit)
+function dayStatusPicker(k, status, rec) {
+  if (!homePick || homePick.k !== k) homePick = { k, s: status, reason: rec.reason || '' };
+  const p = homePick, changed = p.s !== status || (p.reason || '') !== (rec.reason || '');
+  const needReason = ['cl', 'ml', 'holiday'].includes(p.s);
+  const off = status !== 'work';
+  return `<div style="text-align:left;margin:0 0 12px">
+    <div class="chips" style="justify-content:center">${['work', 'cl', 'ml', 'holiday', 'weekend'].map(s => `<button class="chip ${s} ${p.s === s ? 'on' : ''}" data-act="pickStatus" data-s="${s}">${{ work: 'Working', cl: 'Casual Leave', ml: 'Medical Leave', holiday: 'Holiday', weekend: 'Weekend' }[s]}</button>`).join('')}</div>
+    ${needReason ? `<input id="stReason" style="margin-top:8px" placeholder="${p.s === 'holiday' ? 'Reason (e.g. Semester break, Govt holiday)' : 'Reason (optional)'}" value="${esc(p.reason || '')}">
+    ${p.s === 'holiday' ? `<div class="chips" style="margin-top:6px">${['Semester break', 'Govt holiday', 'University holiday'].map(x => `<button class="chip sm" data-act="pickReason" data-v="${x}">${x}</button>`).join('')}</div>` : ''}` : ''}
+    ${changed ? `<button class="btn primary block" style="margin-top:8px" data-act="submitStatus">✓ Submit — mark today as ${TYPE_LABEL[p.s]}</button>` : ''}
+    ${off && !changed ? `<div class="muted small" style="margin-top:6px;text-align:center">${st().countAll ? `Counted as ${hm(dailyMin())} (Count all days is ON)` : `No target today · turn on "Count all days" to count it as ${hm(dailyMin())}`}</div>` : ''}
+  </div>`;
 }
 function dayRec(k) { return (S.days[k] = S.days[k] || {}); }
 
@@ -348,14 +356,16 @@ function tick(full) {
   const now = new Date(), k = dkey(now);
   if (tick._day && tick._day !== k) { tick._day = k; return renderHome(); }
   tick._day = k;
-  const w = workedMin(k, now.getTime()), tgt = targetMin(k) || dailyMin();
+  const w = workedMin(k, now.getTime()), realT = targetMin(k), tgt = realT || dailyMin();
   $('#clk').textContent = hms(w * 60000);
   $('#clkSub').textContent = S.active ? `running since ${ts12(S.active.in)}` : 'worked today';
-  const diff = w - tgt;
-  const d = $('#dlt'); d.textContent = diff >= 0 ? `+${hms(diff * 60000)}` : `-${hms(-diff * 60000)}`; d.className = 'delta ' + (diff >= 0 ? 'plus' : 'minus');
-  const ring = $('#ring'); const p = Math.min(1, w / tgt);
+  const diff = realT ? w - tgt : w;
+  const d = $('#dlt');
+  if (!realT) { d.textContent = w > 0 ? `+${hms(w * 60000)} extra` : `${TYPE_LABEL[dayType(k)]} · no target`; d.className = 'delta plus'; }
+  else { d.textContent = diff >= 0 ? `+${hms(diff * 60000)}` : `-${hms(-diff * 60000)}`; d.className = 'delta ' + (diff >= 0 ? 'plus' : 'minus'); }
+  const ring = $('#ring'); const p = realT ? Math.min(1, w / tgt) : 1;
   ring.style.strokeDashoffset = (326.7 * (1 - p)).toFixed(1); ring.classList.toggle('over', diff >= 0);
-  $('#finishAt').textContent = S.active && diff < 0 ? `🎯 ${hm(tgt)} will be complete at ${ts12(now.getTime() + (-diff) * 60000)}` : diff >= 0 ? "✅ Today's target complete" : '';
+  $('#finishAt').textContent = !realT ? '' : S.active && diff < 0 ? `🎯 ${hm(tgt)} will be complete at ${ts12(now.getTime() + (-diff) * 60000)}` : diff >= 0 ? "✅ Today's target complete" : '';
   // progress (refresh every 30s or on full render)
   if (full || !tick._p || Date.now() - tick._p > 30000) {
     tick._p = Date.now();
@@ -1128,6 +1138,17 @@ document.addEventListener('click', async e => {
   switch (a) {
     case 'punch': return punch();
     case 'setStatus': return setStatus(el.dataset.s);
+    case 'pickReason': { homePick.reason = el.dataset.v; return renderHome(); }
+    case 'pickStatus': { const rs = $('#stReason'); if (rs) homePick.reason = rs.value; homePick.s = el.dataset.s; return renderHome(); }
+    case 'submitStatus': {
+      const rs = $('#stReason'); if (rs) homePick.reason = rs.value;
+      const k = todayKey(), r = dayRec(k);
+      const auto = st().weekend.includes(new Date().getDay()) ? 'weekend' : 'work';
+      r.status = homePick.s === auto ? 'auto' : homePick.s;
+      r.reason = ['cl', 'ml', 'holiday'].includes(homePick.s) ? (homePick.reason || '').trim() : '';
+      save(); homePick = null; renderHome(); scheduleAll();
+      return toast(`Today marked as ${TYPE_LABEL[dayType(k)]}`);
+    }
     case 'editDay': return editDay(el.dataset.k);
     case 'histPrev': histAnchor = addDays(cycleOf(histAnchor).start, -1); return renderHistory();
     case 'histNext': histAnchor = addDays(cycleOf(histAnchor).end, 1); return renderHistory();
