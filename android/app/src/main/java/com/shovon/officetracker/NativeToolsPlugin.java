@@ -8,6 +8,9 @@ import android.content.ContentValues;
 import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.Build;
+import android.os.PowerManager;
+import android.provider.Settings;
 import android.provider.CalendarContract;
 import android.provider.ContactsContract;
 
@@ -51,6 +54,78 @@ public class NativeToolsPlugin extends Plugin {
         } catch (Exception e) {
             call.reject("Could not open dialer: " + e.getMessage());
         }
+    }
+
+    // ---------------- Permissions overview ----------------
+    @PluginMethod
+    public void permStatus(PluginCall call) {
+        JSObject ret = new JSObject();
+        ret.put("calendar", getPermissionState("calendar") == PermissionState.GRANTED);
+        ret.put("contacts", getPermissionState("contacts") == PermissionState.GRANTED);
+        boolean battery = true;
+        if (Build.VERSION.SDK_INT >= 23) {
+            PowerManager pm = (PowerManager) getContext().getSystemService(android.content.Context.POWER_SERVICE);
+            battery = pm != null && pm.isIgnoringBatteryOptimizations(getContext().getPackageName());
+        }
+        ret.put("battery", battery);
+        ret.put("manufacturer", Build.MANUFACTURER);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void requestBattery(PluginCall call) {
+        try {
+            Intent i;
+            if (Build.VERSION.SDK_INT >= 23) {
+                i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getContext().getPackageName()));
+            } else {
+                i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getContext().getPackageName()));
+            }
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+            call.resolve();
+        } catch (Exception e) {
+            try {
+                Intent i2 = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+                i2.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(i2);
+                call.resolve();
+            } catch (Exception e2) {
+                call.reject("Could not open battery settings");
+            }
+        }
+    }
+
+    @PluginMethod
+    public void openAppSettings(PluginCall call) {
+        try {
+            Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getContext().getPackageName()));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("Could not open app settings");
+        }
+    }
+
+    @PluginMethod
+    public void requestCalendarPerm(PluginCall call) {
+        if (getPermissionState("calendar") == PermissionState.GRANTED) { call.resolve(); return; }
+        requestPermissionForAlias("calendar", call, "simplePermCallback");
+    }
+
+    @PluginMethod
+    public void requestContactsPerm(PluginCall call) {
+        if (getPermissionState("contacts") == PermissionState.GRANTED) { call.resolve(); return; }
+        requestPermissionForAlias("contacts", call, "simplePermCallback");
+    }
+
+    @PermissionCallback
+    private void simplePermCallback(PluginCall call) {
+        JSObject ret = new JSObject();
+        ret.put("calendar", getPermissionState("calendar") == PermissionState.GRANTED);
+        ret.put("contacts", getPermissionState("contacts") == PermissionState.GRANTED);
+        call.resolve(ret);
     }
 
     // ---------------- Calendar ----------------

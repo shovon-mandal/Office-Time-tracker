@@ -125,7 +125,13 @@ function outHistoryHTML(r) {
   const o = r.outs || []; if (o.length < 2) return '';
   return `<div class="muted small" style="margin-top:6px">${o.map((x, i) => `${i === o.length - 1 ? '<b>Last</b>' : ORD(i + 1)} punch out: ${ts12(x.at)}${x.type === 'edit' ? ' (edited)' : ''}${i === o.length - 1 ? ' ✓ counted' : ''}`).join('<br>')}</div>`;
 }
-function weekdayTarget(dow) { const h = st().dayTargets[dow]; return h !== undefined && h !== null && h !== '' ? Math.round(h * 60) : dailyMin(); }
+function schedMin(dow) { const sc = st().schedule[dow] || []; const a = t2m(sc[0]), b = t2m(sc[1]); if (a == null || b == null) return null; const d = b > a ? b - a : b + 1440 - a; return d > 0 && d < 1440 ? d : null; }
+function weekdayTarget(dow) {
+  const h = st().dayTargets[dow]; if (h !== undefined && h !== null && h !== '') return Math.round(h * 60);
+  if (st().targetFromSchedule !== false) { const m = schedMin(dow); if (m) return m; }
+  return dailyMin();
+}
+const weekTotalMin = () => [0, 1, 2, 3, 4, 5, 6].filter(d => !st().weekend.includes(d)).reduce((a, d) => a + weekdayTarget(d), 0);
 function targetMin(key) {
   const t = dayType(key), r = S.days[key];
   if (r && r.target != null && r.target !== '') return t === 'work' || st().countAll ? Math.round(r.target) : 0;
@@ -833,20 +839,27 @@ function renderSettings() {
     <div class="switch"><span><b>Weeks stay inside the month</b><br><span class="muted small">First week = month start → weekend, last week ends on day ${s.cycleEnd}</span></span><input type="checkbox" id="sWIM" ${s.weekInMonth !== false ? 'checked' : ''}></div>
     <div class="switch"><span><b>Count all days</b> ${ib('countAll')}<br><span class="muted small">Leave/weekend/holiday counted as ${hm(dailyMin())}</span></span><input type="checkbox" id="sCount" ${s.countAll ? 'checked' : ''}></div>
   </div>
-  <div class="card"><h3><span>Schedule & target ${ib('schedule')}</span><span class="sub">week total ${hm([0, 1, 2, 3, 4, 5, 6].filter(d => !s.weekend.includes(d)).reduce((a, d) => a + weekdayTarget(d), 0))}</span></h3>
-    <div class="row muted small" style="margin-bottom:4px"><span style="width:44px"></span><span class="grow">Start</span><span class="grow">End</span><span style="width:64px">Target h</span></div>
-    ${[6, 0, 1, 2, 3, 4, 5].map(d => `<div class="row" style="margin-bottom:6px"><b style="width:44px">${DOW[d]}</b>
-      ${s.weekend.includes(d) ? '<span class="muted small grow">Weekend</span>' : `<input type="time" class="grow" data-sch="${d}" data-i="0" value="${(s.schedule[d] || [])[0] || ''}"><input type="time" class="grow" data-sch="${d}" data-i="1" value="${(s.schedule[d] || [])[1] || ''}"><input type="number" step="0.25" min="0" max="24" style="width:64px;padding:10px 6px" data-tgt="${d}" value="${s.dayTargets[d] ?? ''}" placeholder="${(dailyMin() / 60).toFixed(2).replace(/\.?0+$/, '')}">`}</div>`).join('')}
-    <p class="muted small">Empty target = weekly hours ÷ working days. To change one day's target, tap 🎯 on Today or edit that day in Days.</p>
+  <div class="card"><h3><span>Schedule & target ${ib('schedule')}</span></h3>
+    <div class="row muted small" style="margin-bottom:4px"><span style="width:40px"></span><span class="grow">Start</span><span class="grow">End</span><span style="width:70px;text-align:center">Hours</span></div>
+    ${[6, 0, 1, 2, 3, 4, 5].map(d => { const man = s.dayTargets[d] !== undefined && s.dayTargets[d] !== null && s.dayTargets[d] !== ''; return `<div class="row" style="margin-bottom:6px"><b style="width:40px">${DOW[d]}</b>
+      ${s.weekend.includes(d) ? '<span class="muted small grow">Weekend</span>' : `<input type="time" class="grow" style="min-width:0;padding:10px 6px" data-sch="${d}" data-i="0" value="${(s.schedule[d] || [])[0] || ''}"><input type="time" class="grow" style="min-width:0;padding:10px 6px" data-sch="${d}" data-i="1" value="${(s.schedule[d] || [])[1] || ''}">
+      <input type="number" step="0.25" min="0" max="24" style="width:70px;padding:10px 6px;text-align:center;${man ? 'border-color:var(--warn)' : ''}" data-tgt="${d}" value="${man ? s.dayTargets[d] : +(weekdayTarget(d) / 60).toFixed(2)}" title="${man ? 'manual' : 'auto from time'}">`}</div>`; }).join('')}
+    <div class="stat" style="margin:8px 0;display:flex;justify-content:space-between;align-items:center">
+      <div><div class="k">Week total (from schedule)</div><div class="v">${hm(weekTotalMin())}</div></div>
+      <div style="text-align:right"><div class="k">Weekly office hours setting</div><div class="v ${Math.round(weekTotalMin()) === Math.round(s.weeklyHours * 60) ? 'plus' : 'minus'}">${hm(s.weeklyHours * 60)}</div></div>
+    </div>
+    ${Math.round(weekTotalMin()) !== Math.round(s.weeklyHours * 60) ? `<button class="btn sm primary" data-act="useSchTotal" style="margin-bottom:8px">Set weekly office hours = ${hm(weekTotalMin())}</button>` : ''}
+    <p class="muted small">Hours are calculated automatically from Start → End. Type a number in Hours to override a day (orange box); clear it to go back to automatic. Changing the time resets that day to automatic.</p>
     <button class="btn sm" data-act="copySch">Copy ${DOW[weekStartDay()]} time to all days</button>
-    <p class="muted small">Time is always counted from Punch In to Punch Out — the preset is for display only.</p>
+    <p class="muted small">Worked time is always counted from Punch In to Punch Out. The schedule sets each day's target and the punch-in reminder.</p>
   </div>
   <div class="card"><h3><span>Holiday list ${ib('holidays')}</span><span class="sub">${S.holidays.length} saved</span></h3><button class="btn block" data-act="holidays">📅 Manage holiday list</button></div>
+  <div class="card"><h3><span>Permissions</span></h3><p class="muted small" style="margin-top:0">See which permissions are given and allow the missing ones.</p><button class="btn block" data-act="perms">🔐 Check app permissions</button></div>
   <div class="card"><h3><span>Notifications ${ib('notifications')}</span></h3>
     <div class="switch"><span><b>Class reminders</b> ${ib('classNotif')}<br><span class="muted small">Room → Section → Time → Course</span></span><input type="checkbox" id="sNC" ${s.notifyClass ? 'checked' : ''}></div>
     <label class="lbl">Minutes before class (comma separated)</label><input id="sNM" value="${s.notifyMins.join(', ')}">
     <div class="switch"><span><b>Punch reminders</b><br><span class="muted small">Punch-in reminder at office start + target complete alert</span></span><input type="checkbox" id="sNP" ${s.notifyPunch ? 'checked' : ''}></div>
-    <div class="grid2"><button class="btn sm" data-act="testNotif">Test notification</button><button class="btn sm" data-act="exactAlarm">Allow exact alarms</button></div>
+    <div class="grid2"><button class="btn sm" data-act="testNotif">Test notification</button><button class="btn sm" data-act="perms">Permissions</button></div>
     <label class="lbl">Contacts group name</label><input id="sGroup" value="${esc(s.contactGroup)}">
   </div>
   <div class="card"><h3><span>Backup & restore ${ib('backup')}</span></h3>
@@ -888,7 +901,7 @@ function renderSettings() {
   bind('sGroup', e => { s.contactGroup = e.target.value.trim() || 'NUBTK'; save(); });
   bind('sAB', e => { s.autoBackup = e.target.checked; save(); });
   $$('[data-tgt]').forEach(i => i.onchange = () => { const v = parseFloat(i.value); if (i.value === '' || isNaN(v)) delete s.dayTargets[i.dataset.tgt]; else s.dayTargets[i.dataset.tgt] = v; save(); renderSettings(); });
-  $$('[data-sch]').forEach(i => i.onchange = () => { const d = i.dataset.sch; s.schedule[d] = s.schedule[d] || ['', '']; s.schedule[d][+i.dataset.i] = i.value; save(); schedulePunchNotifications(); });
+  $$('[data-sch]').forEach(i => i.onchange = () => { const d = i.dataset.sch; s.schedule[d] = s.schedule[d] || ['', '']; s.schedule[d][+i.dataset.i] = i.value; delete s.dayTargets[d]; save(); renderSettings(); schedulePunchNotifications(); });
   showVersion();
 }
 async function showVersion() {
@@ -1281,6 +1294,7 @@ async function notifReady() {
   if (!isNative || !LN) return false;
   const p = await safe(() => LN.checkPermissions());
   if (p && p.display === 'granted') return true;
+  if (p && p.display === 'denied') return false;
   const r = await safe(() => LN.requestPermissions());
   return !!(r && r.display === 'granted');
 }
@@ -1336,6 +1350,46 @@ async function setupChannels() {
 }
 async function scheduleAll() { await scheduleClassNotifications(); await schedulePunchNotifications(); await scheduleReminderNotifications(); }
 
+// ---------------- Permissions checklist ----------------
+async function permState() {
+  const r = { notif: false, exact: true, battery: true, calendar: false, contacts: false, maker: '' };
+  if (!isNative) return r;
+  const n = await safe(() => LN.checkPermissions()); r.notif = !!(n && n.display === 'granted');
+  const e = await safe(() => LN.checkExactNotificationSetting()); r.exact = !e || e.exact_alarm === 'granted';
+  const p = await safe(() => NT.permStatus()); if (p) { r.battery = p.battery; r.calendar = p.calendar; r.contacts = p.contacts; r.maker = (p.manufacturer || '').toLowerCase(); }
+  return r;
+}
+const PERMS = [
+  ['notif', '🔔 Notifications', 'Needed', 'Class reminders, reminders, punch alerts and "new version" message.'],
+  ['exact', '⏰ Alarms & reminders (exact time)', 'Needed', 'Lets class reminders arrive exactly 5 / 2 min before, not late.'],
+  ['battery', '🔋 Battery: Unrestricted', 'Recommended', 'Stops Android from killing reminders in the background. The punch timer itself does not need it — it is saved, not running.'],
+  ['calendar', '📅 Calendar', 'Optional', 'Only to add your classes to the phone calendar.'],
+  ['contacts', '👥 Contacts', 'Optional', 'Only to save teachers / CR-ACR into the NUBTK contact group.'],
+];
+async function permissionsScreen(first) {
+  const s = await permState();
+  const allNeeded = s.notif && s.exact;
+  const miui = /xiaomi|redmi|poco|oppo|realme|vivo|oneplus|huawei|honor|infinix|tecno|itel/.test(s.maker);
+  openModal(`<h2>${first ? '👋 Allow a few permissions' : 'App permissions'}</h2>
+    <p class="muted small">${isNative ? 'Tap each one that is not ✓. You can change these later in Settings → Permissions.' : 'Permissions are only used in the Android app.'}</p>
+    ${PERMS.map(([k, t, lvl, why]) => `<div class="li"><div class="grow"><b>${t} <span class="pill ${lvl === 'Needed' ? 'cl' : lvl === 'Recommended' ? 'holiday' : ''}" style="padding:2px 7px;font-size:10px">${lvl}</span></b><span>${why}</span></div>
+      ${s[k] ? '<span class="pill ok">✓</span>' : `<button class="btn sm primary" data-perm="${k}">Allow</button>`}</div>`).join('')}
+    ${miui ? `<div class="banner" style="margin-top:10px">Your phone (${esc(s.maker)}) may also need <b>Autostart</b> ON for this app so reminders work after restart. <button class="btn sm" data-perm="appsettings" style="margin-top:6px">Open app settings</button></div>` : ''}
+    <p class="muted small">Not needed: location, camera, storage, background "always on". No internet is needed except for update checks.</p>
+    <button class="btn ${allNeeded ? 'primary' : ''} block" id="permDone" style="margin-top:8px">${allNeeded ? 'Done' : 'Later'}</button>`);
+  $$('#sheet [data-perm]').forEach(b => b.onclick = async () => {
+    const k = b.dataset.perm;
+    if (k === 'notif') { const r = await safe(() => LN.requestPermissions()); if (!r || r.display !== 'granted') await safe(() => NT.openAppSettings()); }
+    if (k === 'exact') await safe(() => LN.changeExactNotificationSetting());
+    if (k === 'battery') await safe(() => NT.requestBattery());
+    if (k === 'calendar') { await safe(() => NT.requestCalendarPerm()); }
+    if (k === 'contacts') { await safe(() => NT.requestContactsPerm()); }
+    if (k === 'appsettings') await safe(() => NT.openAppSettings());
+    setTimeout(() => permissionsScreen(first), 600);
+  });
+  $('#permDone').onclick = () => { S.meta.permsShown = true; save(); closeModal(); scheduleAll(); };
+}
+
 // ---------------- Help ("i" buttons) ----------------
 const HELP = {
   punch: ['Punch In / Out', 'Tap <b>Punch In</b> when you reach the office and <b>Punch Out</b> when you leave. Time is counted from punch in to punch out — closing or killing the app does not stop it.<br><br>One in/out per day. Tapping <b>Punch Out again</b> asks first and replaces the out time; the history (1st, 2nd… last) is kept and the <b>last</b> one counts.<br><br><b>✎ Edit time</b> changes the in/out time (asks for confirmation). <b>🎯</b> changes today\'s target only.'],
@@ -1356,7 +1410,7 @@ const HELP = {
   profile: ['Profile', 'Your name and routine initial. Choose yourself from the teacher list and your classes load from the routine automatically.'],
   job: ['Job settings', 'Office hours per week (36h → 6h per working day), weekend days, the month cycle (26 → 25) and which day the week starts. With "Weeks stay inside the month" on, a week is cut at the month start/end, so a short first week (e.g. Fri 26 → Mon) is counted on its own.'],
   schedule: ['Schedule & target', 'Office start/end time for each weekday (shown on Today and used for the punch-in reminder). <b>Target h</b> sets required hours for that weekday — leave empty to use weekly hours ÷ working days.'],
-  notifications: ['Notifications', 'Class reminders before each class, punch-in reminder at office time and an alert when today\'s target is complete. Tap <b>Allow exact alarms</b> so reminders arrive on time.'],
+  notifications: ['Notifications', 'Class reminders before each class, punch-in reminder at office time and an alert when today\'s target is complete. Tap <b>Permissions</b> to allow exact alarms and battery Unrestricted so reminders arrive on time.'],
   classNotif: ['Class reminders', 'Notification before each class showing Room → Section → Time → Course. Set the minutes (default 5 and 2). Skipped on leave and holidays.'],
   backup: ['Backup & restore', '<b>Backup now</b> saves all your data to a file — keep it in Drive/WhatsApp. After reinstalling, <b>Restore</b> that file to get everything back. Daily auto-backup also saves a copy in Documents/OfficeTimeTracker.'],
   worklog: ['Import from another app', 'Bring in data from any other time-tracking app: its database (.db, e.g. worklog.db), CSV, Excel (.xlsx) or JSON export.<br><br>Columns (start, end, date, hours, note) are detected automatically and you can change them. Leave / holiday / weekend notes become day statuses. Choose the date range — days that already exist are updated.'],
@@ -1376,6 +1430,8 @@ document.addEventListener('click', async e => {
   switch (a) {
     case 'punch': return punch();
     case 'setStatus': return setStatus(el.dataset.s);
+    case 'perms': return permissionsScreen(false);
+    case 'useSchTotal': { st().weeklyHours = +(weekTotalMin() / 60).toFixed(2); save(); renderSettings(); return toast(`Weekly office hours = ${hm(weekTotalMin())}`); }
     case 'help': e.stopPropagation(); return showHelp(el.dataset.k);
     case 'present': { dayRec(todayKey()).present = true; save(); renderHome(); return toast('Marked present — you can punch in'); }
     case 'notPresent': { delete dayRec(todayKey()).present; save(); return renderHome(); }
@@ -1416,7 +1472,7 @@ document.addEventListener('click', async e => {
     case 'addPerson': return personForm(el.dataset.kind, null);
     case 'crMode': crAll = el.dataset.v === '1'; return renderClasses();
     case 'toggleWeekend': { const d = +el.dataset.d, w = st().weekend; st().weekend = w.includes(d) ? w.filter(x => x !== d) : [...w, d].sort(); save(); renderSettings(); return scheduleAll(); }
-    case 'copySch': { const src = st().schedule[weekStartDay()]; for (let d = 0; d < 7; d++) st().schedule[d] = [...src]; save(); renderSettings(); return toast('Copied'); }
+    case 'copySch': { const src = st().schedule[weekStartDay()]; st().dayTargets = {}; for (let d = 0; d < 7; d++) st().schedule[d] = [...src]; save(); renderSettings(); return toast('Copied'); }
     case 'testNotif': {
       if (!(await notifReady())) return toast('Please allow notifications');
       await safe(() => LN.schedule({ notifications: [{ id: 9999, title: '🏫 Room 205 · Sec 4B', body: '10:30 AM · CSE 2217 — starts in 5 min', schedule: { at: new Date(Date.now() + 3000) }, channelId: 'classes', smallIcon: 'ic_stat_notify' }] }));
@@ -1469,7 +1525,8 @@ function onboarding() {
     if (!st().initial && S.routine) { const f = S.routine.faculty.find(x => x.initial && x.name.toLowerCase().replace(/\W/g, '') === st().name.toLowerCase().replace(/\W/g, '')); if (f) st().initial = f.initial; }
     if (st().initial) reapplyInitial();
     st().weeklyHours = parseFloat($('#obW').value) || 36; st().weekend = [...wk].sort();
-    save(); closeModal(); render(); scheduleAll();
+    save(); closeModal(); render();
+    if (isNative) permissionsScreen(true); else scheduleAll();
   };
   $('#obRestore').onclick = () => { closeModal(); restore(); };
 }
@@ -1494,7 +1551,9 @@ async function boot() {
   if (isNative) {
     autoCheckUpdate(true).then(() => { if (S.meta.update && $('#modal').classList.contains('hidden')) { autoCheckUpdate.prompted = S.meta.update.code; doUpdate(); } }).catch(() => { });
     await setupChannels();
-    scheduleAll(); autoBackup(false);
+    if (!firstRun && !S.meta.permsShown) { const ps = await permState(); if (!(ps.notif && ps.exact && ps.battery)) setTimeout(() => { if ($('#modal').classList.contains('hidden')) permissionsScreen(true); }, 1500); else { S.meta.permsShown = true; save(); } }
+    if (firstRun) { /* permissions asked after onboarding */ } else scheduleAll();
+    autoBackup(false);
     if (AppP) {
       AppP.addListener('appStateChange', s => { if (s.isActive) { render(); scheduleAll(); autoBackup(false); autoCheckUpdate(false); } });
       if (LN) LN.addListener('localNotificationActionPerformed', a => { if (a && a.notification && +a.notification.id === 40 && S.meta.update) openExternal(S.meta.update.url); });
