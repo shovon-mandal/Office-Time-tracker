@@ -457,7 +457,9 @@ function tick(full) {
       const pos = n.deficit < 0 ? `<b style="color:var(--ok)">+${hm(-n.deficit)}</b> ahead` : n.deficit > 0 ? `<b style="color:var(--warn)">${hm(n.deficit)}</b> behind` : 'exactly on track';
       const sch = (st().schedule[new Date().getDay()] || []), schTxt = sch[0] && sch[1] ? ` (${m12(t2m(sch[0]))} – ${m12(t2m(sch[1]))})` : '';
       const more = n.need > my + 0.5, left = Math.max(0, n.need - w);
-      nh.innerHTML = st().needHint === false || !my ? '' : `<div class="${more ? 'banner' : 'stat'}" style="margin:0 0 10px;text-align:left">${sel}
+      const outDone = !S.active && recOf(k).out;
+      if (outDone && st().needHint !== false && my) { nh.innerHTML = `<div class="stat" style="margin:0 0 10px;text-align:center;font-size:15px">${left > 0 ? `<b style="color:var(--warn)">${hm(left)}</b> short today` : `<b style="color:var(--ok)">Today done</b>`}</div>`; }
+      else nh.innerHTML = st().needHint === false || !my ? '' : `<div class="${more ? 'banner' : 'stat'}" style="margin:0 0 10px;text-align:left">${sel}
         <div style="font-size:15px">${left <= 0 && w > 0 ? `Today's need done (${hm(n.need)} was enough)` : `${more ? '⚠️ ' : ''}Today <b>${hm(n.need)}</b> is enough${w > 0 ? ` · done ${hm(w)} · <b>${hm(left)}</b> left` : ''}`}</div>
         <div class="small" style="margin-top:4px">🏢 Your office hours today: <b>${hm(my)}</b>${schTxt}${more ? ` — <b>${hm(n.need - my)}</b> more than that` : ''}</div>
         <div class="small muted" style="margin-top:2px">Office counts ${hm(dailyMin())}/day · ${lbl}: ${pos}${n.left > 1 ? ` · ${n.left} working days left` : ''}</div></div>`;
