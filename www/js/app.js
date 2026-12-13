@@ -883,7 +883,7 @@ function renderSettings() {
   </div>
   <div class="card"><h3><span>Exam duty (invigilation) ${ib('invig')}</span></h3>
     <div class="switch"><span><b>Show the Duty tab</b><br><span class="muted small">Upload the invigilator list and see your exam duties</span></span><input type="checkbox" id="sInvig" ${s.invigOn ? 'checked' : ''}></div>
-    ${s.invigOn ? `<div class="switch"><span><b>Duty reminders</b><br><span class="muted small">9 PM the evening before + 1 hour before</span></span><input type="checkbox" id="sInvigN" ${s.invigNotify ? 'checked' : ''}></div>` : ''}
+    ${s.invigOn ? `<div class="switch"><span><b>Duty reminders</b><br><span class="muted small">9 PM the evening before, then 1 hour, 15 min and 1 min before</span></span><input type="checkbox" id="sInvigN" ${s.invigNotify ? 'checked' : ''}></div>` : ''}
   </div>
   <div class="card"><h3><span>Holiday list ${ib('holidays')}</span><span class="sub">${S.holidays.length} saved</span></h3><button class="btn block" data-act="holidays">📅 Manage holiday list</button></div>
   <div class="card"><h3><span>Permissions</span></h3><p class="muted small" style="margin-top:0">See which permissions are given and allow the missing ones.</p><button class="btn block" data-act="perms">🔐 Check app permissions</button></div>
@@ -1461,7 +1461,7 @@ async function scheduleDutyNotifications() {
     if (start < now) continue;
     const eve = new Date(day.getFullYear(), day.getMonth(), day.getDate() - 1, 21, 0).getTime();
     const body = `${dutyDateLbl(d)} · ${d.time || ''} · ${d.ci ? 'Chief Invigilator' : 'Invigilator'}${d.with && d.with.length ? ' · with ' + d.with.join(', ') : ''}`;
-    for (const [at, when] of [[eve, 'Tomorrow'], [start - 3600000, 'In 1 hour']]) {
+    for (const [at, when] of [[eve, 'Tomorrow'], [start - 3600000, 'In 1 hour'], [start - 15 * 60000, 'In 15 minutes'], [start - 60000, 'Starts in 1 minute']]) {
       if (at > now + 3000 && id < N_DUTY_BASE + 890) list.push({ id: id++, title: `📝 Exam duty — Room ${d.room}`, body: `${when}: ${body}`, schedule: { at: new Date(at), allowWhileIdle: true }, channelId: 'classes', smallIcon: 'ic_stat_notify' });
     }
   }
@@ -1470,10 +1470,10 @@ async function scheduleDutyNotifications() {
 async function dutyCalAdd() {
   if (!isNative || !NT) return toast('Calendar works only in the Android app');
   const ds = myDuties().filter(d => d.date >= todayKey()); if (!ds.length) return toast('No upcoming duties');
-  if (!(await confirmBox('Add duties to Calendar', `${ds.length} exam duties will be added with reminders (9 PM the evening before and 1 hour before). Previously added duty events are replaced.`, 'Add'))) return;
+  if (!(await confirmBox('Add duties to Calendar', `${ds.length} exam duties will be added with reminders (9 PM the evening before, 1 hour, 15 min and 1 min before). Previously added duty events are replaced.`, 'Add'))) return;
   if (S.invigCalIds.length) await safe(() => NT.removeCalendarEvents({ ids: S.invigCalIds }));
   const events = ds.map(d => { const day = pkey(d.date); const st0 = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, d.start || 540).getTime();
-    return { title: `Exam duty · Room ${d.room}${d.ci ? ' (CI)' : ''}`, location: `Room ${d.room}`, description: `${d.ci ? 'Chief Invigilator' : 'Invigilator'} · ${d.time || ''}\nWith: ${(d.with || []).map(i => `${i} ${facInfo(i).name || ''} ${facInfo(i).phone || ''}`).join(', ')}\nCI: ${(d.ciList || []).map(i => `${i} ${facInfo(i).phone || ''}`).join(', ')}`, start: st0, durationMin: Math.max(30, (d.end || (d.start + 90)) - (d.start || 540)), reminders: [60, 180 + (d.start || 540)] }; });
+    return { title: `Exam duty · Room ${d.room}${d.ci ? ' (CI)' : ''}`, location: `Room ${d.room}`, description: `${d.ci ? 'Chief Invigilator' : 'Invigilator'} · ${d.time || ''}\nWith: ${(d.with || []).map(i => `${i} ${facInfo(i).name || ''} ${facInfo(i).phone || ''}`).join(', ')}\nCI: ${(d.ciList || []).map(i => `${i} ${facInfo(i).phone || ''}`).join(', ')}`, start: st0, durationMin: Math.max(30, (d.end || (d.start + 90)) - (d.start || 540)), reminders: [1, 15, 60, 180 + (d.start || 540)] }; });
   try { const r = await NT.addCalendarEvents({ events, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Dhaka' }); S.invigCalIds = r.ids || []; save(); renderDuty(); toast(`📅 ${S.invigCalIds.length} duties added`); }
   catch (e) { toast(e.message || 'Calendar error', 4000); }
 }
@@ -1664,7 +1664,7 @@ const HELP = {
   note: ['Note', 'An optional note for today (saved automatically). Shown in Days and Report.'],
   holidays: ['Holiday list', 'Add holidays once (e.g. from the academic calendar). Those days automatically become holidays: no punch needed, no class reminders.<br><br>Add one date or a range (Semester break), or paste many lines at once like <i>16 Dec 2026 Govt holiday</i>.'],
   dayByDay: ['Day by day', 'Every day of the selected period with punch in–out time, leave/holiday and hours. Tap a row to edit that day. <b>CSV</b> exports the table (opens in Excel/Sheets).'],
-  invig: ['Exam duty (invigilation)', 'Turn on to get a <b>Duty</b> tab. Upload the invigilator list (Excel or PDF) — and the faculty list if it is separate. You see your duties (date, time, room, Chief Invigilator, who is with you), can search by date, room or teacher, see the CI list, add your duties to the calendar and get reminders 9 PM the evening before and 1 hour before.'],
+  invig: ['Exam duty (invigilation)', 'Turn on to get a <b>Duty</b> tab. Upload the invigilator list (Excel or PDF) — and the faculty list if it is separate. You see your duties (date, time, room, Chief Invigilator, who is with you), can search by date, room or teacher, see the CI list, add your duties to the calendar and get reminders at 9 PM the evening before, and 1 hour, 15 minutes and 1 minute before.'],
   balance: ['Balance', '<b>Extra / Still needed in this range</b> = worked − required for the whole selected range.<br>For the current range, <b>Balance as of (date)</b> compares only the days up to that date.'],
   periods: ['Report period', '<b>Weekly</b> = current week (starts the day after your weekend). <b>Monthly</b> = 26 → 25. <b>26–05 / 06–15 / 16–25</b> = 10-day blocks. <b>Manual</b> = choose any dates. ‹ › moves to the previous / next period.'],
   countAll: ['Count all days', 'Off: leave, holiday and weekend are left out — they have no target and add no hours.<br>On: those days are counted as a full working day (e.g. 6h) in both done and required hours.'],
