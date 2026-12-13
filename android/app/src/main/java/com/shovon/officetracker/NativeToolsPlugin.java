@@ -144,6 +144,42 @@ public class NativeToolsPlugin extends Plugin {
         }).start();
     }
 
+    // ---------------- Daily auto-backup ----------------
+    @PluginMethod
+    public void configureBackup(PluginCall call) {
+        BackupScheduler.configure(getContext(), call.getBoolean("enabled", true), call.getInt("hour", 23), call.getInt("minute", 0));
+        backupInfo(call);
+    }
+
+    @PluginMethod
+    public void backupInfo(PluginCall call) {
+        android.content.SharedPreferences p = BackupScheduler.prefs(getContext());
+        JSObject r = new JSObject();
+        r.put("last", p.getLong("last", 0));
+        r.put("lastWhere", p.getString("lastWhere", ""));
+        r.put("lastError", p.getString("lastError", ""));
+        r.put("next", p.getLong("next", 0));
+        r.put("enabled", p.getBoolean("enabled", true));
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void backupToDocuments(final PluginCall call) {
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    String where = BackupScheduler.backupNow(getContext());
+                    JSObject r = new JSObject();
+                    r.put("where", where);
+                    call.resolve(r);
+                } catch (Exception e) {
+                    call.reject(String.valueOf(e.getMessage()));
+                }
+            }
+        }).start();
+    }
+
     // ---------------- Permissions overview ----------------
     @PluginMethod
     public void permStatus(PluginCall call) {

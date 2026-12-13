@@ -41,7 +41,7 @@ const DEFAULTS = {
     name: '', initial: '', weekend: [1], weeklyHours: 36, cycleStart: 26, cycleEnd: 25,
     weekStartMode: 'auto', weekStart: 2, schedule: DEFAULT_SCHEDULE, theme: 'auto', countAll: false,
     notifyClass: true, notifyMins: [5, 2], notifyPunch: true, remMins: 5, dayTargets: {}, progressShow: { today: true, week: true, seg: true, month: true }, contactGroup: 'NUBTK', semester: '', semesterEnd: '',
-    autoBackup: true,
+    autoBackup: true, backupTime: '23:00',
   },
   days: {},          // 'YYYY-MM-DD' -> { status, reason, note, in, out, outs:[{at,type,when}], ins:[...] }
   reminders: [],     // { id, title, note, date, time, done }
@@ -877,7 +877,9 @@ function renderSettings() {
   <div class="card"><h3><span>Backup & restore ${ib('backup')}</span></h3>
     <p class="muted small">All data stays on this phone. Keep the backup file in Drive/WhatsApp/Files — after reinstalling, Restore brings everything back.</p>
     <div class="grid2"><button class="btn primary" data-act="backup">⇩ Backup now</button><button class="btn" data-act="restore">⇧ Restore</button></div>
-    <div class="switch"><span><b>Daily auto-backup</b><br><span class="muted small">to Documents/OfficeTimeTracker ${S.meta.lastAutoBackup ? `· last ${esc(S.meta.lastAutoBackup)}` : ''}</span></span><input type="checkbox" id="sAB" ${s.autoBackup ? 'checked' : ''}></div>
+    <div class="switch"><span><b>Daily auto-backup</b><br><span class="muted small">Every day at the time below, even if the app is closed → Documents/OfficeTimeTracker/OfficeTimeTracker-backup.json (same file, replaced each time)</span></span><input type="checkbox" id="sAB" ${s.autoBackup ? 'checked' : ''}></div>
+    <div class="row" style="margin-bottom:8px"><span class="grow small"><b>Backup time</b></span><input type="time" id="sABt" value="${esc(s.backupTime || '23:00')}" style="width:140px"></div>
+    <div class="muted small" id="bkInfo" style="margin-bottom:10px">${backupInfoHTML()}</div>
     <div class="row" style="margin-bottom:8px"><button class="btn grow" data-act="importOther">📥 Import from another app</button>${ib('worklog')}</div>
     <button class="btn sm bad" data-act="resetAll">Delete all data</button>
   </div>
@@ -912,7 +914,9 @@ function renderSettings() {
   bind('sNM', e => { const v = e.target.value.split(/[,\s]+/).map(Number).filter(n => n > 0 && n < 180); s.notifyMins = v.length ? v : [5, 2]; save(); scheduleClassNotifications(); });
   bind('sNP', e => { s.notifyPunch = e.target.checked; save(); schedulePunchNotifications(); });
   bind('sGroup', e => { s.contactGroup = e.target.value.trim() || 'NUBTK'; save(); });
-  bind('sAB', e => { s.autoBackup = e.target.checked; save(); });
+  bind('sAB', e => { s.autoBackup = e.target.checked; save(); configureBackup(); });
+  bind('sABt', e => { s.backupTime = e.target.value || '23:00'; save(); configureBackup(); toast(`Daily backup at ${m12(t2m(s.backupTime))}`); });
+  if (isNative && NT) safe(() => NT.backupInfo()).then(r => { if (r) { backupInfoCache = r; const el = $('#bkInfo'); if (el) el.innerHTML = backupInfoHTML(); } });
   $$('[data-tgt]').forEach(i => i.onchange = () => { const v = parseFloat(i.value); if (i.value === '' || isNaN(v)) delete s.dayTargets[i.dataset.tgt]; else s.dayTargets[i.dataset.tgt] = v; save(); renderSettings(); });
   $$('[data-sch]').forEach(i => i.onchange = () => { const d = i.dataset.sch; s.schedule[d] = s.schedule[d] || ['', '']; s.schedule[d][+i.dataset.i] = i.value; delete s.dayTargets[d]; save(); renderSettings(); schedulePunchNotifications(); });
   showVersion();
@@ -1311,15 +1315,24 @@ async function shareFile(name, text, mime = 'application/json') {
 }
 async function backupNow() {
   const name = `OfficeTimeTracker-backup-${dkey(new Date())}.json`;
-  await autoBackup(true);
-  await shareFile(name, backupJSON());
+  if (isNative && NT) { await mirrorToFile(); const r = await safe(() => NT.backupToDocuments()); if (r) toast('Saved to ' + r.where, 3500); configureBackup(); }
+  await shareFile('OfficeTimeTracker-backup.json', backupJSON());
 }
-async function autoBackup(force) {
-  if (!isNative || !FS || (!st().autoBackup && !force)) return;
-  const k = todayKey(); if (!force && S.meta.lastAutoBackup === k) return;
-  const ok = await safe(() => FS.writeFile({ path: `OfficeTimeTracker/backup-${k.slice(0, 7)}.json`, data: backupJSON(), directory: 'DOCUMENTS', encoding: 'utf8', recursive: true }), false);
-  if (ok !== false && ok !== null) { S.meta.lastAutoBackup = k; localStorage.setItem(KEY, JSON.stringify(S)); }
+async function configureBackup() {
+  if (!isNative || !NT) return null;
+  await mirrorToFile();
+  const [h, m] = (st().backupTime || '23:00').split(':').map(Number);
+  const r = await safe(() => NT.configureBackup({ enabled: !!st().autoBackup, hour: h || 0, minute: m || 0 }));
+  if (r) { backupInfoCache = r; if (tab === 'settings') { const el = $('#bkInfo'); if (el) el.innerHTML = backupInfoHTML(); } }
+  return r;
 }
+let backupInfoCache = null;
+function backupInfoHTML() {
+  const r = backupInfoCache; if (!r) return '';
+  const f = t => new Date(t).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+  return `${r.last ? `Last backup: <b>${f(r.last)}</b>` : 'No automatic backup yet'}${r.lastError ? ` · <span style="color:var(--bad)">last try failed: ${esc(r.lastError)}</span>` : ''}${r.enabled && r.next ? `<br>Next: ${f(r.next)}` : ''}`;
+}
+async function autoBackup() { return configureBackup(); }
 async function restore() {
   const f = await pickFile('application/json,.json,*/*'); if (!f) return;
   let obj; try { obj = JSON.parse(await f.text()); } catch { return toast('Invalid backup file'); }
@@ -1475,7 +1488,7 @@ const HELP = {
   schedule: ['Schedule & target', 'Office start/end time for each weekday (shown on Today and used for the punch-in reminder). <b>Target h</b> sets required hours for that weekday — leave empty to use weekly hours ÷ working days.'],
   notifications: ['Notifications', 'Class reminders before each class, punch-in reminder at office time and an alert when today\'s target is complete. Tap <b>Permissions</b> to allow exact alarms and battery Unrestricted so reminders arrive on time.'],
   classNotif: ['Class reminders', 'Notification before each class showing Room → Section → Time → Course. Set the minutes (default 5 and 2). Skipped on leave and holidays.'],
-  backup: ['Backup & restore', '<b>Backup now</b> saves all your data to a file — keep it in Drive/WhatsApp. After reinstalling, <b>Restore</b> that file to get everything back. Daily auto-backup also saves a copy in Documents/OfficeTimeTracker.'],
+  backup: ['Backup & restore', '<b>Backup now</b> saves all your data to a file — keep it in Drive/WhatsApp. After reinstalling, <b>Restore</b> that file to get everything back.<br><br><b>Daily auto-backup</b> runs every day at the set time (default 11:00 PM), even when the app is closed, and updates one file: <b>Documents/OfficeTimeTracker/OfficeTimeTracker-backup.json</b>. It is the same file every day (always the newest data). To restore, pick that file in Restore.'],
   worklog: ['Import from another app', 'Bring in data from any other time-tracking app: its database (.db, e.g. worklog.db), CSV, Excel (.xlsx) or JSON export.<br><br>Columns (start, end, date, hours, note) are detected automatically and you can change them. Leave / holiday / weekend notes become day statuses. Choose the date range — days that already exist are updated.'],
   app: ['App', 'Shows the version. When a new version is released, the app tells you on opening — tap Download and install it over the old one; data is kept.'],
 };
