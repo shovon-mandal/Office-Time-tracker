@@ -462,11 +462,11 @@ function tick(full) {
       const sel = `<div class="chips" style="justify-content:flex-start;margin-bottom:6px">${Object.entries(KL).map(([a, l]) => `<button class="chip sm ${hk === a ? 'on' : ''}" data-act="hintKind" data-v="${a}">${l}</button>`).join('')}</div>`;
       const r0 = hk === 'today' ? { start: new Date(now.getFullYear(), now.getMonth(), now.getDate()), end: new Date(now.getFullYear(), now.getMonth(), now.getDate()) } : hk === 'week' ? weekOf(now) : hk === 'seg' ? segOf(now) : cycleOf(now);
       const q = summarize(r0.start, r0.end), need = Math.max(0, q.target - q.credit), dl = q.days.filter(d => (d.key > k || (d.key === k && !outDone)) && d.target > 0).length;
-      const tl = Math.max(0, n.need - w);
+      const tl = Math.max(0, Math.round(n.need) - w);
       const line = (a, b) => `<div class="row between" style="padding:3px 0"><span>${a}</span><span>${b}</span></div>`;
       nh.innerHTML = st().needHint === false || !my ? '' : `<div class="stat" style="margin:0 0 10px;text-align:left">${sel}
         ${line('Today', tl > 0 ? `<b style="color:var(--warn)">${hm(tl)}</b> left` : '<b style="color:var(--ok)">done</b>')}
-        ${hk === 'today' ? '' : line('Per day (avg)', need > 0 && dl ? `<b>${hm(need / dl)}</b> × ${dl} day${dl === 1 ? '' : 's'}` : '<b style="color:var(--ok)">done</b>')}
+        ${hk === 'today' ? '' : line('Per day (avg)', n.need > 0 ? `<b>${hm(Math.round(n.need))}</b> × ${n.left} day${n.left === 1 ? '' : 's'}` : '<b style="color:var(--ok)">done</b>')}
         ${hk === 'today' ? '' : line(`${KL[hk]} left`, need > 0 ? `<b style="color:var(--warn)">${hm(need)}</b>` : '<b style="color:var(--ok)">complete</b>')}</div>`;
     }
     const bc = $('#balCard'); if (bc) bc.innerHTML = balanceCardInner();
@@ -656,7 +656,9 @@ function renderReport() {
         : `<div class="stat" style="margin-bottom:8px;text-align:left"><div class="k">Still to do in this range</div><div style="font-size:15px;margin-top:4px"><b>${dl}</b> working day${dl === 1 ? '' : 's'} left · <b>${hm(needAll)}</b> needed</div><div style="font-size:15px">➜ Average <b>${hm(dl ? needAll / dl : needAll)}</b> per day</div><div class="small muted" style="margin-top:2px">Office counts ${hm(dailyMin())}/day${tdLeft ? ' · today included' : ''}</div></div>`; })()}
     ${(() => { const rows = sum.days.filter(d => d.key <= tk && (d.worked > 0 || (d.type === 'work' && schedMin(pkey(d.key).getDay())))).map(d => { const g = schedMin(pkey(d.key).getDay()), df = d.worked - (g || 0);
         return `<div class="row between small" style="padding:3px 0;border-bottom:1px solid var(--line)"><span>${DOW[pkey(d.key).getDay()]} ${fmtD(pkey(d.key))}</span><span>${g ? `your time ${hm(g)} · ` : ''}worked <b>${hm(d.worked)}</b>${g ? ` <span style="color:var(${df >= 0 ? '--ok' : '--warn'})">(${df >= 0 ? '+' : '−'}${hm(Math.abs(df))})</span>` : ''}</span></div>`; }).join('');
-      return rows ? `<details style="margin-bottom:8px"><summary class="small"><b>Your office time vs worked</b> (per day)</summary><div style="margin-top:6px">${rows}</div></details>` : ''; })()}
+      const ds = sum.days.filter(d => d.key <= tk), gT = ds.reduce((a, d) => a + (d.type === 'work' ? (schedMin(pkey(d.key).getDay()) || 0) : 0), 0), wT = ds.reduce((a, d) => a + d.worked, 0), dT = wT - gT;
+      return rows ? `<div class="stat" style="margin-bottom:8px;text-align:left"><div class="k">By your office hours (up to ${asOf})</div><div style="font-size:15px;margin-top:4px">Your time <b>${hm(gT)}</b> · worked <b>${hm(wT)}</b> · <b style="color:var(${dT >= 0 ? '--ok' : '--warn'})">${dT >= 0 ? '+' : '−'}${hm(Math.abs(dT))}</b></div>
+        <details open style="margin-top:6px"><summary class="small">Per day</summary><div style="margin-top:6px">${rows}</div></details></div>` : ''; })()}
     <div class="muted small" style="margin:-4px 0 8px">${ib('balance')} How balance is calculated</div>
     ${future ? '<div class="muted small" style="margin-bottom:6px">This range is in the future.</div>' : ''}
     ${progressHTML('Progress', '', sum.credit, sum.target)}
