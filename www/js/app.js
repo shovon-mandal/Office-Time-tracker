@@ -76,6 +76,7 @@ function normalize(d) {
   out.settings.progressShow = { ...DEFAULTS.settings.progressShow, ...(out.settings.progressShow || {}) };
   out.settings.dayTargets = out.settings.dayTargets || {};
   out.meta = { ...DEFAULTS.meta, ...(d.meta || {}) };
+  if (out.settings.initial) out.settings.initial = String(out.settings.initial).toUpperCase();
   out.days = out.days || {}; out.classes = out.classes || []; out.reminders = out.reminders || []; out.holidays = out.holidays || [];
   // migrate old multi-session format -> first in / last out
   for (const k of Object.keys(out.days)) {
@@ -670,7 +671,7 @@ function classForm(c) {
   openModal(`<h2>${isNew ? 'Add class' : 'Edit class'}</h2>
     <label class="lbl">Day</label><select id="cDay">${[6, 0, 1, 2, 3, 4, 5].map(d => `<option value="${d}" ${+c.day === d ? 'selected' : ''}>${DOWL[d]}</option>`).join('')}</select>
     <div class="grid2"><div><label class="lbl">Start</label><input type="time" id="cStart" value="${m2t(c.start)}"></div><div><label class="lbl">End</label><input type="time" id="cEnd" value="${m2t(c.end)}"></div></div>
-    <div class="grid2"><div><label class="lbl">Room</label><input id="cRoom" value="${esc(c.room)}" placeholder="205"></div><div><label class="lbl">Section</label><input id="cSec" value="${esc(c.section)}" placeholder="4B"></div></div>
+    <div class="grid2"><div><label class="lbl">Room</label><input id="cRoom" value="${esc(c.room)}" placeholder="205"></div><div><label class="lbl">Section</label><input id="cSec" data-upper autocapitalize="characters" autocorrect="off" spellcheck="false" value="${esc(c.section)}" placeholder="4B"></div></div>
     <div class="grid2"><div><label class="lbl">Course code</label><input id="cCourse" value="${esc(c.course)}" placeholder="CSE 2217"></div><div><label class="lbl">Program</label><select id="cProg"><option ${c.program === 'CSE' ? 'selected' : ''}>CSE</option><option ${c.program === 'ECSE' ? 'selected' : ''}>ECSE</option></select></div></div>
     <div class="grid2" style="margin-top:14px">${isNew ? '<button class="btn" id="cCancel">Cancel</button>' : '<button class="btn bad" id="cDel">Delete</button>'}<button class="btn primary" id="cSave">Save</button></div>`);
   if ($('#cCancel')) $('#cCancel').onclick = closeModal;
@@ -793,7 +794,7 @@ function ensureIds() { const R = ensureRoutine(); R.faculty.forEach(f => f.id = 
 function personForm(kind, id) {
   const R = ensureRoutine(); const list = kind === 'fac' ? R.faculty : R.crs;
   const isNew = !id; const p = isNew ? (kind === 'fac' ? { id: uid(), name: '', initial: '', designation: 'Lecturer', subject: 'CSE', phone: '', email: '' } : { id: uid(), program: 'CSE', section: '', role: 'CR', name: '', studentId: '', phone: '', email: '' }) : { ...list.find(x => x.id === id) };
-  const f = (k, l, ph = '', type = 'text') => `<label class="lbl">${l}</label><input id="pf_${k}" type="${type}" value="${esc(p[k] || '')}" placeholder="${ph}">`;
+  const f = (k, l, ph = '', type = 'text') => `<label class="lbl">${l}</label><input id="pf_${k}" type="${type}"${k === 'initial' || k === 'section' ? ' data-upper autocapitalize="characters" autocorrect="off" spellcheck="false"' : ''} value="${esc(p[k] || '')}" placeholder="${ph}">`;
   openModal(`<h2>${isNew ? 'Add' : 'Edit'} ${kind === 'fac' ? 'teacher' : 'CR / ACR'}</h2>
     ${kind === 'fac' ? `${f('name', 'Name', 'Shovon Mandal')}<div class="grid2"><div>${f('initial', 'Initial', 'SM')}</div><div>${f('subject', 'Subject', 'CSE')}</div></div>${f('designation', 'Designation', 'Lecturer')}`
       : `<div class="grid3"><div><label class="lbl">Program</label><select id="pf_program">${['CSE', 'ECSE'].map(x => `<option ${p.program === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div><div>${f('section', 'Section', '4B')}</div><div><label class="lbl">Role</label><select id="pf_role">${['CR', 'ACR'].map(x => `<option ${p.role === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div></div>${f('name', 'Name')}${f('studentId', 'Student ID')}`}
@@ -843,7 +844,7 @@ function renderSettings() {
     <label class="lbl">Your name</label><input id="sName" value="${esc(s.name)}" placeholder="Shovon Mandal">
     ${S.routine && S.routine.faculty && S.routine.faculty.length ? `<label class="lbl">Select teacher from routine</label>
     <select id="sTeacher"><option value="">— choose —</option>${S.routine.faculty.filter(f => f.initial).sort((a, b) => a.name.localeCompare(b.name)).map(f => `<option value="${esc(f.initial)}" ${f.initial === s.initial ? 'selected' : ''}>${esc(f.name)} (${esc(f.initial)})</option>`).join('')}</select>` : ''}
-    <div class="grid2"><div><label class="lbl">Initial (routine e)</label><input id="sIni" value="${esc(s.initial)}" placeholder="SM"></div>
+    <div class="grid2"><div><label class="lbl">Initial (routine e)</label><input id="sIni" data-upper autocapitalize="characters" autocorrect="off" spellcheck="false" value="${esc(s.initial)}" placeholder="SM"></div>
     <div><label class="lbl">Semester</label><input id="sSem" value="${esc(s.semester)}" placeholder="Fall 2026"></div></div>
   </div>
   <div class="card"><h3><span>Job settings ${ib('job')}</span></h3>
@@ -1523,6 +1524,14 @@ function showHelp(k) {
   $('#hlpOk').onclick = closeModal;
 }
 
+// initials / sections: always CAPITAL letters while typing
+document.addEventListener('input', e => {
+  const el = e.target;
+  if (!el.matches || !el.matches('input[data-upper]')) return;
+  const up = el.value.toUpperCase();
+  if (up !== el.value) { const p = el.selectionStart; el.value = up; try { el.setSelectionRange(p, p); } catch { } }
+}, true);
+
 // ---------------- Global actions ----------------
 document.addEventListener('click', async e => {
   const el = e.target.closest('[data-act]'); if (!el) return;
@@ -1627,7 +1636,7 @@ async function dial(num) {
 function onboarding() {
   openModal(`<h2>👋 Welcome</h2><div class="welcomebox" style="margin:6px 0 4px"><div>📴 <b>Works fully offline, only on this phone.</b></div><div>🔒 No login. All your data stays on this phone — nothing is uploaded. Internet is only used to check for updates.</div></div>
     <label class="lbl">Your name</label><input id="obName" placeholder="e.g. Shovon Mandal">
-    <label class="lbl">Initial in routine (optional)</label><input id="obIni" placeholder="e.g. SM">
+    <label class="lbl">Initial in routine (optional)</label><input id="obIni" data-upper autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="e.g. SM">
     <label class="lbl">Office hours per week</label><input type="number" id="obW" value="36">
     <label class="lbl">Weekend 😊</label>
     <div class="chips" id="obWk">${[6, 0, 1, 2, 3, 4, 5].map(d => `<button class="chip ${d === 1 ? 'on weekend' : ''}" data-d="${d}">${DOW[d]}</button>`).join('')}</div>
