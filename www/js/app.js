@@ -350,21 +350,19 @@ function renderHome() {
       <button class="btn sm" data-act="editDay" data-k="${k}">✎ Edit time</button></div>${S.active ? '' : outHistoryHTML(rec)}` : ''}
   </div>
 
-  <div class="card">
-    <h3><span>Progress ${ib('progress')}</span><span class="sub">${st().countAll ? 'Count-all mode' : 'Leave/weekend excluded'}</span></h3>
-    <div class="chips">${[['today', 'Today'], ['week', 'Week'], ['seg', '10 days'], ['month', 'Month']].map(([k2, l]) => `<button class="chip sm ${st().progressShow[k2] ? 'on' : ''}" data-act="togProg" data-p="${k2}">${l}</button>`).join('')}</div>
-    <div id="progs"></div>
-  </div>
-  ${upcomingCard()}
-
   ${st().classesOn === false ? '' : `<div class="card">
     ${S.classes.length ? `<div style="float:right">${routineDateHTML(true)}</div>` : ''}
     <h3><span>Today's classes ${ib('todayClasses')}</span><span class="sub">${todays.length} class${todays.length === 1 ? '' : 'es'}</span></h3>
     ${todays.length ? todays.map((c, i) => classCard(c, { today: true, next: i === nextIdx })).join('') : S.classes.length ? '<div class="empty">No classes today 🎉</div>' : needRoutine('classes')}
     ${nx && !(dkey(nx.date) === k) ? `<div class="daytitle">Next class · ${DOWL[nx.date.getDay()]} ${fmtD(nx.date)}</div>${classCard(nx.c)}` : ''}
   </div>`}
-
   ${dutyTodayCard()}
+  ${upcomingCard()}
+  <div class="card">
+    <h3><span>Progress ${ib('progress')}</span><span class="sub">${st().countAll ? 'Count-all mode' : 'Leave/weekend excluded'}</span></h3>
+    <div class="chips">${[['today', 'Today'], ['week', 'Week'], ['seg', '10 days'], ['month', 'Month']].map(([k2, l]) => `<button class="chip sm ${st().progressShow[k2] ? 'on' : ''}" data-act="togProg" data-p="${k2}">${l}</button>`).join('')}</div>
+    <div id="progs"></div>
+  </div>
   ${upcomingReminders(7).length ? `<div class="card"><h3><span>Reminders ${ib('reminders')}</span><span class="sub">next 7 days</span></h3>${upcomingReminders(7).map(reminderRow).join('')}</div>` : ''}
   <div class="card">
     <h3><span>Note ${ib('note')}</span></h3>
