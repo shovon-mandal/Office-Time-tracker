@@ -27,7 +27,13 @@ import com.getcapacitor.annotation.PermissionCallback;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.ArrayList;
+import androidx.core.content.FileProvider;
 
 /**
  * Small native helpers: phone dialer, calendar events (weekly recurring classes),
@@ -54,6 +60,88 @@ public class NativeToolsPlugin extends Plugin {
         } catch (Exception e) {
             call.reject("Could not open dialer: " + e.getMessage());
         }
+    }
+
+    // ---------------- In-app update: download APK + open installer ----------------
+    @PluginMethod
+    public void installUpdate(final PluginCall call) {
+        final String url = call.getString("url", "");
+        final String pkg = getContext().getPackageName();
+        if (Build.VERSION.SDK_INT >= 26 && !getContext().getPackageManager().canRequestPackageInstalls()) {
+            try {
+                Intent i = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + pkg));
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(i);
+            } catch (Exception ignored) {}
+            JSObject r = new JSObject();
+            r.put("needsPermission", true);
+            call.resolve(r);
+            return;
+        }
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                HttpURLConnection c = null;
+                try {
+                    File dir = new File(getContext().getCacheDir(), "updates");
+                    if (!dir.exists()) dir.mkdirs();
+                    File f = new File(dir, "update.apk");
+                    String u = url;
+                    int code = 0;
+                    for (int hop = 0; hop < 6; hop++) {
+                        c = (HttpURLConnection) new URL(u).openConnection();
+                        c.setInstanceFollowRedirects(false);
+                        c.setConnectTimeout(20000);
+                        c.setReadTimeout(30000);
+                        code = c.getResponseCode();
+                        if (code >= 300 && code < 400) {
+                            String loc = c.getHeaderField("Location");
+                            c.disconnect();
+                            if (loc == null) break;
+                            u = new URL(new URL(u), loc).toString();
+                            continue;
+                        }
+                        break;
+                    }
+                    if (code != 200) throw new Exception("HTTP " + code);
+                    int total = c.getContentLength();
+                    InputStream in = c.getInputStream();
+                    FileOutputStream out = new FileOutputStream(f);
+                    byte[] buf = new byte[16384];
+                    int n;
+                    long done = 0;
+                    int lastPct = -1;
+                    while ((n = in.read(buf)) > 0) {
+                        out.write(buf, 0, n);
+                        done += n;
+                        if (total > 0) {
+                            int pct = (int) (done * 100 / total);
+                            if (pct != lastPct) {
+                                lastPct = pct;
+                                JSObject ev = new JSObject();
+                                ev.put("percent", pct);
+                                notifyListeners("updateProgress", ev);
+                            }
+                        }
+                    }
+                    out.close();
+                    in.close();
+                    Uri apk = FileProvider.getUriForFile(getContext(), pkg + ".fileprovider", f);
+                    Intent i = new Intent(Intent.ACTION_VIEW);
+                    i.setDataAndType(apk, "application/vnd.android.package-archive");
+                    i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                    getContext().startActivity(i);
+                    JSObject r = new JSObject();
+                    r.put("started", true);
+                    r.put("bytes", done);
+                    call.resolve(r);
+                } catch (Exception e) {
+                    call.reject("Download failed: " + e.getMessage());
+                } finally {
+                    if (c != null) c.disconnect();
+                }
+            }
+        }).start();
     }
 
     // ---------------- Permissions overview ----------------

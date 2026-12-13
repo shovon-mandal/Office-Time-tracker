@@ -289,7 +289,7 @@ function go(t) {
   render(); window.scrollTo(0, 0);
 }
 function render() {
-  applyTheme();
+  applyTheme(); showUpdateBar();
   ({ home: renderHome, history: renderHistory, report: renderReport, classes: renderClasses, reminders: renderReminders, settings: renderSettings })[tab]();
 }
 function header(title, sub) { $('#hdrTitle').textContent = title; $('#hdrSub').textContent = sub || ''; }
@@ -307,7 +307,7 @@ function renderHome() {
   const nx = nextClass(now);
   const banner = !st().name ? `<div class="banner">👋 Set your name / initial in Settings — your classes will load from the routine automatically.</div>` : '';
   const upd = S.meta.update;
-  const updBanner = upd ? `<div class="banner" style="background:var(--primary-soft);color:var(--primary);display:flex;align-items:center;gap:8px"><span class="grow">🆕 New version <b>${esc(upd.tag)}</b> available</span><button class="btn sm primary" data-act="doUpdate">Update</button></div>` : '';
+  const updBanner = '' && upd ? `<div class="banner" style="background:var(--primary-soft);color:var(--primary);display:flex;align-items:center;gap:8px"><span class="grow">🆕 New version <b>${esc(upd.tag)}</b> available</span><button class="btn sm primary" data-act="doUpdate">Update</button></div>` : '';
   view.innerHTML = `${updBanner}${banner}
   <div class="card punch" style="position:relative">
     <div style="position:absolute;right:12px;top:12px">${ib('punch')}</div>
@@ -958,21 +958,43 @@ async function autoCheckUpdate(force) {
     if (S.meta.update && !force) promptUpdateWhenFree();
   } catch (e) { autoCheckUpdate.lastError = e.message || String(e); S.meta.updateInfo = { at: Date.now(), err: autoCheckUpdate.lastError }; localStorage.setItem(KEY, JSON.stringify(S)); if (force) throw e; }
 }
-function promptUpdateWhenFree(tries = 0) {
-  const u = S.meta.update; if (!u || autoCheckUpdate.prompted === u.code) return;
-  if (!$('#modal').classList.contains('hidden')) { if (tries < 120) setTimeout(() => promptUpdateWhenFree(tries + 1), 1000); return; }
-  autoCheckUpdate.prompted = u.code; doUpdate();
+function promptUpdateWhenFree() { showUpdateBar(); }
+// top "notification" card for a new version (any tab)
+function showUpdateBar() {
+  const u = S.meta.update; let bar = $('#updBar');
+  if (!u) { if (bar) bar.remove(); return; }
+  if (sessionStorage.getItem('updHidden') === String(u.code)) return;
+  if (!bar) { bar = document.createElement('div'); bar.id = 'updBar'; bar.className = 'updbar'; document.body.appendChild(bar); }
+  bar.innerHTML = `<div class="grow"><b>🆕 New version ${esc(u.tag)} available</b><div class="small" id="updTxt">Tap Download — it installs over this one, your data stays.</div><div class="bar hidden" id="updProg" style="margin-top:6px"><i style="width:0%"></i></div></div>
+    <button class="btn sm primary" data-act="doUpdate" id="updBtn">Download</button><button class="updx" data-act="hideUpd" aria-label="Close">✕</button>`;
 }
+let updating = false;
 async function doUpdate() {
   const u = S.meta.update; if (!u) return checkUpdate();
-  if (await confirmBox('🆕 New version available', `New version <b>${esc(u.tag)}</b>. Download and install it — your data is kept. (Taking a backup first is a good idea.)`, 'Download')) openExternal(u.url);
+  showUpdateBar();
+  if (!isNative || !NT) return openExternal(u.url);
+  if (updating) return; updating = true;
+  const txt = () => $('#updTxt'), prog = () => $('#updProg'), btn = () => $('#updBtn');
+  if (btn()) btn().disabled = true;
+  if (txt()) txt().textContent = 'Downloading…'; if (prog()) prog().classList.remove('hidden');
+  let h = null;
+  try {
+    h = await NT.addListener('updateProgress', e => { const p = prog(); if (p) p.firstElementChild.style.width = e.percent + '%'; if (txt()) txt().textContent = `Downloading… ${e.percent}%`; });
+    const r = await NT.installUpdate({ url: u.url });
+    if (r && r.needsPermission) {
+      if (txt()) txt().innerHTML = 'Allow <b>Install unknown apps</b> for Office Time Tracker (screen just opened), then come back and tap Download again.';
+    } else if (txt()) txt().textContent = 'Downloaded ✓ — tap Install / Update on the next screen.';
+  } catch (e) {
+    if (txt()) txt().textContent = 'In-app download failed — opening the browser instead.';
+    openExternal(u.url);
+  } finally { updating = false; if (btn()) btn().disabled = false; if (h && h.remove) h.remove(); }
 }
 async function checkUpdate() {
   toast('Checking…');
   try {
     await autoCheckUpdate(true);
     if (tab === 'settings') renderSettings();
-    if (S.meta.update) doUpdate(); else toast(`You have the latest version ✓ (${(await getVersion()).versionName || 'dev'})`);
+    if (S.meta.update) { sessionStorage.removeItem('updHidden'); showUpdateBar(); doUpdate(); } else toast(`You have the latest version ✓ (${(await getVersion()).versionName || 'dev'})`);
   } catch (e) { toast('Update check failed: ' + (e.message || 'no internet'), 4000); }
 }
 function openExternal(url) { if (isNative) window.location.href = url; else window.open(url, '_blank'); }
@@ -1514,6 +1536,7 @@ document.addEventListener('click', async e => {
     case 'resetAll': if (await confirmBox('Delete everything?', 'All punches, leaves, classes and settings will be deleted. Take a backup first.', 'Delete', true)) { localStorage.removeItem(KEY); S = normalize(null); save(); go('home'); } return;
     case 'checkUpdate': return checkUpdate();
     case 'doUpdate': return doUpdate();
+    case 'hideUpd': { if (S.meta.update) sessionStorage.setItem('updHidden', String(S.meta.update.code)); const b = $('#updBar'); if (b) b.remove(); return; }
     case 'importOther': return importOther();
     case 'addRem': return reminderForm(null);
     case 'togProg': { const p = el.dataset.p; st().progressShow[p] = !st().progressShow[p]; save(); return renderHome(); }
@@ -1586,7 +1609,7 @@ async function boot() {
     autoBackup(false);
     if (AppP) {
       AppP.addListener('appStateChange', s => { if (s.isActive) { render(); scheduleAll(); autoBackup(false); autoCheckUpdate(false); } });
-      if (LN) LN.addListener('localNotificationActionPerformed', a => { if (a && a.notification && +a.notification.id === 40 && S.meta.update) openExternal(S.meta.update.url); });
+      if (LN) LN.addListener('localNotificationActionPerformed', a => { if (a && a.notification && +a.notification.id === 40 && S.meta.update) doUpdate(); });
       AppP.addListener('backButton', () => {
         if (!$('#modal').classList.contains('hidden')) return closeModal();
         if (tab !== 'home') return go('home');

@@ -172,3 +172,7 @@ table.t td.r, table.t th.r { text-align: right; font-variant-numeric: tabular-nu
 .info-i { width: 20px; height: 20px; min-width: 20px; border-radius: 50%; border: 1.5px solid var(--muted); background: transparent; color: var(--muted); font: italic 700 12px/1 Georgia, serif; display: inline-grid; place-items: center; padding: 0; vertical-align: middle; margin-left: 4px; }
 .info-i:active { background: var(--primary-soft); color: var(--primary); border-color: var(--primary); }
 .card h3 > span:first-child { display: inline-flex; align-items: center; gap: 2px; }
+.updbar { position: fixed; z-index: 25; left: 10px; right: 10px; top: calc(8px + var(--safe-top)); display: flex; gap: 10px; align-items: center; background: var(--card); color: var(--text); border: 1px solid var(--primary); border-radius: 16px; padding: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.25); animation: drop .3s ease; max-width: 700px; margin: 0 auto; }
+.updbar .small { color: var(--muted); margin-top: 2px; }
+.updx { border: none; background: none; color: var(--muted); font-size: 16px; padding: 4px; }
+@keyframes drop { from { transform: translateY(-30px); opacity: 0; } to { transform: none; opacity: 1; } }
