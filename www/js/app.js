@@ -1,9 +1,9 @@
-// Office Time Tracker — offline, no login. Data lives on the phone.
+// FacultyDay (formerly FacultyDay) — offline, no login. Data lives on the phone.
 import RoutineParser from './parser.js';
 
 const REPO = 'shovon-mandal/Office-Time-tracker';
-const APK_LINK = `https://github.com/${REPO}/releases/latest/download/OfficeTimeTracker.apk`;
-const SHARE_MSG = `📲 Office Time Tracker
+const APK_LINK = `https://github.com/${REPO}/releases/latest/download/FacultyDay.apk`;
+const SHARE_MSG = `📲 FacultyDay
 Download: ${APK_LINK}
 
 Install: open the downloaded file → Install (allow "Install unknown apps" if asked).
@@ -915,7 +915,7 @@ function renderSettings() {
   <div class="card"><h3><span>Backup & restore ${ib('backup')}</span></h3>
     <p class="muted small">All data stays on this phone. Keep the backup file in Drive/WhatsApp/Files — after reinstalling, Restore brings everything back.</p>
     <div class="grid2"><button class="btn primary" data-act="backup">⇩ Backup now</button><button class="btn" data-act="restore">⇧ Restore</button></div>
-    <div class="switch"><span><b>Daily auto-backup</b><br><span class="muted small">Every day at the time below, even if the app is closed → Documents/OfficeTimeTracker/OfficeTimeTracker-backup.json (same file, replaced each time)</span></span><input type="checkbox" id="sAB" ${s.autoBackup ? 'checked' : ''}></div>
+    <div class="switch"><span><b>Daily auto-backup</b><br><span class="muted small">Every day at the time below, even if the app is closed → Documents/FacultyDay/FacultyDay-backup.json (same file, replaced each time)</span></span><input type="checkbox" id="sAB" ${s.autoBackup ? 'checked' : ''}></div>
     <div class="row" style="margin-bottom:8px"><span class="grow small"><b>Backup time</b></span><input type="time" id="sABt" value="${esc(s.backupTime || '23:00')}" style="width:140px"></div>
     <div class="muted small" id="bkInfo" style="margin-bottom:10px">${backupInfoHTML()}</div>
     <div class="row" style="margin-bottom:8px"><button class="btn grow" data-act="importOther">📥 Import from another app</button>${ib('worklog')}</div>
@@ -932,6 +932,7 @@ function renderSettings() {
     <p class="muted small">New versions are built automatically from the GitHub repo. Updating keeps your data.</p>
   </div>
   <div style="text-align:center;padding:18px 10px 8px" class="muted small">
+    <div style="font-size:18px;font-weight:800;color:var(--primary);margin-bottom:6px">FacultyDay</div>
     <div style="font-size:13px">Developed by</div>
     <div style="font-size:16px;font-weight:800;color:var(--text);margin:2px 0">Shovon Mandal</div>
     <div>Lecturer, Department of CSE</div>
@@ -977,7 +978,7 @@ async function showVersion() {
 async function getVersion() { try { return await (await fetch('version.json', { cache: 'no-store' })).json(); } catch { return {}; } }
 async function fetchLatest() {
   const v = await getVersion(); const cur = +v.versionCode || 0;
-  const make = tag => { const n = +(String(tag || '').split('.').pop()) || 0; return { latest: n, cur, tag, url: `https://github.com/${REPO}/releases/download/${tag}/OfficeTimeTracker-${tag}.apk` }; };
+  const make = tag => { const n = +(String(tag || '').split('.').pop()) || 0; return { latest: n, cur, tag, url: `https://github.com/${REPO}/releases/download/${tag}/FacultyDay-${tag}.apk` }; };
   // 1) native request to the releases page (no CORS, no API rate limit) — final URL ends with /tag/v1.0.N
   if (isNative && CH) {
     try {
@@ -1005,7 +1006,7 @@ async function autoCheckUpdate(force) {
     if (S.meta.update && S.meta.notifiedVersion !== u.latest && isNative && LN) {
       S.meta.notifiedVersion = u.latest;
       const perm = await safe(() => LN.checkPermissions());
-      if (perm && perm.display === 'granted') safe(() => LN.schedule({ notifications: [{ id: 40, title: '🆕 New version available', body: `Office Time Tracker ${u.tag} — tap to download`, schedule: { at: new Date(Date.now() + 1500) }, channelId: 'timer', smallIcon: 'ic_stat_notify' }] }));
+      if (perm && perm.display === 'granted') safe(() => LN.schedule({ notifications: [{ id: 40, title: '🆕 New version available', body: `FacultyDay ${u.tag} — tap to download`, schedule: { at: new Date(Date.now() + 1500) }, channelId: 'timer', smallIcon: 'ic_stat_notify' }] }));
     }
     localStorage.setItem(KEY, JSON.stringify(S));
     if (tab === 'home') renderHome();
@@ -1036,7 +1037,7 @@ async function doUpdate() {
     h = await NT.addListener('updateProgress', e => { const p = prog(); if (p) p.firstElementChild.style.width = e.percent + '%'; if (txt()) txt().textContent = `Downloading… ${e.percent}%`; });
     const r = await NT.installUpdate({ url: u.url });
     if (r && r.needsPermission) {
-      if (txt()) txt().innerHTML = 'Allow <b>Install unknown apps</b> for Office Time Tracker (screen just opened), then come back and tap Download again.';
+      if (txt()) txt().innerHTML = 'Allow <b>Install unknown apps</b> for FacultyDay (screen just opened), then come back and tap Download again.';
     } else if (txt()) txt().textContent = 'Downloaded ✓ — tap Install / Update on the next screen.';
   } catch (e) {
     if (txt()) txt().textContent = 'In-app download failed — opening the browser instead.';
@@ -1307,7 +1308,7 @@ async function importOther() {
   toast('Reading file…', 4000);
   let tables;
   try { tables = await readAnyTables(f); } catch (e) { return toast('Could not read this file: ' + (e.message || e), 4000); }
-  if (tables && tables.ownBackup) { toast('This is an Office Time Tracker backup — use Restore'); return restore(); }
+  if (tables && tables.ownBackup) { toast('This is an FacultyDay backup — use Restore'); return restore(); }
   if (!tables || !tables.length) return toast('No table data found in this file', 3500);
   tables.sort((a, b) => scoreTable(b) - scoreTable(a));
   let ti = 0, map = guessMap(tables[0].cols), from = '', to = '', over = true;
@@ -1629,9 +1630,9 @@ async function shareFile(name, text, mime = 'application/json') {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: mime })); a.download = name; a.click();
 }
 async function backupNow() {
-  const name = `OfficeTimeTracker-backup-${dkey(new Date())}.json`;
+  const name = `FacultyDay-backup-${dkey(new Date())}.json`;
   if (isNative && NT) { await mirrorToFile(); const r = await safe(() => NT.backupToDocuments()); if (r) toast('Saved to ' + r.where, 3500); configureBackup(); }
-  await shareFile('OfficeTimeTracker-backup.json', backupJSON());
+  await shareFile('FacultyDay-backup.json', backupJSON());
 }
 async function configureBackup() {
   if (!isNative || !NT) return null;
@@ -1652,7 +1653,7 @@ async function restore() {
   const f = await pickFile('application/json,.json,*/*'); if (!f) return;
   let obj; try { obj = JSON.parse(await f.text()); } catch { return toast('Invalid backup file'); }
   const data = obj && obj.data ? obj.data : obj;
-  if (!data || !data.settings) return toast('This is not an Office Time Tracker backup');
+  if (!data || !data.settings) return toast('This is not an FacultyDay backup');
   const nDays = Object.keys(data.days || {}).length;
   if (!(await confirmBox('Restore backup?', `${nDays} days, ${(data.classes || []).length} classes. Current data will be replaced.`, 'Restore', true))) return;
   S = normalize(data); save(); applyTheme(); go('home'); scheduleAll(); toast('Restored ✓');
@@ -1738,7 +1739,7 @@ async function copyText(t) {
 async function shareApp() {
   const ok = await copyText(SHARE_MSG);
   toast(ok ? 'Message copied ✓ — paste it anywhere' : 'Opening share…');
-  if (isNative && ShareP) { await safe(() => ShareP.share({ title: 'Office Time Tracker', text: SHARE_MSG, dialogTitle: 'Share app' })); }
+  if (isNative && ShareP) { await safe(() => ShareP.share({ title: 'FacultyDay', text: SHARE_MSG, dialogTitle: 'Share app' })); }
   else if (navigator.share) { try { await navigator.share({ text: SHARE_MSG }); } catch { } }
 }
 
@@ -1815,7 +1816,7 @@ const HELP = {
   schedule: ['Schedule & target', 'Office start/end time for each weekday (shown on Today and used for the punch-in reminder). <b>Target h</b> sets required hours for that weekday — leave empty to use weekly hours ÷ working days.'],
   notifications: ['Notifications', 'Class reminders before each class, punch-in reminder at office time and an alert when today\'s target is complete. Tap <b>Permissions</b> to allow exact alarms and battery Unrestricted so reminders arrive on time.'],
   classNotif: ['Class reminders', 'Notification before each class showing Room → Section → Time → Course. Set the minutes (default 5 and 2). Skipped on leave and holidays.'],
-  backup: ['Backup & restore', '<b>Backup now</b> saves all your data to a file — keep it in Drive/WhatsApp. After reinstalling, <b>Restore</b> that file to get everything back.<br><br><b>Daily auto-backup</b> runs every day at the set time (default 11:00 PM), even when the app is closed, and updates one file: <b>Documents/OfficeTimeTracker/OfficeTimeTracker-backup.json</b>. It is the same file every day (always the newest data). To restore, pick that file in Restore.'],
+  backup: ['Backup & restore', '<b>Backup now</b> saves all your data to a file — keep it in Drive/WhatsApp. After reinstalling, <b>Restore</b> that file to get everything back.<br><br><b>Daily auto-backup</b> runs every day at the set time (default 11:00 PM), even when the app is closed, and updates one file: <b>Documents/FacultyDay/FacultyDay-backup.json</b>. It is the same file every day (always the newest data). To restore, pick that file in Restore.'],
   worklog: ['Import from another app', 'Bring in data from any other time-tracking app: its database (.db, e.g. worklog.db), CSV, Excel (.xlsx) or JSON export.<br><br>Columns (start, end, date, hours, note) are detected automatically and you can change them. Leave / holiday / weekend notes become day statuses. Choose the date range — days that already exist are updated.'],
   app: ['App', 'Shows the version. When a new version is released, the app tells you on opening — tap Download and install it over the old one; data is kept.'],
 };
@@ -1948,7 +1949,7 @@ async function dial(num) {
 
 // ---------------- Onboarding ----------------
 function onboarding() {
-  openModal(`<h2>👋 Welcome</h2><div class="welcomebox" style="margin:6px 0 4px"><div>📴 <b>Works fully offline, only on this phone.</b></div><div>🔒 No login. All your data stays on this phone — nothing is uploaded. Internet is only used to check for updates.</div></div>
+  openModal(`<h2>👋 Welcome to FacultyDay</h2><div class="welcomebox" style="margin:6px 0 4px"><div>📴 <b>Works fully offline, only on this phone.</b></div><div>🔒 No login. All your data stays on this phone — nothing is uploaded. Internet is only used to check for updates.</div></div>
     <label class="lbl">Your name</label><input id="obName" placeholder="e.g. Shovon Mandal">
     <label class="lbl">Initial in routine (optional)</label><input id="obIni" data-upper autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="e.g. SM">
     <label class="lbl">Office hours per week</label><input type="number" id="obW" value="36">

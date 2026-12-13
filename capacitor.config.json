@@ -1,6 +1,6 @@
 {
   "appId": "com.shovon.officetracker",
-  "appName": "Office Time Tracker",
+  "appName": "FacultyDay",
   "webDir": "www",
   "android": { "allowMixedContent": false },
   "plugins": {

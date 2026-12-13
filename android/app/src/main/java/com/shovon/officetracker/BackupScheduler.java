@@ -24,11 +24,11 @@ import java.util.Calendar;
 import java.util.Date;
 import java.util.Locale;
 
-/** Daily automatic backup (default 23:00) of the app data mirror into Documents/OfficeTimeTracker. */
+/** Daily automatic backup (default 23:00) of the app data mirror into Documents/FacultyDay. */
 public class BackupScheduler {
     static final String PREFS = "ott_backup";
     static final String ACTION = "com.shovon.officetracker.DAILY_BACKUP";
-    static final String FOLDER = "OfficeTimeTracker";
+    static final String FOLDER = "FacultyDay";
     static final int KEEP_DAYS = 14;
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
@@ -79,7 +79,7 @@ public class BackupScheduler {
         String now = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ", Locale.US).format(new Date());
         String json = "{\"app\":\"office-time-tracker\",\"format\":1,\"exportedAt\":\"" + now + "\",\"auto\":true,\"data\":" + data + "}";
         byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
-        String name = "OfficeTimeTracker-backup.json"; // always the same file — overwritten every time
+        String name = "FacultyDay-backup.json"; // always the same file — overwritten every time
         String where;
         if (Build.VERSION.SDK_INT >= 29) {
             ContentResolver cr = c.getContentResolver();

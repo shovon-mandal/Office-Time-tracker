@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Office Time Tracker</string>
-    <string name="title_activity_main">Office Time Tracker</string>
+    <string name="app_name">FacultyDay</string>
+    <string name="title_activity_main">FacultyDay</string>
     <string name="package_name">com.shovon.officetracker</string>
     <string name="custom_url_scheme">com.shovon.officetracker</string>
 </resources>

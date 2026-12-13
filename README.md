@@ -1,6 +1,8 @@
-# Office Time Tracker (offline Android app)
+# FacultyDay (offline Android app)
 
-**Download (always the latest APK):** https://github.com/shovon-mandal/Office-Time-tracker/releases/latest/download/OfficeTimeTracker.apk
+_Formerly "Office Time Tracker"._
+
+**Download (always the latest APK):** https://github.com/shovon-mandal/Office-Time-tracker/releases/latest/download/FacultyDay.apk
 
 Punch in / punch out office time tracker + class routine assistant for NUBTK teachers.
 No login, no server — **all data stays on the phone**.
@@ -25,7 +27,7 @@ No login, no server — **all data stays on the phone**.
 - Call CR/ACR from a class card; save teachers / CRs to Contacts into a **NUBTK** group
   (`Name (Initial) NUBTK`, `Name CR CSE 4B Fall 2026 NUBTK`).
 - **Reminders** (meeting, class test, presentation…) — notification 1 day before and 5 min before.
-- Backup / Restore (JSON) + daily auto-backup to `Documents/OfficeTimeTracker/`.
+- Backup / Restore (JSON) + daily auto-backup to `Documents/FacultyDay/FacultyDay-backup.json`.
 - Light / dark / auto theme.
 
 ## Build

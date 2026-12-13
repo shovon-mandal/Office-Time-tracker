@@ -73,25 +73,28 @@ jobs:
             echo "Build failed (attempt $i), retrying in $((i*30))s..."; sleep $((i*30))
           done
           mkdir -p ../dist
+          cp app/build/outputs/apk/release/app-release.apk ../dist/FacultyDay-v1.0.${{ github.run_number }}.apk
+          # fixed name -> permanent direct link: releases/latest/download/FacultyDay.apk
+          cp app/build/outputs/apk/release/app-release.apk ../dist/FacultyDay.apk
+          # old names kept so older installs (and old shared links) can still update
           cp app/build/outputs/apk/release/app-release.apk ../dist/OfficeTimeTracker-v1.0.${{ github.run_number }}.apk
-          # same file with a fixed name -> permanent direct link: releases/latest/download/OfficeTimeTracker.apk
           cp app/build/outputs/apk/release/app-release.apk ../dist/OfficeTimeTracker.apk
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: OfficeTimeTracker-apk
+          name: FacultyDay-apk
           path: dist/*.apk
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
-          name: Office Time Tracker v1.0.${{ github.run_number }}
+          name: FacultyDay v1.0.${{ github.run_number }}
           body: |
             Automatic build from commit ${{ github.sha }}.
             Download the APK below and install it on your Android phone.
-            Permanent direct link (always the latest): https://github.com/${{ github.repository }}/releases/latest/download/OfficeTimeTracker.apk
+            Permanent direct link (always the latest): https://github.com/${{ github.repository }}/releases/latest/download/FacultyDay.apk
             Your data stays on the phone — updating over the old version keeps it.
           files: dist/*.apk
           make_latest: true
