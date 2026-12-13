@@ -168,8 +168,13 @@ function weekStartDay() {
 }
 function weekOf(date) {
   const ws = weekStartDay(); const diff = (date.getDay() - ws + 7) % 7;
-  const start = addDays(new Date(date.getFullYear(), date.getMonth(), date.getDate()), -diff);
-  return { start, end: addDays(start, 6) };
+  let start = addDays(new Date(date.getFullYear(), date.getMonth(), date.getDate()), -diff), end = addDays(start, 6);
+  if (st().weekInMonth !== false) { // weeks never cross the month cycle (26 → 25)
+    const c = cycleOf(date);
+    if (start < c.start) start = c.start;
+    if (end > c.end) end = c.end;
+  }
+  return { start, end };
 }
 function segOf(date, idx) { // idx 0,1,2 within cycle; null => containing segment
   // fixed calendar dates: with month start 26 -> 26–05, 06–15, 16–25 (no matter 28/30/31-day months)
@@ -825,6 +830,7 @@ function renderSettings() {
     <label class="lbl">Week starts</label>
     <select id="sWS"><option value="auto" ${s.weekStartMode === 'auto' ? 'selected' : ''}>Auto — day after weekend (${DOWL[weekStartDay()]})</option>
       ${[6, 0, 1, 2, 3, 4, 5].map(d => `<option value="${d}" ${s.weekStartMode === 'manual' && +s.weekStart === d ? 'selected' : ''}>${DOWL[d]}</option>`).join('')}</select>
+    <div class="switch"><span><b>Weeks stay inside the month</b><br><span class="muted small">First week = month start → weekend, last week ends on day ${s.cycleEnd}</span></span><input type="checkbox" id="sWIM" ${s.weekInMonth !== false ? 'checked' : ''}></div>
     <div class="switch"><span><b>Count all days</b> ${ib('countAll')}<br><span class="muted small">Leave/weekend/holiday counted as ${hm(dailyMin())}</span></span><input type="checkbox" id="sCount" ${s.countAll ? 'checked' : ''}></div>
   </div>
   <div class="card"><h3><span>Schedule & target ${ib('schedule')}</span><span class="sub">week total ${hm([0, 1, 2, 3, 4, 5, 6].filter(d => !s.weekend.includes(d)).reduce((a, d) => a + weekdayTarget(d), 0))}</span></h3>
@@ -874,6 +880,7 @@ function renderSettings() {
   bind('sCS', e => { const v = +e.target.value; if (v >= 1 && v <= 31) { s.cycleStart = v; if (!e.target.dataset.touched) s.cycleEnd = v === 1 ? 31 : v - 1; save(); renderSettings(); } });
   bind('sCE', e => { const v = +e.target.value; if (v >= 1 && v <= 31) { s.cycleEnd = v; save(); } });
   bind('sWS', e => { if (e.target.value === 'auto') s.weekStartMode = 'auto'; else { s.weekStartMode = 'manual'; s.weekStart = +e.target.value; } save(); });
+  bind('sWIM', e => { s.weekInMonth = e.target.checked; save(); });
   bind('sCount', e => { s.countAll = e.target.checked; save(); });
   bind('sNC', e => { s.notifyClass = e.target.checked; save(); scheduleClassNotifications(); });
   bind('sNM', e => { const v = e.target.value.split(/[,\s]+/).map(Number).filter(n => n > 0 && n < 180); s.notifyMins = v.length ? v : [5, 2]; save(); scheduleClassNotifications(); });
@@ -1336,7 +1343,7 @@ const HELP = {
   crs: ['CR / ACR', 'Class representatives of your sections (or all sections). 📞 call, ＋👤 save to Contacts, ✎ edit name/phone. Upload a new CR/ACR list PDF to replace the whole list.'],
   teachers: ['Teachers', 'Faculty list with phone numbers. Search, 📞 call, ＋👤 save to Contacts (as "Name (Initial) NUBTK"), ✎ edit. Upload a new teacher list PDF to replace it.'],
   profile: ['Profile', 'Your name and routine initial. Choose yourself from the teacher list and your classes load from the routine automatically.'],
-  job: ['Job settings', 'Office hours per week (36h → 6h per working day), weekend days, the month cycle (26 → 25) and which day the week starts.'],
+  job: ['Job settings', 'Office hours per week (36h → 6h per working day), weekend days, the month cycle (26 → 25) and which day the week starts. With "Weeks stay inside the month" on, a week is cut at the month start/end, so a short first week (e.g. Fri 26 → Mon) is counted on its own.'],
   schedule: ['Schedule & target', 'Office start/end time for each weekday (shown on Today and used for the punch-in reminder). <b>Target h</b> sets required hours for that weekday — leave empty to use weekly hours ÷ working days.'],
   notifications: ['Notifications', 'Class reminders before each class, punch-in reminder at office time and an alert when today\'s target is complete. Tap <b>Allow exact alarms</b> so reminders arrive on time.'],
   classNotif: ['Class reminders', 'Notification before each class showing Room → Section → Time → Course. Set the minutes (default 5 and 2). Skipped on leave and holidays.'],
