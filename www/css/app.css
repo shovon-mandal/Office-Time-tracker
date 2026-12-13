@@ -118,7 +118,7 @@ main { padding: 4px 14px calc(90px + var(--safe-bot)); max-width: 720px; margin:
 .cal .d { border-radius: 10px; background: var(--card2); min-height: 56px; padding: 4px 3px; text-align: center; border: 1px solid transparent; display: flex; flex-direction: column; align-items: center; gap: 1px; }
 .cal .d .n { font-size: 12px; font-weight: 800; }
 .cal .d .h { font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.cal .d .t { font-size: 9px; font-weight: 800; text-transform: uppercase; }
+.cal .d .t { font-size: 8px; font-weight: 800; text-transform: uppercase; line-height: 1.2; }
 .cal .d.today { border-color: var(--primary); }
 .cal .d.out { visibility: hidden; }
 .cal .d.weekend { background: var(--wk-soft); color: var(--wk); }

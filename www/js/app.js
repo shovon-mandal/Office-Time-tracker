@@ -111,8 +111,8 @@ function dayType(key) {
   return autoType(key);
 }
 function reasonOf(key) { const r = S.days[key]; if (r && r.reason) return r.reason; const h = dayType(key) === 'holiday' && holidayOf(key); return h ? h.name : ''; }
-const TYPE_LABEL = { work: 'Working day', weekend: 'Weekend', cl: 'Casual Leave', ml: 'Medical Leave', holiday: 'Holiday' };
-const TYPE_SHORT = { work: 'Work', weekend: 'Off', cl: 'CL', ml: 'ML', holiday: 'Hol' };
+const TYPE_LABEL = { work: 'Working day', weekend: 'Weekend 😊', cl: 'Casual Leave', ml: 'Medical Leave', holiday: 'Holiday' };
+const TYPE_SHORT = { work: 'Work', weekend: 'Weekend',  cl: 'CL', ml: 'ML', holiday: 'Hol' };
 
 function recOf(key) { return S.days[key] || {}; }
 function workedMin(key, now = Date.now()) {
@@ -323,7 +323,7 @@ function renderHome() {
     </div>
     <div class="muted small" id="finishAt" style="margin-bottom:10px"></div>
     ${dayStatusPicker(k, status, rec)}
-    ${status !== 'work' && !rec.present && !S.active && !rec.in ? `<div class="banner" style="text-align:center;margin:0">${{ holiday: '🎉', cl: '🏖', ml: '🩺', weekend: '🛋' }[status] || ''} <b>${TYPE_LABEL[status]}${reasonOf(k) ? ' — ' + esc(reasonOf(k)) : ''}</b><br><span class="small">No punch needed today.</span></div>
+    ${status !== 'work' && !rec.present && !S.active && !rec.in ? `<div class="banner" style="text-align:center;margin:0">${{ holiday: '🎉', cl: '🏖', ml: '🩺', weekend: '😊' }[status] || ''} <b>${TYPE_LABEL[status]}${reasonOf(k) ? ' — ' + esc(reasonOf(k)) : ''}</b><br><span class="small">No punch needed today.</span></div>
       <button class="btn block" style="margin-top:8px" data-act="present">🏢 Present / office today anyway</button>` : `
     <button class="btn punch-btn ${S.active || rec.out ? 'bad' : 'ok'}" data-act="punch" id="punchBtn">${S.active ? '■  Punch Out' : rec.out ? '↻  Punch Out again' : '▶  Punch In'}</button>
     ${status !== 'work' && rec.present && !rec.in && !S.active ? '<button class="btn sm ghost" data-act="notPresent" style="margin-top:6px">Undo — not working today</button>' : ''}`}
@@ -361,7 +361,7 @@ function dayStatusPicker(k, status, rec) {
   const needReason = ['cl', 'ml', 'holiday'].includes(p.s);
   const off = status !== 'work';
   return `<div style="text-align:left;margin:0 0 12px">
-    <div class="chips" style="justify-content:center;align-items:center">${ib('status')}${['work', 'cl', 'ml', 'holiday', 'weekend'].map(s => `<button class="chip ${s} ${p.s === s ? 'on' : ''}" data-act="pickStatus" data-s="${s}">${{ work: 'Working', cl: 'Casual Leave', ml: 'Medical Leave', holiday: 'Holiday', weekend: 'Weekend' }[s]}</button>`).join('')}</div>
+    <div class="chips" style="justify-content:center;align-items:center">${ib('status')}${['work', 'cl', 'ml', 'holiday', 'weekend'].map(s => `<button class="chip ${s} ${p.s === s ? 'on' : ''}" data-act="pickStatus" data-s="${s}">${{ work: 'Working', cl: 'Casual Leave', ml: 'Medical Leave', holiday: 'Holiday', weekend: 'Weekend 😊' }[s]}</button>`).join('')}</div>
     ${needReason ? `<input id="stReason" style="margin-top:8px" placeholder="${p.s === 'holiday' ? 'Reason (e.g. Semester break, Govt holiday)' : 'Reason (optional)'}" value="${esc(p.reason || '')}">
     ${p.s === 'holiday' ? `<div class="chips" style="margin-top:6px">${['Semester break', 'Govt holiday', 'University holiday'].map(x => `<button class="chip sm" data-act="pickReason" data-v="${x}">${x}</button>`).join('')}</div>` : ''}` : ''}
     ${changed ? `<button class="btn primary block" style="margin-top:8px" data-act="submitStatus">✓ Submit — mark today as ${TYPE_LABEL[p.s]}</button>` : ''}
@@ -443,7 +443,7 @@ function renderHistory() {
     const fut = d.key > tk;
     const cls = [d.type !== 'work' ? d.type : '', d.key === tk ? 'today' : '', fut ? 'future' : '', d.type === 'work' && !fut && d.key !== tk ? (d.worked >= d.target ? 'good' : 'short') : ''].join(' ');
     cells.push(`<button class="d ${cls}" data-act="editDay" data-k="${d.key}"><span class="n">${d.date.getDate()}</span>
-      <span class="h">${d.worked > 0 ? (d.worked / 60).toFixed(1) + 'h' : ''}</span><span class="t">${d.type !== 'work' ? TYPE_SHORT[d.type] : (d.rec && d.rec.note ? '✎' : '')}</span></button>`);
+      <span class="h">${d.worked > 0 ? (d.worked / 60).toFixed(1) + 'h' : ''}</span><span class="t">${d.type === 'weekend' ? '<span style="font-size:15px;line-height:1">😊</span><br>Weekend' : d.type !== 'work' ? TYPE_SHORT[d.type] : (d.rec && d.rec.note ? '✎' : '')}</span></button>`);
   }
   view.innerHTML = `
   <div class="card">
@@ -451,7 +451,7 @@ function renderHistory() {
       <button class="btn sm" data-act="histPrev">‹ Prev</button><b>${rangeLabel(cy)}</b><button class="btn sm" data-act="histNext">Next ›</button>
     </div>
     <div class="cal">${[0, 1, 2, 3, 4, 5, 6].map(i => `<div class="dow">${DOW[(ws + i) % 7]}</div>`).join('')}${cells.join('')}</div>
-    <div class="legend"><span class="pill work">Work</span><span class="pill weekend">Weekend</span><span class="pill cl">CL</span><span class="pill ml">ML</span><span class="pill holiday">Holiday</span></div>
+    <div class="legend"><span class="pill work">Work</span><span class="pill weekend">Weekend 😊</span><span class="pill cl">CL</span><span class="pill ml">ML</span><span class="pill holiday">Holiday</span></div>
     <p class="muted small">Tap any day to edit punch time, leave, holiday or note.</p>
   </div>
   <div class="card"><h3><span>Holiday list ${ib('holidays')}</span><span class="sub">${S.holidays.length} saved</span></h3>
@@ -477,7 +477,7 @@ function editDay(k) {
   const draw = () => {
     openModal(`<h2>${fmtDL(d)}</h2><div class="muted small">${TYPE_LABEL[dayType(k)]} · target ${hm(targetMin(k))}</div>
     <label class="lbl">Status</label>
-    <div class="chips">${['work', 'cl', 'ml', 'holiday', 'weekend'].map(s => `<button class="chip ${s} ${status === s ? 'on' : ''}" data-st="${s}">${{ work: 'Working', cl: 'CL', ml: 'ML', holiday: 'Holiday', weekend: 'Weekend' }[s]}</button>`).join('')}</div>
+    <div class="chips">${['work', 'cl', 'ml', 'holiday', 'weekend'].map(s => `<button class="chip ${s} ${status === s ? 'on' : ''}" data-st="${s}">${{ work: 'Working', cl: 'CL', ml: 'ML', holiday: 'Holiday', weekend: 'Weekend 😊' }[s]}</button>`).join('')}</div>
     <label class="lbl">Reason / Holiday name</label><input id="edReason" value="${esc(reason)}" placeholder="optional">
     <div class="grid2"><div><label class="lbl">Punch in</label><input type="time" id="edIn" value="${vIn}"></div>
     <div><label class="lbl">Punch out ${isActive ? '(running)' : ''}</label><input type="time" id="edOut" value="${vOut}" ${isActive ? 'disabled' : ''}></div></div>
@@ -841,7 +841,7 @@ function renderSettings() {
   <div class="card"><h3><span>Job settings ${ib('job')}</span></h3>
     <div class="grid2"><div><label class="lbl">Office hours / week</label><input type="number" id="sWeekly" min="1" max="90" step="0.5" value="${s.weeklyHours}"></div>
     <div><label class="lbl">Per working day</label><input disabled value="${hm(dailyMin())}"></div></div>
-    <label class="lbl">Weekend</label>
+    <label class="lbl">Weekend 😊</label>
     <div class="chips">${[6, 0, 1, 2, 3, 4, 5].map(d => `<button class="chip ${s.weekend.includes(d) ? 'on weekend' : ''}" data-act="toggleWeekend" data-d="${d}">${DOW[d]}</button>`).join('')}</div>
     <div class="grid2"><div><label class="lbl">Month starts on day</label><input type="number" id="sCS" min="1" max="31" value="${s.cycleStart}"></div>
     <div><label class="lbl">Month ends on day</label><input type="number" id="sCE" min="1" max="31" value="${s.cycleEnd}"></div></div>
@@ -854,7 +854,7 @@ function renderSettings() {
   <div class="card"><h3><span>Schedule & target ${ib('schedule')}</span></h3>
     <div class="row muted small" style="margin-bottom:4px"><span style="width:40px"></span><span class="grow">Start</span><span class="grow">End</span><span style="width:70px;text-align:center">Hours</span></div>
     ${[6, 0, 1, 2, 3, 4, 5].map(d => { const man = s.dayTargets[d] !== undefined && s.dayTargets[d] !== null && s.dayTargets[d] !== ''; return `<div class="row" style="margin-bottom:6px"><b style="width:40px">${DOW[d]}</b>
-      ${s.weekend.includes(d) ? '<span class="muted small grow">Weekend</span>' : `<input type="time" class="grow" style="min-width:0;padding:10px 6px" data-sch="${d}" data-i="0" value="${(s.schedule[d] || [])[0] || ''}"><input type="time" class="grow" style="min-width:0;padding:10px 6px" data-sch="${d}" data-i="1" value="${(s.schedule[d] || [])[1] || ''}">
+      ${s.weekend.includes(d) ? '<span class="muted small grow">Weekend 😊</span>' : `<input type="time" class="grow" style="min-width:0;padding:10px 6px" data-sch="${d}" data-i="0" value="${(s.schedule[d] || [])[0] || ''}"><input type="time" class="grow" style="min-width:0;padding:10px 6px" data-sch="${d}" data-i="1" value="${(s.schedule[d] || [])[1] || ''}">
       <input type="number" step="0.25" min="0" max="24" style="width:70px;padding:10px 6px;text-align:center;${man ? 'border-color:var(--warn)' : ''}" data-tgt="${d}" value="${man ? s.dayTargets[d] : +(weekdayTarget(d) / 60).toFixed(2)}" title="${man ? 'manual' : 'auto from time'}">`}</div>`; }).join('')}
     <div class="stat" style="margin:8px 0;display:flex;justify-content:space-between;align-items:center">
       <div><div class="k">Week total (from schedule)</div><div class="v">${hm(weekTotalMin())}</div></div>
@@ -1567,7 +1567,7 @@ function onboarding() {
     <label class="lbl">Your name</label><input id="obName" placeholder="e.g. Shovon Mandal">
     <label class="lbl">Initial in routine (optional)</label><input id="obIni" placeholder="e.g. SM">
     <label class="lbl">Office hours per week</label><input type="number" id="obW" value="36">
-    <label class="lbl">Weekend</label>
+    <label class="lbl">Weekend 😊</label>
     <div class="chips" id="obWk">${[6, 0, 1, 2, 3, 4, 5].map(d => `<button class="chip ${d === 1 ? 'on weekend' : ''}" data-d="${d}">${DOW[d]}</button>`).join('')}</div>
     <button class="btn primary block" id="obGo" style="margin-top:16px">Start</button>
     <button class="btn block" id="obRestore" style="margin-top:8px">⇧ Restore from backup file</button>`);
