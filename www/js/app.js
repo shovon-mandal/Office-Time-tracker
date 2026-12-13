@@ -732,6 +732,10 @@ async function uploadPdf(prefer) {
     const doc = await lib.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise;
     parsed = await RoutineParser.parseRoutinePdf(doc);
   } catch (e) { console.error(e); return toast('Could not read PDF: ' + e.message, 4000); }
+  if (!parsed.faculty.length && (prefer === 'faculty' || (!parsed.classes.length && !parsed.crs.length))) {
+    try { const P = await loadInvigParser(); const fm = P.pdfItemsToFaculty(await pdfItemsAll(await f.arrayBuffer())) || {};
+      parsed.faculty = Object.values(fm).map(x => ({ name: x.name || '', initial: (x.initial || '').toUpperCase(), designation: x.designation || '', subject: x.subject || '', phone: (x.phones || [])[0] || '', email: x.email || '' })).filter(x => x.name || x.initial); } catch { }
+  }
   const has = { classes: parsed.classes.length > 0, faculty: parsed.faculty.length > 0, crs: parsed.crs.length > 0 };
   if (!has.classes && !has.faculty && !has.crs) return toast('No routine / teacher list / CR list found in this PDF', 4000);
   const use = { ...has };
@@ -1469,6 +1473,13 @@ async function pdfItemsAll(buf) {
 }
 async function sheetGrids(buf) { const X = await loadScript('vendor/xlsx.full.min.js', 'XLSX'); const wb = X.read(buf, { cellDates: true }); return wb.SheetNames.map(n => X.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: '' })); }
 const isPdfBuf = (name, buf) => /\.pdf$/i.test(name) || new Uint8Array(buf.slice(0, 4)).join() === '37,80,68,70';
+function setSharedFaculty(map, file) {
+  const R = ensureRoutine();
+  const list = Object.values(map || {}).filter(f => f && (f.name || f.initial)).map(f => ({ id: uid(), name: f.name || '', initial: (f.initial || '').toUpperCase(), designation: f.designation || '', subject: f.subject || '', phone: (f.phones || [])[0] || f.phone || '', email: f.email || '' }));
+  if (!list.length) return 0;
+  R.faculty = list; R.updated.faculty = { at: Date.now(), file }; R.bundled = false;
+  return list.length;
+}
 async function uploadDuty(kind) {
   const f = await pickFile(kind === 'fac' ? '.pdf,.xlsx,.xls,.csv,application/pdf' : '.xlsx,.xls,.csv,.pdf,application/pdf'); if (!f) return;
   toast('Reading file…', 6000);
@@ -1478,26 +1489,28 @@ async function uploadDuty(kind) {
       let fac = {};
       if (isPdfBuf(f.name, buf)) fac = P.pdfItemsToFaculty(await pdfItemsAll(buf)); else (await sheetGrids(buf)).forEach(g => Object.assign(fac, P.parseFacultyGrid(g)));
       if (!Object.keys(fac).length) return toast('No faculty list found in this file', 3500);
-      S.invig = S.invig || { duties: [], meta: {}, faculty: {} }; S.invig.faculty = fac; S.invig.facFile = f.name; save(); renderDuty();
-      return toast(`✓ ${Object.keys(fac).length} faculty loaded`);
+      const n = setSharedFaculty(fac, f.name);
+      S.invig = S.invig || { duties: [], meta: {}, faculty: {} }; S.invig.faculty = {}; S.invig.facFile = f.name; save(); renderDuty();
+      return toast(`✓ ${n} teachers loaded — shared with Classes`);
     }
     let sched = null, fac = {};
     if (isPdfBuf(f.name, buf)) { const items = await pdfItemsAll(buf); sched = P.pdfItemsToSchedule(items); fac = P.pdfItemsToFaculty(items) || {}; }
     else (await sheetGrids(buf)).forEach(g => { const r = P.gridToSchedule(g); if (r && (!sched || r.duties.length > sched.duties.length)) sched = r; Object.assign(fac, P.parseFacultyGrid(g)); });
     if (!sched || !sched.duties.length) return toast('No duty list found in this file', 3500);
-    const keepFac = S.invig && S.invig.faculty && Object.keys(S.invig.faculty).length && !Object.keys(fac).length ? S.invig.faculty : fac;
+    const nFac = Object.keys(fac).length ? setSharedFaculty(fac, f.name) : 0;
     sched.duties.forEach(d => { d.id = uid(); });
-    S.invig = { duties: sched.duties, meta: sched.meta || {}, faculty: keepFac, file: f.name, at: Date.now(), facFile: Object.keys(fac).length ? f.name : (S.invig && S.invig.facFile) || '' };
+    S.invig = { duties: sched.duties, meta: sched.meta || {}, faculty: {}, file: f.name, at: Date.now(), facFile: nFac ? f.name : (S.invig && S.invig.facFile) || '' };
     save(); dutyView = 'mine'; renderDuty(); scheduleDutyNotifications();
     const mine = S.invig.duties.filter(d => d.fac === st().initial).length;
     toast(`✓ ${sched.duties.length} duties loaded${st().initial ? ` · ${mine} for ${st().initial}` : ''}`, 3500);
   } catch (e) { console.error(e); toast('Could not read: ' + (e.message || e), 4000); }
 }
 function facInfo(ini) {
+  const r = ((S.routine && S.routine.faculty) || []).find(x => x.initial === ini);
+  if (r) return { name: r.name, phone: r.phone, designation: r.designation };
   const f = S.invig && S.invig.faculty && S.invig.faculty[ini];
   if (f) return { name: f.name, phone: (f.phones || [])[0] || f.phone || '', designation: f.designation || '' };
-  const r = ((S.routine && S.routine.faculty) || []).find(x => x.initial === ini);
-  return r ? { name: r.name, phone: r.phone, designation: r.designation } : { name: '', phone: '' };
+  return { name: '', phone: '' };
 }
 const facChip = ini => { const i = facInfo(ini); return `<span class="pill" style="margin:2px 4px 2px 0">${esc(ini)}${i.name ? ' · ' + esc(i.name) : ''}${i.phone ? ` <a data-act="dial" data-num="${esc(i.phone)}" style="text-decoration:none">📞</a>` : ''}</span>`; };
 const dutyDateLbl = d => { const x = pkey(d.date); return `${DOW[x.getDay()]}, ${pad(x.getDate())} ${MON[x.getMonth()]}`; };
@@ -1611,9 +1624,9 @@ async function renderDuty() {
     <div class="seg">${[['mine', `My duties (${mine.length})`], ['date', 'By date'], ['search', 'Search'], ['ci', 'CI list']].map(([k, l]) => `<button class="chip ${dutyView === k ? 'on' : ''}" data-act="dutyView" data-v="${k}">${l}</button>`).join('')}</div>
   </div>
   <div class="card">${body}${SRC_NOTE}</div>
-  <div class="card"><div class="muted small">📄 ${esc(S.invig.file || '')} · ${S.invig.duties.length} duties · uploaded ${new Date(S.invig.at || Date.now()).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}<br>👥 Faculty names/phones: ${nf ? `${nf} from ${esc(S.invig.facFile || 'file')}` : 'from the routine teacher list'}</div>
+  <div class="card"><div class="muted small">📄 ${esc(S.invig.file || '')} · ${S.invig.duties.length} duties · uploaded ${new Date(S.invig.at || Date.now()).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}<br>👥 Teachers: ${((S.routine && S.routine.faculty) || []).length} — one shared list with Classes${S.routine && S.routine.updated && S.routine.updated.faculty ? ` (from ${esc(S.routine.updated.faculty.file || 'upload')})` : S.routine && S.routine.bundled ? ' (built-in)' : ''}. Edit names/phones in Classes → Teachers.</div>
     <div class="banner" style="margin:8px 0 0;font-weight:600">📄 ${UPLOAD_NOTE}</div>
-    <div class="grid2" style="margin-top:8px"><button class="btn sm" data-act="dutyUpload">📄 Upload new list</button><button class="btn sm" data-act="dutyFac">👥 Upload faculty list</button></div>
+    <div class="grid2" style="margin-top:8px"><button class="btn sm" data-act="dutyUpload">📄 Upload new list</button><button class="btn sm" data-act="dutyFac">👥 Upload teacher list</button></div>
     ${S.invigCalIds.length ? `<button class="btn sm ghost" data-act="dutyCalRemove" style="margin-top:6px">Remove ${S.invigCalIds.length} duties from Calendar</button>` : ''}
   </div>`;
   const q = $('#dutyQ'); if (q) q.oninput = () => { dutyQuery = q.value; const pos = q.selectionStart; renderDuty().then(() => { const n = $('#dutyQ'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }); };
