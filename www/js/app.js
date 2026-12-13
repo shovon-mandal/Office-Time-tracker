@@ -381,7 +381,7 @@ function renderHome() {
     ${dayStatusPicker(k, status, rec)}
     ${status !== 'work' && !rec.present && !S.active && !rec.in ? `<div class="banner" style="text-align:center;margin:0">${{ holiday: '🎉', cl: '🏖', ml: '🩺', weekend: '😊' }[status] || ''} <b>${TYPE_LABEL[status]}${reasonOf(k) ? ' — ' + esc(reasonOf(k)) : ''}</b><br><span class="small">No punch needed today.</span></div>
       <button class="btn block" style="margin-top:8px" data-act="present">🏢 Present / office today anyway</button>` : `
-    <button class="btn punch-btn ${S.active || rec.out ? 'bad' : 'ok'}" data-act="punch" id="punchBtn">${S.active ? '■  Punch Out' : rec.out ? '↻  Punch Out again' : '▶  Punch In'}</button>
+    <button class="btn punch-btn ${S.active || rec.out ? 'bad' : 'ok'}" data-act="punch" id="punchBtn">${S.active ? '■  Punch Out' : rec.out ? '↻  Punch Out' : '▶  Punch In'}</button>
     ${status !== 'work' && rec.present && !rec.in && !S.active ? '<button class="btn sm ghost" data-act="notPresent" style="margin-top:6px">Undo — not working today</button>' : ''}`}
     ${rec.in || S.active ? `<div class="row between" style="margin-top:10px;text-align:left">
       <div class="small"><div>In: <b>${ts12(S.active ? S.active.in : rec.in)}</b></div><div>Out: <b>${rec.out && !S.active ? ts12(rec.out) : '—'}</b></div></div>
@@ -475,7 +475,9 @@ function tick(full) {
       const line = (a, b) => `<div class="row between" style="padding:3px 0"><span>${a}</span><span>${b}</span></div>`;
       nh.innerHTML = st().needHint === false || !my ? '' : `<div class="stat" style="margin:0 0 10px;text-align:left">${sel}
         ${hk === 'today' ? '' : (() => { const fut = q.days.filter(d => d.key > k && d.target > 0).length, rest = Math.max(0, need - tl);
-          return `<div class="small" style="padding:2px 0">${need <= 0 ? `${KL[hk]}: <b style="color:var(--ok)">complete</b>` : `${KL[hk]} left <b style="color:var(--warn)">${hm(need)}</b>${fut && rest > 0 ? ` · next days avg <b>${hm(rest / fut)}</b>/day` : ''}`}</div>`; })()}
+          const P = { week: 'this week', seg: 'these 10 days', month: 'this month' }[hk];
+          return need <= 0 ? `<div style="padding:2px 0">✅ <b>${KL[hk]} complete.</b> Nothing more needed for ${P}.</div>`
+            : `<div style="padding:2px 0">Still needed for ${P}: <b style="color:var(--warn)">${hm(need)}</b></div>${fut && rest > 0 ? `<div class="small muted" style="padding:2px 0">That is about <b>${hm(rest / fut)}</b> a day for the next ${fut} working day${fut === 1 ? '' : 's'}.</div>` : ''}`; })()}
       </div>`;
     }
     const bc = $('#balCard'); if (bc) bc.innerHTML = balanceCardInner();
