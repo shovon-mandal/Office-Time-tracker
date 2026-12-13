@@ -458,7 +458,7 @@ function tick(full) {
       const sch = (st().schedule[new Date().getDay()] || []), schTxt = sch[0] && sch[1] ? ` (${m12(t2m(sch[0]))} – ${m12(t2m(sch[1]))})` : '';
       const more = n.need > my + 0.5, left = Math.max(0, n.need - w);
       nh.innerHTML = st().needHint === false || !my ? '' : `<div class="${more ? 'banner' : 'stat'}" style="margin:0 0 10px;text-align:left">${sel}
-        <div style="font-size:15px">${left <= 0 && w > 0 ? `✅ Enough for today (${hm(n.need)} needed)` : `${more ? '⚠️' : '✅'} Today <b>${hm(n.need)}</b> is enough${w > 0 ? ` · <b>${hm(left)}</b> more` : ''}`}</div>
+        <div style="font-size:15px">${left <= 0 && w > 0 ? `Today's need done (${hm(n.need)} was enough)` : `${more ? '⚠️ ' : ''}Today <b>${hm(n.need)}</b> is enough${w > 0 ? ` · done ${hm(w)} · <b>${hm(left)}</b> left` : ''}`}</div>
         <div class="small" style="margin-top:4px">🏢 Your office hours today: <b>${hm(my)}</b>${schTxt}${more ? ` — <b>${hm(n.need - my)}</b> more than that` : ''}</div>
         <div class="small muted" style="margin-top:2px">Office counts ${hm(dailyMin())}/day · ${lbl}: ${pos}${n.left > 1 ? ` · ${n.left} working days left` : ''}</div></div>`;
     }
@@ -1928,7 +1928,7 @@ async function permissionsScreen(first) {
 const CHANGELOG = [
   { id: 6, date: '13 Dec 2026', items: [
     '🕐 After punch out only the last time is shown — earlier ones are under "Earlier punch outs".',
-    '✅ Today card in simple words: how much is enough today (office counts 6h/day) and your own office hours.',
+    'Today card in simple words: how much is enough today (office counts 6h/day) and your own office hours.',
     '📊 Report shows working days left and the average you need per day.'] },
   { id: 5, date: '13 Dec 2026', items: [
     '✅ Today also tells you when you are ahead (+time) and how much is enough today — choose 10 days (default) or Month right there.',
