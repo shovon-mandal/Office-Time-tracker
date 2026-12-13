@@ -37,9 +37,9 @@ const t2m = t => { if (!t) return null; const [h, m] = t.split(':').map(Number);
 const m2t = m => `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`;
 const m12 = m => { const h = Math.floor(m / 60) % 24, mm = m % 60; return `${(h % 12) || 12}:${pad(mm)} ${h < 12 ? 'AM' : 'PM'}`; };
 const ts12 = ts => { const d = new Date(ts); return m12(d.getHours() * 60 + d.getMinutes()); };
-const hm = min => { const s = min < 0 ? '-' : ''; min = Math.abs(Math.round(min)); return `${s}${Math.floor(min / 60)}h ${pad(min % 60)}m`; };
+const hm = min => { const s = min < -0.5 ? '-' : ''; min = Math.floor(Math.abs(min) + 1e-6); return `${s}${Math.floor(min / 60)}h ${pad(min % 60)}m`; };
 const hms = ms => { ms = Math.max(0, ms); const s = Math.floor(ms / 1000); return `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`; };
-const hmc = min => { min = Math.round(min); return `${Math.floor(min / 60)}:${pad(min % 60)}`; }; // 6:05
+const hmc = min => { min = Math.floor(min + 1e-6); return `${Math.floor(min / 60)}:${pad(min % 60)}`; }; // 6:05
 // "6:30" | "6.5" | "6" | "6h 30m" -> minutes (null if empty/invalid)
 const parseDur = v => { v = String(v ?? '').trim().toLowerCase(); if (!v) return null; let m;
   if ((m = v.match(/^(\d{1,3})\s*[:.h]\s*(\d{1,2})\s*m?$/)) && !/^\d+\.\d+$/.test(v)) return +m[1] * 60 + Math.min(59, +m[2]);
@@ -55,8 +55,8 @@ const DEFAULT_SCHEDULE = { 0: ['08:30', '14:30'], 1: ['08:30', '14:30'], 2: ['08
 const DEFAULTS = {
   settings: {
     name: '', initial: '', weekend: [1], weeklyHours: 36, cycleStart: 26, cycleEnd: 25,
-    weekStartMode: 'auto', weekStart: 2, schedule: DEFAULT_SCHEDULE, theme: 'auto', countAll: false,
-    notifyClass: true, notifyMins: [5, 2], notifyPunch: true, remMins: 5, invigOn: true, invigNotify: true, classesOn: true, showPct: false, balKind: 'month', nightSummary: true, nightTime: '21:00', dayTargets: {}, progressShow: { today: true, week: true, seg: true, month: true }, contactGroup: 'NUBTK', semester: '', semesterEnd: '',
+    weekStartMode: 'auto', weekStart: 2, schedule: DEFAULT_SCHEDULE, theme: 'auto', countAll: true,
+    notifyClass: true, notifyMins: [5, 2], notifyPunch: true, remMins: 5, invigOn: true, invigNotify: true, classesOn: true, showPct: false, balKind: 'month', targetFromSchedule: false, nightSummary: true, nightTime: '21:00', dayTargets: {}, progressShow: { today: true, week: true, seg: true, month: true }, contactGroup: 'NUBTK', semester: '', semesterEnd: '',
     autoBackup: true, backupTime: '23:00',
   },
   days: {},          // 'YYYY-MM-DD' -> { status, reason, note, in, out, outs:[{at,type,when}], ins:[...] }
@@ -85,6 +85,8 @@ function normalize(d) {
   out.settings.schedule = { ...DEFAULT_SCHEDULE, ...(out.settings.schedule || {}) };
   out.settings.progressShow = { ...DEFAULTS.settings.progressShow, ...(out.settings.progressShow || {}) };
   out.settings.dayTargets = out.settings.dayTargets || {};
+  if (!out.settings.countAllDefault) { out.settings.countAllDefault = true; out.settings.countAll = true; } // office counts weekend/leave/holiday as a full day
+  if (!out.settings.target6fix) { out.settings.target6fix = true; out.settings.targetFromSchedule = false; out.settings.dayTargets = {}; } // targets back to weekly ÷ working days
   if (!out.settings.invigDefault2) { out.settings.invigOn = true; out.settings.invigDefault2 = true; } // duty tab is on by default (one-time switch-on)
   out.meta = { ...DEFAULTS.meta, ...(d.meta || {}) };
   if (out.settings.initial) out.settings.initial = String(out.settings.initial).toUpperCase();
@@ -136,9 +138,9 @@ const TYPE_SHORT = { work: 'Work', weekend: 'Weekend',  cl: 'CL', ml: 'ML', holi
 
 function recOf(key) { return S.days[key] || {}; }
 function workedMin(key, now = Date.now()) {
-  if (S.active && dkey(new Date(S.active.in)) === key) return Math.max(0, now - S.active.in) / 60000;
+  if (S.active && dkey(new Date(S.active.in)) === key) return Math.max(0, now - S.active.in) / 60000; // live (seconds shown on Today)
   const r = recOf(key);
-  return r.in && r.out ? Math.max(0, r.out - r.in) / 60000 : 0;
+  return r.in && r.out ? Math.floor(Math.max(0, r.out - r.in) / 60000) : 0; // whole minutes per day, like Work Log
 }
 const ORD = n => n + (['th', 'st', 'nd', 'rd'][(n % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th');
 function outHistoryHTML(r) {
@@ -900,18 +902,18 @@ function renderSettings() {
     <div class="switch"><span><b>Count all days</b> ${ib('countAll')}<br><span class="muted small">Leave/weekend/holiday counted as ${hm(dailyMin())}</span></span><input type="checkbox" id="sCount" ${s.countAll ? 'checked' : ''}></div>
   </div>
   <div class="card"><h3><span>Schedule & target ${ib('schedule')}</span></h3>
-    <div class="row muted small" style="margin-bottom:4px"><span style="width:40px"></span><span class="grow">Start</span><span class="grow">End</span><span style="width:70px;text-align:center">Hours</span></div>
+    <div class="row muted small" style="margin-bottom:4px"><span style="width:40px"></span><span class="grow">Office start</span><span class="grow">Office end</span><span style="width:70px;text-align:center">Target</span></div>
     ${[6, 0, 1, 2, 3, 4, 5].map(d => { const man = s.dayTargets[d] !== undefined && s.dayTargets[d] !== null && s.dayTargets[d] !== ''; return `<div class="row" style="margin-bottom:6px"><b style="width:40px">${DOW[d]}</b>
       ${s.weekend.includes(d) ? '<span class="muted small grow">Weekend 😊</span>' : `<input type="time" class="grow" style="min-width:0;padding:10px 6px" data-sch="${d}" data-i="0" value="${(s.schedule[d] || [])[0] || ''}"><input type="time" class="grow" style="min-width:0;padding:10px 6px" data-sch="${d}" data-i="1" value="${(s.schedule[d] || [])[1] || ''}">
-      <input ${DUR_ATTR} style="width:70px;padding:10px 6px;text-align:center;${man ? 'border-color:var(--warn)' : ''}" data-tgt="${d}" value="${hmc(weekdayTarget(d))}" title="${man ? 'manual' : 'auto from time'}">`}</div>`; }).join('')}
+      <input ${DUR_ATTR} style="width:70px;padding:10px 6px;text-align:center;${man ? 'border-color:var(--warn)' : ''}" data-tgt="${d}" value="${hmc(weekdayTarget(d))}" title="${man ? 'manual' : 'default'}">`}</div>`; }).join('')}
     <div class="stat" style="margin:8px 0;display:flex;justify-content:space-between;align-items:center">
-      <div><div class="k">Week total (from schedule)</div><div class="v">${hm(weekTotalMin())}</div></div>
+      <div><div class="k">Week total (targets)</div><div class="v">${hm(weekTotalMin())}</div></div>
       <div style="text-align:right"><div class="k">Weekly office hours setting</div><div class="v ${Math.round(weekTotalMin()) === Math.round(s.weeklyHours * 60) ? 'plus' : 'minus'}">${hm(s.weeklyHours * 60)}</div></div>
     </div>
     ${Math.round(weekTotalMin()) !== Math.round(s.weeklyHours * 60) ? `<button class="btn sm primary" data-act="useSchTotal" style="margin-bottom:8px">Set weekly office hours = ${hm(weekTotalMin())}</button>` : ''}
-    <p class="muted small">Hours (h:mm) are calculated automatically from Start → End. Type e.g. 4:30 to override a day (orange box); clear it to go back to automatic. Changing the time resets that day to automatic.</p>
+    <p class="muted small"><b>Target</b> = weekly office hours ÷ working days (${hmc(dailyMin())} per day). Office Start/End time is only shown on Today and used for the punch-in reminder — it does not change the target. To change one weekday's target type e.g. 4:30 (orange box); clear it to go back to ${hmc(dailyMin())}.</p>
     <button class="btn sm ghost" data-act="copySch" style="color:var(--muted)">Copy ${DOW[weekStartDay()]} time to all days…</button>
-    <p class="muted small">Worked time is always counted from Punch In to Punch Out. The schedule sets each day's target and the punch-in reminder.</p>
+    <p class="muted small">Worked time is always counted from Punch In to Punch Out.</p>
   </div>
   <div class="card"><h3><span>Features ${ib('invig')}</span></h3>
     <div class="switch"><span><b>📚 Classes</b><br><span class="muted small">Class routine tab, class reminders, CR/ACR</span></span><input type="checkbox" id="sClassesOn" ${s.classesOn !== false ? 'checked' : ''}></div>
@@ -945,6 +947,7 @@ function renderSettings() {
   <div class="card"><h3><span>App ${ib('app')}</span></h3>
     <div class="welcomebox" style="margin-bottom:10px"><div>📴 <b>Works fully offline, only on this phone.</b></div><div>🔒 Your data is stored only on this phone. Keep the backup file safe to move it to a new phone.</div></div>
     <div class="row between"><span class="muted small" id="verTxt">Version …</span><button class="btn sm" data-act="checkUpdate">Check for update</button></div>
+    <button class="btn sm ghost" data-act="whatsNew" style="margin-top:6px">🆕 What's new</button>
     ${S.meta.updateInfo ? `<div class="muted small" style="margin-top:6px">Last check ${new Date(S.meta.updateInfo.at).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}: ${S.meta.updateInfo.err ? `<span style="color:var(--bad)">failed — ${esc(S.meta.updateInfo.err)}</span>` : `latest is <b>${esc(S.meta.updateInfo.latest || '?')}</b>${S.meta.update ? ' — <b>update available</b>' : ' — you are up to date ✓'}`}</div>` : ''}
     <p class="muted small">New versions are built automatically from the GitHub repo. Updating keeps your data.</p>
   </div>
@@ -987,7 +990,7 @@ function renderSettings() {
   bind('sABt', e => { s.backupTime = e.target.value || '23:00'; save(); configureBackup(); toast(`Daily backup at ${m12(t2m(s.backupTime))}`); });
   if (isNative && NT) safe(() => NT.backupInfo()).then(r => { if (r) { backupInfoCache = r; const el = $('#bkInfo'); if (el) el.innerHTML = backupInfoHTML(); } });
   $$('[data-tgt]').forEach(i => i.onchange = () => { const v = parseDur(i.value); if (v == null) delete s.dayTargets[i.dataset.tgt]; else s.dayTargets[i.dataset.tgt] = v / 60; save(); renderSettings(); });
-  $$('[data-sch]').forEach(i => i.onchange = () => { const d = i.dataset.sch; s.schedule[d] = s.schedule[d] || ['', '']; s.schedule[d][+i.dataset.i] = i.value; delete s.dayTargets[d]; save(); renderSettings(); schedulePunchNotifications(); });
+  $$('[data-sch]').forEach(i => i.onchange = () => { const d = i.dataset.sch; s.schedule[d] = s.schedule[d] || ['', '']; s.schedule[d][+i.dataset.i] = i.value; save(); renderSettings(); schedulePunchNotifications(); });
   showVersion();
 }
 async function showVersion() {
@@ -1868,6 +1871,29 @@ async function permissionsScreen(first) {
   $('#permDone').onclick = () => { S.meta.permsShown = true; save(); closeModal(); scheduleAll(); };
 }
 
+// ---------------- What's new (shown once after an update) ----------------
+const CHANGELOG = [
+  { id: 1, date: '13 Dec 2026', items: [
+    '🧮 Fixed hour calculation: the daily target comes from your office hours (36h/week ÷ 6 = 6h). Office start/end time no longer changes it.',
+    '📅 Weekends, leave and holidays now count as 6h by default (like the office): 10 days = 60h, a 30-day month = 180h. Turn off "Count all days" in Report/Settings to see worked hours only.',
+    '⏱ Minutes are counted like Work Log (no rounding up), so totals match exactly.',
+    '⚖️ "Balance till today" on Today with Week / 10 days / Month.',
+    '👥 Teachers list inside Exam Duty, shared with Classes.',
+    '🆕 This "What\'s new" message after every update.',
+  ] },
+];
+function showWhatsNew(force) {
+  const last = S.meta.seenChangelog || 0, latest = CHANGELOG[CHANGELOG.length - 1].id;
+  if (!force && last >= latest) return false;
+  const list = (force ? CHANGELOG.slice(-3) : CHANGELOG.filter(c => c.id > last).slice(-3)).reverse();
+  openModal(`<h2>🆕 What's new in FacultyDay</h2>
+    ${list.map(c => `<div class="daytitle">${esc(c.date)}</div><ul style="margin:4px 0 10px;padding-left:18px;line-height:1.5">${c.items.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`).join('')}
+    <button class="btn primary block" id="wnOk">Got it</button>`);
+  $('#wnOk').onclick = closeModal;
+  S.meta.seenChangelog = latest; save();
+  return true;
+}
+
 // ---------------- Help ("i" buttons) ----------------
 const HELP = {
   punch: ['Punch In / Out', 'Tap <b>Punch In</b> when you reach the office and <b>Punch Out</b> when you leave. Time is counted from punch in to punch out — closing or killing the app does not stop it.<br><br>One in/out per day. Tapping <b>Punch Out again</b> asks first and replaces the out time; the history (1st, 2nd… last) is kept and the <b>last</b> one counts.<br><br><b>✎ Edit time</b> changes the in/out time (asks for confirmation). <b>🎯</b> changes today\'s target only.'],
@@ -1889,7 +1915,7 @@ const HELP = {
   teachers: ['Teachers', 'Faculty list with phone numbers. Search, 📞 call, ＋👤 save to Contacts (as "Name (Initial) NUBTK"), ✎ edit. Upload a new teacher list PDF to replace it.'],
   profile: ['Profile', 'Your name and routine initial. Choose yourself from the teacher list and your classes load from the routine automatically.'],
   job: ['Job settings', 'Office hours per week (36h → 6h per working day), weekend days, the month cycle (26 → 25) and which day the week starts. With "Weeks stay inside the month" on, a week is cut at the month start/end, so a short first week (e.g. Fri 26 → Mon) is counted on its own.'],
-  schedule: ['Schedule & target', 'Office start/end time for each weekday (shown on Today and used for the punch-in reminder). <b>Target h</b> sets required hours for that weekday — leave empty to use weekly hours ÷ working days.'],
+  schedule: ['Schedule & target', 'Office start/end time for each weekday is only shown on Today and used for the punch-in reminder. The <b>target</b> of every working day is weekly office hours ÷ working days (36h ÷ 6 = 6h). You can change one weekday\'s target if you need to.'],
   notifications: ['Notifications', 'Class reminders before each class, punch-in reminder at office time and an alert when today\'s target is complete. Tap <b>Permissions</b> to allow exact alarms and battery Unrestricted so reminders arrive on time.'],
   classNotif: ['Class reminders', 'Notification before each class showing Room → Section → Time → Course. Set the minutes (default 5 and 2). Skipped on leave and holidays.'],
   backup: ['Backup & restore', '<b>Backup now</b> saves all your data to a file — keep it in Drive/WhatsApp. After reinstalling, <b>Restore</b> that file to get everything back.<br><br><b>Daily auto-backup</b> runs every day at the set time (default 11:00 PM), even when the app is closed, and updates one file: <b>Documents/FacultyDay/FacultyDay-backup.json</b>. It is the same file every day (always the newest data). To restore, pick that file in Restore.'],
@@ -1921,6 +1947,7 @@ document.addEventListener('click', async e => {
     case 'perms': return permissionsScreen(false);
     case 'dutyUpload': return uploadDuty('duty');
     case 'balKind': { st().balKind = el.dataset.v; save(); const b = $('#balCard'); if (b) b.innerHTML = balanceCardInner(); return; }
+    case 'whatsNew': return showWhatsNew(true);
     case 'upToggle': upOpen = !upOpen; return renderHome();
     case 'homeView': homeView = el.dataset.v; window.scrollTo(0, 0); return renderHome();
     case 'toggleEdit': editMode[el.dataset.k] = !editMode[el.dataset.k]; return render();
@@ -2068,7 +2095,8 @@ async function boot() {
   const firstRun = !localStorage.getItem(KEY);
   await loadBundledRoutine();
   applyTheme(); render();
-  if (firstRun) { save(); onboarding(); }
+  if (firstRun) { S.meta.seenChangelog = CHANGELOG[CHANGELOG.length - 1].id; save(); onboarding(); }
+  else setTimeout(() => { if ($('#modal').classList.contains('hidden')) showWhatsNew(); }, 900);
   if (isNative) {
     autoCheckUpdate(true).then(() => promptUpdateWhenFree()).catch(() => { });
     await setupChannels();
