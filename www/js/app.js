@@ -350,12 +350,12 @@ function renderHome() {
       <button class="btn sm" data-act="editDay" data-k="${k}">✎ Edit time</button></div>${S.active ? '' : outHistoryHTML(rec)}` : ''}
   </div>
 
-  ${upcomingCard()}
   <div class="card">
     <h3><span>Progress ${ib('progress')}</span><span class="sub">${st().countAll ? 'Count-all mode' : 'Leave/weekend excluded'}</span></h3>
     <div class="chips">${[['today', 'Today'], ['week', 'Week'], ['seg', '10 days'], ['month', 'Month']].map(([k2, l]) => `<button class="chip sm ${st().progressShow[k2] ? 'on' : ''}" data-act="togProg" data-p="${k2}">${l}</button>`).join('')}</div>
     <div id="progs"></div>
   </div>
+  ${upcomingCard()}
 
   ${st().classesOn === false ? '' : `<div class="card">
     ${S.classes.length ? `<div style="float:right">${routineDateHTML(true)}</div>` : ''}
