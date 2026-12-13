@@ -350,20 +350,13 @@ function renderHome() {
       <button class="btn sm" data-act="editDay" data-k="${k}">✎ Edit time</button></div>${S.active ? '' : outHistoryHTML(rec)}` : ''}
   </div>
 
-  ${st().classesOn === false ? '' : `<div class="card">
-    ${S.classes.length ? `<div style="float:right">${routineDateHTML(true)}</div>` : ''}
-    <h3><span>Today's classes ${ib('todayClasses')}</span><span class="sub">${todays.length} class${todays.length === 1 ? '' : 'es'}</span></h3>
-    ${todays.length ? todays.map((c, i) => classCard(c, { today: true, next: i === nextIdx })).join('') : S.classes.length ? '<div class="empty">No classes today 🎉</div>' : needRoutine('classes')}
-    ${nx && !(dkey(nx.date) === k) ? `<div class="daytitle">Next class · ${DOWL[nx.date.getDay()]} ${fmtD(nx.date)}</div>${classCard(nx.c)}` : ''}
-  </div>`}
-  ${dutyTodayCard()}
+  ${todayTasksCard(now, todays, nextIdx, nx, k)}
   ${upcomingCard()}
   <div class="card">
     <h3><span>Progress ${ib('progress')}</span><span class="sub">${st().countAll ? 'Count-all mode' : 'Leave/weekend excluded'}</span></h3>
     <div class="chips">${[['today', 'Today'], ['week', 'Week'], ['seg', '10 days'], ['month', 'Month']].map(([k2, l]) => `<button class="chip sm ${st().progressShow[k2] ? 'on' : ''}" data-act="togProg" data-p="${k2}">${l}</button>`).join('')}</div>
     <div id="progs"></div>
   </div>
-  ${upcomingReminders(7).length ? `<div class="card"><h3><span>Reminders ${ib('reminders')}</span><span class="sub">next 7 days</span></h3>${upcomingReminders(7).map(reminderRow).join('')}</div>` : ''}
   <div class="card">
     <h3><span>Note ${ib('note')}</span></h3>
     <textarea id="note" placeholder="Write a note for today…">${esc(rec.note || '')}</textarea>
@@ -1506,6 +1499,24 @@ function slotCard(g) {
   return `<div class="cls"><div class="room"><b>${esc(g.room)}</b><span>Room</span></div><div class="info"><div class="l1">${dutyDateLbl(g)} · ${esc(g.time || g.shiftDisplay || '')}</div>
     <div class="small" style="margin-top:4px">${g.facs.map(f => facChip(f) + (editMode.duty ? (() => { const o = S.invig.duties.find(x => x.date === g.date && x.slot === g.slot && x.room === g.room && x.fac === f); return o ? `<button class="call" data-act="editDuty" data-id="${o.id}" style="padding:2px 6px">✎</button> ` : ''; })() : '')).join('')}</div>${g.ciList && g.ciList.length ? `<div class="small"><span class="muted">CI:</span> ${g.ciList.map(facChip).join('')}</div>` : ''}</div></div>`;
 }
+function todayTasksCard(now, todays, nextIdx, nx, k) {
+  const showCls = st().classesOn !== false;
+  if (st().invigOn && S.invig && !window.Parser) loadInvigParser().then(() => { if (tab === 'home' && homeView === 'today') renderHome(); });
+  const duties = st().invigOn && S.invig && window.Parser ? myDuties().filter(d => d.date === k) : [];
+  const rems = S.reminders.filter(x => !x.done && x.date === k).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+  const n = (showCls ? todays.length : 0) + duties.length + rems.length;
+  let html = '';
+  if (showCls && todays.length) html += `<div class="daytitle">📚 Classes (${todays.length})</div>` + todays.map((c, i) => classCard(c, { today: true, next: i === nextIdx })).join('');
+  if (duties.length) html += `<div class="daytitle">📝 Exam duty (${duties.length})</div>` + duties.map(d => dutyCard(d)).join('') + '<div class="srcnote" style="border-color:var(--warn);color:var(--warn);margin-top:4px">⚠️ Match with the main officially shared invigilator list.</div>';
+  if (rems.length) html += `<div class="daytitle">🔔 Reminders (${rems.length})</div>` + rems.map(reminderRow).join('');
+  if (!n) html = showCls && !S.classes.length ? needRoutine('classes') : '<div class="empty">Nothing scheduled for today 🎉</div>';
+  if (showCls && nx && dkey(nx.date) !== k) html += `<div class="daytitle">Next class · ${DOWL[nx.date.getDay()]} ${fmtD(nx.date)}</div>${classCard(nx.c)}`;
+  return `<div class="card todaycard">
+    ${showCls && S.classes.length ? `<div style="float:right">${routineDateHTML(true)}</div>` : ''}
+    <h3><span>📋 Today's tasks ${ib('todayClasses')}</span><span class="sub">${n} item${n === 1 ? '' : 's'}</span></h3>
+    ${html}
+  </div>`;
+}
 function dutyTodayCard() {
   if (!st().invigOn || !S.invig || !window.Parser) { if (st().invigOn && S.invig && !window.Parser) loadInvigParser().then(() => { if (tab === 'home') renderHome(); }); return ''; }
   const t = todayKey(), tm = dkey(addDays(new Date(), 1));
@@ -1797,7 +1808,7 @@ const HELP = {
   punch: ['Punch In / Out', 'Tap <b>Punch In</b> when you reach the office and <b>Punch Out</b> when you leave. Time is counted from punch in to punch out — closing or killing the app does not stop it.<br><br>One in/out per day. Tapping <b>Punch Out again</b> asks first and replaces the out time; the history (1st, 2nd… last) is kept and the <b>last</b> one counts.<br><br><b>✎ Edit time</b> changes the in/out time (asks for confirmation). <b>🎯</b> changes today\'s target only.'],
   status: ['Day status', 'Choose what today is: Working, Casual Leave, Medical Leave, Holiday or Weekend, then tap <b>Submit</b>.<br><br>On leave / holiday / weekend no punch is needed and the day has no target. If you still go to the office, tap <b>Present / office today anyway</b> to punch.<br><br>If <b>Count all days</b> is on, these days are counted as a full day (e.g. 6h).'],
   progress: ['Progress', 'Shows how many hours are done vs required for today, this week, the current 10-day block (26–05, 06–15, 16–25) and this month (26 → 25).<br><br>Use the buttons to choose which bars to show. Orange = hours still needed, green = extra.'],
-  todayClasses: ['Today\'s classes', 'Your classes for today from the routine: room, section, time and course. Running class is green, finished ones are faded.<br><br>📞 CR / ACR calls that section\'s class representative.'],
+  todayClasses: ['Today\'s tasks', 'Everything for today in one place: your classes (room, section, time, course — running class is green, finished ones are faded), exam duties and reminders.<br><br>📞 CR / ACR calls that section\'s class representative. Tomorrow and later things are in <b>Upcoming</b>.'],
   reminders: ['Reminders', 'Add things like a meeting, class test or presentation with date & time. You get a notification <b>1 day before</b> and <b>5 minutes before</b>. Tap ✓ to mark done, tap the title to edit.'],
   note: ['Note', 'An optional note for today (saved automatically). Shown in Days and Report.'],
   holidays: ['Holiday list', 'Add holidays once (e.g. from the academic calendar). Those days automatically become holidays: no punch needed, no class reminders.<br><br>Add one date or a range (Semester break), or paste many lines at once like <i>16 Dec 2026 Govt holiday</i>.'],

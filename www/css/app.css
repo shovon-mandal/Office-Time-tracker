@@ -188,3 +188,5 @@ input[data-upper] { text-transform: uppercase; }
 .bigcheck b { font-size: 16.5px; }
 .bigcheck span { font-size: 13px; opacity: .9; }
 .tabs button span { white-space: nowrap; font-size: 10.5px; letter-spacing: -.1px; }
+.todaycard { border: 2px solid var(--primary); }
+.todaycard .daytitle:first-of-type { margin-top: 4px; }
