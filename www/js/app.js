@@ -431,7 +431,7 @@ function tick(full) {
   const w = workedMin(k, now.getTime()), realT = targetMin(k) > 0, tgt = realT ? Math.round(tick._n.need) : 0;
   const np = $('#needPill'); if (np) np.textContent = realT ? hm(tgt) : '—';
   const myT = schedMin(now.getDay()), mt = $('#myTime');
-  if (mt) mt.innerHTML = realT && myT ? `🕘 Your time ${hm(myT)} · ${w >= myT ? `<span style="color:var(--ok)">+${hm(w - myT)} over</span>` : `<span style="color:var(--warn)">${hm(myT - w)} left</span>`}` : '';
+  if (mt) mt.innerHTML = '';
   $('#clk').textContent = hms(w * 60000);
   $('#clkSub').textContent = S.active ? `running since ${ts12(S.active.in)}` : 'worked today';
   const diff = realT ? w - tgt : w;
@@ -460,13 +460,14 @@ function tick(full) {
       const n = needTodayMin(hk), my = targetMin(k), outDone = !S.active && recOf(k).out;
       const KL = { today: 'Today', week: 'Week', seg: '10 days', month: 'Month' };
       const sel = `<div class="chips" style="justify-content:flex-start;margin-bottom:6px">${Object.entries(KL).map(([a, l]) => `<button class="chip sm ${hk === a ? 'on' : ''}" data-act="hintKind" data-v="${a}">${l}</button>`).join('')}</div>`;
-      const rowOf = (kd) => { const r0 = kd === 'today' ? { start: new Date(now.getFullYear(), now.getMonth(), now.getDate()), end: new Date(now.getFullYear(), now.getMonth(), now.getDate()) } : kd === 'week' ? weekOf(now) : kd === 'seg' ? segOf(now) : cycleOf(now);
-        const q = summarize(r0.start, r0.end), need = Math.max(0, q.target - q.credit), dl = q.days.filter(d => (d.key > k || (d.key === k && !outDone)) && d.target > 0).length;
-        return `<div class="row between small" style="padding:3px 0;${kd === hk ? 'font-weight:600' : ''}"><span>${KL[kd]}</span><span>${need > 0 ? `<b style="color:var(--warn)">${hm(need)}</b> left${kd !== 'today' && dl ? ` · ${dl} day${dl === 1 ? '' : 's'} · avg ${hm(need / dl)}/day` : ''}` : '<b style="color:var(--ok)">complete</b>'}</span></div>`; };
-      const pos = hk === 'today' ? '' : n.deficit < 0 ? ` · ${KL[hk]}: <b style="color:var(--ok)">+${hm(-n.deficit)}</b> ahead before today` : n.deficit > 0 ? ` · ${KL[hk]}: <b style="color:var(--warn)">${hm(n.deficit)}</b> behind before today` : '';
+      const r0 = hk === 'today' ? { start: new Date(now.getFullYear(), now.getMonth(), now.getDate()), end: new Date(now.getFullYear(), now.getMonth(), now.getDate()) } : hk === 'week' ? weekOf(now) : hk === 'seg' ? segOf(now) : cycleOf(now);
+      const q = summarize(r0.start, r0.end), need = Math.max(0, q.target - q.credit), dl = q.days.filter(d => (d.key > k || (d.key === k && !outDone)) && d.target > 0).length;
+      const tl = Math.max(0, n.need - w);
+      const line = (a, b) => `<div class="row between" style="padding:3px 0"><span>${a}</span><span>${b}</span></div>`;
       nh.innerHTML = st().needHint === false || !my ? '' : `<div class="stat" style="margin:0 0 10px;text-align:left">${sel}
-        <div class="small muted" style="margin-bottom:4px">Timer uses <b>${KL[hk]}</b> average (${hm(dailyMin())}/day)${pos}</div>
-        ${['today', 'week', 'seg', 'month'].map(rowOf).join('')}</div>`;
+        ${line('Today', tl > 0 ? `<b style="color:var(--warn)">${hm(tl)}</b> left` : '<b style="color:var(--ok)">done</b>')}
+        ${hk === 'today' ? '' : line('Per day (avg)', need > 0 && dl ? `<b>${hm(need / dl)}</b> × ${dl} day${dl === 1 ? '' : 's'}` : '<b style="color:var(--ok)">done</b>')}
+        ${hk === 'today' ? '' : line(`${KL[hk]} left`, need > 0 ? `<b style="color:var(--warn)">${hm(need)}</b>` : '<b style="color:var(--ok)">complete</b>')}</div>`;
     }
     const bc = $('#balCard'); if (bc) bc.innerHTML = balanceCardInner();
     const ps = st().progressShow;
