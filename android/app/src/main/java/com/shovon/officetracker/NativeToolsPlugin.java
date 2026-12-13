@@ -1,7 +1,9 @@
 package com.shovon.officetracker;
 
 import android.Manifest;
+import android.app.PendingIntent;
 import android.content.ContentProviderOperation;
+import android.content.pm.PackageInstaller;
 import android.content.ContentResolver;
 import android.content.ContentUris;
 import android.content.ContentValues;
@@ -29,7 +31,9 @@ import org.json.JSONObject;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.FileInputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
@@ -126,13 +130,21 @@ public class NativeToolsPlugin extends Plugin {
                     }
                     out.close();
                     in.close();
-                    Uri apk = FileProvider.getUriForFile(getContext(), pkg + ".fileprovider", f);
-                    Intent i = new Intent(Intent.ACTION_VIEW);
-                    i.setDataAndType(apk, "application/vnd.android.package-archive");
-                    i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-                    getContext().startActivity(i);
+                    String mode = "session";
+                    try {
+                        installWithSession(f, pkg);
+                    } catch (Exception se) {
+                        // fallback: classic installer screen
+                        mode = "view";
+                        Uri apk = FileProvider.getUriForFile(getContext(), pkg + ".fileprovider", f);
+                        Intent i = new Intent(Intent.ACTION_VIEW);
+                        i.setDataAndType(apk, "application/vnd.android.package-archive");
+                        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                        getContext().startActivity(i);
+                    }
                     JSObject r = new JSObject();
                     r.put("started", true);
+                    r.put("mode", mode);
                     r.put("bytes", done);
                     call.resolve(r);
                 } catch (Exception e) {
@@ -178,6 +190,43 @@ public class NativeToolsPlugin extends Plugin {
                 }
             }
         }).start();
+    }
+
+    /** Installs the APK through PackageInstaller. On Android 12+ later self-updates need no confirmation. */
+    private void installWithSession(File f, String pkg) throws Exception {
+        PackageInstaller installer = getContext().getPackageManager().getPackageInstaller();
+        PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+        params.setAppPackageName(pkg);
+        if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+        int sid = installer.createSession(params);
+        PackageInstaller.Session session = installer.openSession(sid);
+        try {
+            OutputStream out = session.openWrite("base.apk", 0, f.length());
+            FileInputStream in = new FileInputStream(f);
+            byte[] buf = new byte[65536];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            in.close();
+            session.fsync(out);
+            out.close();
+            Intent cb = new Intent(getContext(), InstallResultReceiver.class);
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
+            PendingIntent pi = PendingIntent.getBroadcast(getContext(), sid, cb, flags);
+            session.commit(pi.getIntentSender());
+        } catch (Exception e) {
+            session.abandon();
+            throw e;
+        } finally {
+            session.close();
+        }
+    }
+
+    @PluginMethod
+    public void canInstall(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("allowed", Build.VERSION.SDK_INT < 26 || getContext().getPackageManager().canRequestPackageInstalls());
+        r.put("lastError", getContext().getSharedPreferences("ott_update", android.content.Context.MODE_PRIVATE).getString("lastError", ""));
+        call.resolve(r);
     }
 
     // ---------------- Permissions overview ----------------

@@ -1023,7 +1023,7 @@ function showUpdateBar() {
   bar.innerHTML = `<div class="grow"><b>🆕 New version ${esc(u.tag)} available</b><div class="small" id="updTxt">Tap Download — it installs over this one, your data stays.</div><div class="bar hidden" id="updProg" style="margin-top:6px"><i style="width:0%"></i></div></div>
     <button class="btn sm primary" data-act="doUpdate" id="updBtn">Download</button><button class="updx" data-act="hideUpd" aria-label="Close">✕</button>`;
 }
-let updating = false;
+let updating = false, waitingInstallPerm = false;
 async function doUpdate() {
   const u = S.meta.update; if (!u) return checkUpdate();
   showUpdateBar();
@@ -1037,8 +1037,9 @@ async function doUpdate() {
     h = await NT.addListener('updateProgress', e => { const p = prog(); if (p) p.firstElementChild.style.width = e.percent + '%'; if (txt()) txt().textContent = `Downloading… ${e.percent}%`; });
     const r = await NT.installUpdate({ url: u.url });
     if (r && r.needsPermission) {
-      if (txt()) txt().innerHTML = 'Allow <b>Install unknown apps</b> for FacultyDay (screen just opened), then come back and tap Download again.';
-    } else if (txt()) txt().textContent = 'Downloaded ✓ — tap Install / Update on the next screen.';
+      waitingInstallPerm = true;
+      if (txt()) txt().innerHTML = 'Allow <b>Install unknown apps</b> for FacultyDay on the screen that just opened, then come back — the download starts by itself.';
+    } else if (txt()) txt().textContent = 'Installing… if Android asks, tap Update. The app restarts with the new version.';
   } catch (e) {
     if (txt()) txt().textContent = 'In-app download failed — opening the browser instead.';
     openExternal(u.url);
@@ -1994,7 +1995,11 @@ async function boot() {
     if (firstRun) { /* permissions asked after onboarding */ } else scheduleAll();
     autoBackup(false);
     if (AppP) {
-      AppP.addListener('appStateChange', s => { if (s.isActive) { render(); scheduleAll(); autoBackup(false); autoCheckUpdate(false); } });
+      AppP.addListener('appStateChange', async s => {
+        if (!s.isActive) return;
+        render(); scheduleAll(); autoBackup(false); autoCheckUpdate(false);
+        if (waitingInstallPerm && NT) { const c = await safe(() => NT.canInstall()); if (c && c.allowed) { waitingInstallPerm = false; doUpdate(); } }
+      });
       if (LN) LN.addListener('localNotificationActionPerformed', a => { if (a && a.notification && +a.notification.id === 40 && S.meta.update) doUpdate(); });
       AppP.addListener('backButton', () => {
         if (!$('#modal').classList.contains('hidden')) return closeModal();
