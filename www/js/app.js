@@ -883,6 +883,7 @@ function renderSettings() {
   </div>
   <div class="card"><h3><span>App ${ib('app')}</span></h3>
     <div class="row between"><span class="muted small" id="verTxt">Version …</span><button class="btn sm" data-act="checkUpdate">Check for update</button></div>
+    ${S.meta.updateInfo ? `<div class="muted small" style="margin-top:6px">Last check ${new Date(S.meta.updateInfo.at).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}: ${S.meta.updateInfo.err ? `<span style="color:var(--bad)">failed — ${esc(S.meta.updateInfo.err)}</span>` : `latest is <b>${esc(S.meta.updateInfo.latest || '?')}</b>${S.meta.update ? ' — <b>update available</b>' : ' — you are up to date ✓'}`}</div>` : ''}
     <p class="muted small">New versions are built automatically from the GitHub repo. Updating keeps your data.</p>
   </div>
   <div style="text-align:center;padding:18px 10px 8px" class="muted small">
@@ -945,6 +946,7 @@ async function autoCheckUpdate(force) {
   try {
     const u = await fetchLatest();
     S.meta.lastUpdateCheck = Date.now();
+    S.meta.updateInfo = { at: Date.now(), latest: u.tag, cur: u.cur, err: '' };
     S.meta.update = u.cur && u.latest > u.cur && u.url ? { tag: u.tag, url: u.url, code: u.latest } : null;
     if (S.meta.update && S.meta.notifiedVersion !== u.latest && isNative && LN) {
       S.meta.notifiedVersion = u.latest;
@@ -953,8 +955,13 @@ async function autoCheckUpdate(force) {
     }
     localStorage.setItem(KEY, JSON.stringify(S));
     if (tab === 'home') renderHome();
-    if (S.meta.update && !force && autoCheckUpdate.prompted !== u.latest && $('#modal').classList.contains('hidden')) { autoCheckUpdate.prompted = u.latest; doUpdate(); }
-  } catch (e) { autoCheckUpdate.lastError = e.message || String(e); if (force) throw e; }
+    if (S.meta.update && !force) promptUpdateWhenFree();
+  } catch (e) { autoCheckUpdate.lastError = e.message || String(e); S.meta.updateInfo = { at: Date.now(), err: autoCheckUpdate.lastError }; localStorage.setItem(KEY, JSON.stringify(S)); if (force) throw e; }
+}
+function promptUpdateWhenFree(tries = 0) {
+  const u = S.meta.update; if (!u || autoCheckUpdate.prompted === u.code) return;
+  if (!$('#modal').classList.contains('hidden')) { if (tries < 120) setTimeout(() => promptUpdateWhenFree(tries + 1), 1000); return; }
+  autoCheckUpdate.prompted = u.code; doUpdate();
 }
 async function doUpdate() {
   const u = S.meta.update; if (!u) return checkUpdate();
@@ -964,6 +971,7 @@ async function checkUpdate() {
   toast('Checking…');
   try {
     await autoCheckUpdate(true);
+    if (tab === 'settings') renderSettings();
     if (S.meta.update) doUpdate(); else toast(`You have the latest version ✓ (${(await getVersion()).versionName || 'dev'})`);
   } catch (e) { toast('Update check failed: ' + (e.message || 'no internet'), 4000); }
 }
@@ -1571,7 +1579,7 @@ async function boot() {
   applyTheme(); render();
   if (firstRun) { save(); onboarding(); }
   if (isNative) {
-    autoCheckUpdate(true).then(() => { if (S.meta.update && $('#modal').classList.contains('hidden')) { autoCheckUpdate.prompted = S.meta.update.code; doUpdate(); } }).catch(() => { });
+    autoCheckUpdate(true).then(() => promptUpdateWhenFree()).catch(() => { });
     await setupChannels();
     if (!firstRun && !S.meta.permsShown) { const ps = await permState(); if (!(ps.notif && ps.exact && ps.battery)) setTimeout(() => { if ($('#modal').classList.contains('hidden')) permissionsScreen(true); }, 1500); else { S.meta.permsShown = true; save(); } }
     if (firstRun) { /* permissions asked after onboarding */ } else scheduleAll();
