@@ -1633,6 +1633,17 @@ async function renderDuty() {
       if (!res) res = '<div class="empty">Nothing found — type a teacher initial (e.g. AG) or a room number (e.g. 306)</div>';
     }
     body = `<input id="dutyQ" data-upper autocapitalize="characters" placeholder="Teacher initial, name or room (e.g. AG, 306)" value="${esc(dutyQuery)}"><div style="margin-top:8px">${res}</div>`;
+  } else if (dutyView === 'teachers') {
+    const cnt = {}; S.invig.duties.forEach(d => { cnt[d.fac] = (cnt[d.fac] || 0) + 1; });
+    const shared = (S.routine && S.routine.faculty) || [];
+    const all = [...shared.map(f => ({ ini: f.initial, name: f.name, des: f.designation, phone: f.phone })), ...Object.keys(cnt).filter(i => !shared.find(f => f.initial === i)).map(i => ({ ini: i, name: '', des: '', phone: '' }))];
+    const q = dutyQuery.trim().toLowerCase();
+    const list = all.filter(f => !q || `${f.ini} ${f.name} ${f.des}`.toLowerCase().includes(q)).sort((a, b) => (cnt[b.ini] || 0) - (cnt[a.ini] || 0) || String(a.name || a.ini).localeCompare(String(b.name || b.ini)));
+    body = `<input id="dutyQ" placeholder="Search teacher name or initial" value="${esc(dutyQuery)}">
+      <div class="muted small" style="margin:6px 0">${shared.length} teachers in the shared list · ${Object.keys(cnt).length} have duties</div>
+      ${list.map(f => `<div class="li"><div class="avatar">${esc((f.ini || '?').slice(0, 4))}</div><div class="grow"><b>${esc(f.name || f.ini)}</b><span>${esc(f.ini || '')}${f.des ? ' · ' + esc(f.des) : ''}${f.phone ? ' · ' + esc(f.phone) : ' · no number'}</span></div>
+        ${cnt[f.ini] ? `<button class="call" data-act="dutyOf" data-i="${esc(f.ini)}">${cnt[f.ini]} dut${cnt[f.ini] === 1 ? 'y' : 'ies'}</button>` : '<span class="muted small">—</span>'}${f.phone ? `<button class="call cr" data-act="dial" data-num="${esc(f.phone)}">📞</button>` : ''}</div>`).join('') || '<div class="empty">No teachers found</div>'}
+      <button class="btn sm" data-act="dutyFac" style="margin-top:8px">👥 Upload teacher list</button>`;
   } else if (dutyView === 'ci') {
     body = P.ciRoster(sched).filter(d => d.date >= t).sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start).map(d => `<div class="li"><div class="avatar">${esc(d.fac)}</div><div class="grow"><b>${dutyDateLbl(d)} · ${esc(d.time || '')}</b><span>Room ${esc(d.room)} · ${esc(facInfo(d.fac).name || d.fac)}</span></div>${facInfo(d.fac).phone ? `<button class="call cr" data-act="dial" data-num="${esc(facInfo(d.fac).phone)}">📞</button>` : ''}</div>`).join('') || '<div class="empty">No upcoming chief invigilators</div>';
   }
@@ -1641,7 +1652,7 @@ async function renderDuty() {
   <div class="card">
     <div class="row wrap" style="gap:6px;margin-bottom:8px"><button class="btn sm ${editMode.duty ? 'primary' : ''}" data-act="toggleEdit" data-k="duty">${editMode.duty ? '✓ Done editing' : '✏️ Edit manually'}</button>${editMode.duty ? '<button class="btn sm" data-act="addDuty">＋ Add duty</button>' : ''}</div>
     ${editMode.duty ? '<div class="banner" style="margin:0 0 8px;background:var(--primary-soft);color:var(--primary)">✏️ Edit mode: tap ✎ on any duty to change or delete it.</div>' : ''}
-    <div class="seg">${[['mine', `My duties (${mine.length})`], ['date', 'By date'], ['search', 'Search'], ['ci', 'CI list']].map(([k, l]) => `<button class="chip ${dutyView === k ? 'on' : ''}" data-act="dutyView" data-v="${k}">${l}</button>`).join('')}</div>
+    <div class="seg" style="flex-wrap:wrap">${[['mine', `My duties (${mine.length})`], ['date', 'By date'], ['search', 'Search'], ['ci', 'CI list'], ['teachers', 'Teachers']].map(([k, l]) => `<button class="chip ${dutyView === k ? 'on' : ''}" data-act="dutyView" data-v="${k}">${l}</button>`).join('')}</div>
   </div>
   <div class="card">${body}${SRC_NOTE}</div>
   <div class="card"><div class="muted small">📄 ${esc(S.invig.file || '')} · ${S.invig.duties.length} duties · uploaded ${new Date(S.invig.at || Date.now()).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}<br>👥 Teachers: ${((S.routine && S.routine.faculty) || []).length} — one shared list with Classes${S.routine && S.routine.updated && S.routine.updated.faculty ? ` (from ${esc(S.routine.updated.faculty.file || 'upload')})` : S.routine && S.routine.bundled ? ' (built-in)' : ''}. Edit names/phones in Classes → Teachers.</div>
@@ -1916,7 +1927,8 @@ document.addEventListener('click', async e => {
     case 'editDuty': return dutyForm(el.dataset.id);
     case 'addDuty': return dutyForm(null);
     case 'dutyFac': return uploadDuty('fac');
-    case 'dutyView': dutyView = el.dataset.v; return renderDuty();
+    case 'dutyView': if (dutyView !== el.dataset.v) dutyQuery = ''; dutyView = el.dataset.v; return renderDuty();
+    case 'dutyOf': dutyView = 'search'; dutyQuery = el.dataset.i; return renderDuty();
     case 'dutyDate': dutyDate = el.dataset.d; return renderDuty();
     case 'dutyCal': return dutyCalAdd();
     case 'dutyCalRemove': { await safe(() => NT.removeCalendarEvents({ ids: S.invigCalIds })); S.invigCalIds = []; save(); renderDuty(); return toast('Removed'); }
