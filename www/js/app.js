@@ -4,12 +4,24 @@ import RoutineParser from './parser.js';
 const REPO = 'shovon-mandal/Office-Time-tracker';
 const APK_LINK = `https://github.com/${REPO}/releases/latest/download/FacultyDay.apk`;
 const SHARE_MSG = `📲 FacultyDay
-Download: ${APK_LINK}
+I made this app for my own use. If you like, you can try it too — hope it helps.
 
-Install: open the downloaded file → Install (allow "Install unknown apps" if asked).
-Routine: Classes → Upload PDF. Old data (Work Log etc.): Settings → Import from another app.
+✨ What it does
+• Office punch in/out with a 6h/day average balance (today, week, 10 days, month)
+• Class routine with reminders before each class
+• Exam duty list with reminders
+• Save CR/ACR and teacher contacts, add classes to calendar
+• Notes, leave/holiday and reports
 
-📴 Works offline on your device. All data stays on your phone.`;
+⬇️ Download: ${APK_LINK}
+Install: open the file → Install (allow "Install unknown apps" if asked).
+
+📄 Upload the PDF to start:
+• Class routine: Classes → Upload PDF
+• Invigilation list: Exam Duty → Upload
+• Old data (Work Log etc.): Settings → Import from another app
+
+📴 Works offline. All data stays on your phone.`;
 const KEY = 'ott_data_v1';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
