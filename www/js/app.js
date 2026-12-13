@@ -457,16 +457,18 @@ function tick(full) {
       const sch = (st().schedule[new Date().getDay()] || []), schTxt = sch[0] && sch[1] ? ` (${m12(t2m(sch[0]))} – ${m12(t2m(sch[1]))})` : '';
       const more = n.need > my + 0.5, left = Math.max(0, n.need - w);
       const outDone = !S.active && recOf(k).out;
+      const pr = hk === 'month' ? cycleOf(now) : segOf(now), ps = summarize(pr.start, pr.end), pb = ps.creditToDate - ps.targetToDate;
+      const pneed = Math.max(0, ps.target - ps.credit), pdays = ps.days.filter(d => d.key > k && d.target > 0).length + (!outDone && left > 0 ? 1 : 0);
+      const avgLine = `<div class="small" style="margin-top:4px">🏢 Office avg ${hm(dailyMin())}/day · ${lbl}: ${pneed > 0 ? `<b>${hm(pneed)}</b> left${pdays ? ` · ${pdays} working day${pdays === 1 ? '' : 's'} · avg <b>${hm(pneed / pdays)}</b>/day` : ''}` : '<b style="color:var(--ok)">complete</b>'}</div>`;
       if (outDone && st().needHint !== false && my) {
-        const pr = hk === 'month' ? cycleOf(now) : segOf(now), ps = summarize(pr.start, pr.end), pb = ps.creditToDate - ps.targetToDate;
-        const fut = ps.days.filter(d => d.key > k && d.target > 0).length, pneed = Math.max(0, ps.target - ps.credit);
+        const fut = ps.days.filter(d => d.key > k && d.target > 0).length;
         nh.innerHTML = `<div class="stat" style="margin:0 0 10px;text-align:left">${sel}
           <div style="font-size:15px">By ${hk === 'month' ? 'month' : '10-day'} average: ${pb >= 0 ? `<b style="color:var(--ok)">+${hm(pb)}</b> ahead` : `<b style="color:var(--warn)">${hm(-pb)}</b> short`}</div>
-          <div class="small" style="margin-top:2px">${pneed <= 0 ? `${hm(dailyMin())}/day average already complete` : fut ? `Need average <b>${hm(pneed / fut)}</b>/day for the next ${fut} working day${fut === 1 ? '' : 's'}` : `${hm(pneed)} still needed`}</div></div>`;
+          ${avgLine}</div>`;
       }
       else nh.innerHTML = st().needHint === false || !my ? '' : `<div class="stat" style="margin:0 0 10px;text-align:left">${sel}
         <div style="font-size:15px">${left <= 0 && w > 0 ? `Today's need done (${hm(n.need)} was enough)` : `Today <b>${hm(n.need)}</b> is enough${w > 0 ? ` · <b>${hm(left)}</b> left` : ''}`}</div>
-        <div class="small muted" style="margin-top:2px">Office counts ${hm(dailyMin())}/day · ${lbl}: ${pos}${n.left > 1 ? ` · ${n.left} working days left` : ''}</div></div>`;
+        <div class="small muted" style="margin-top:2px">${lbl}: ${pos}</div>${avgLine}</div>`;
     }
     const bc = $('#balCard'); if (bc) bc.innerHTML = balanceCardInner();
     const ps = st().progressShow;
