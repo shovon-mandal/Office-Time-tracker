@@ -347,6 +347,7 @@ function renderHome() {
       <circle id="ring" class="ring-fg" cx="60" cy="60" r="52" fill="none" stroke-width="9" stroke-dasharray="326.7" stroke-dashoffset="326.7"/></svg>
       <div class="ring-center"><div class="clock" id="clk">00:00:00</div><div class="clock-sub" id="clkSub">today</div><div class="delta" id="dlt"></div></div>
     </div>
+    <div class="dl2"><div class="dlbox"><span>✅ Done</span><b id="dlDone">00:00:00</b></div><div class="dlbox" id="dlLeftBox"><span id="dlLeftLbl">⏳ Left</span><b id="dlLeft">00:00:00</b></div></div>
     <div class="muted small" id="finishAt" style="margin-bottom:10px"></div>
     ${dayStatusPicker(k, status, rec)}
     ${status !== 'work' && !rec.present && !S.active && !rec.in ? `<div class="banner" style="text-align:center;margin:0">${{ holiday: '🎉', cl: '🏖', ml: '🩺', weekend: '😊' }[status] || ''} <b>${TYPE_LABEL[status]}${reasonOf(k) ? ' — ' + esc(reasonOf(k)) : ''}</b><br><span class="small">No punch needed today.</span></div>
@@ -402,6 +403,14 @@ function tick(full) {
   const d = $('#dlt');
   if (!realT) { d.textContent = w > 0 ? `+${hms(w * 60000)} extra` : `${TYPE_LABEL[dayType(k)]} · no target`; d.className = 'delta plus'; }
   else { d.textContent = diff >= 0 ? `+${hms(diff * 60000)}` : `-${hms(-diff * 60000)}`; d.className = 'delta ' + (diff >= 0 ? 'plus' : 'minus'); }
+  const dd = $('#dlDone'), dlL = $('#dlLeft'), dlLbl = $('#dlLeftLbl'), box = $('#dlLeftBox');
+  if (dd) {
+    dd.textContent = hms(w * 60000);
+    const over = realT ? diff >= 0 : true;
+    dlLbl.textContent = over ? '➕ Extra' : '⏳ Left';
+    dlL.textContent = realT ? hms(Math.abs(diff) * 60000) : hms(w * 60000);
+    box.className = 'dlbox ' + (over ? 'plus' : 'minus');
+  }
   const ring = $('#ring'); const p = realT ? Math.min(1, w / tgt) : 1;
   ring.style.strokeDashoffset = (326.7 * (1 - p)).toFixed(1); ring.classList.toggle('over', diff >= 0);
   $('#finishAt').textContent = !realT ? '' : S.active && diff < 0 ? `🎯 ${hm(tgt)} will be complete at ${ts12(now.getTime() + (-diff) * 60000)}` : diff >= 0 ? "✅ Today's target complete" : '';
