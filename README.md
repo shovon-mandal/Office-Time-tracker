@@ -1,5 +1,7 @@
 # Office Time Tracker (offline Android app)
 
+**Download (always the latest APK):** https://github.com/shovon-mandal/Office-Time-tracker/releases/latest/download/OfficeTimeTracker.apk
+
 Punch in / punch out office time tracker + class routine assistant for NUBTK teachers.
 No login, no server — **all data stays on the phone**.
 
