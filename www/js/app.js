@@ -907,6 +907,8 @@ function renderSettings() {
     <div style="font-size:16px;font-weight:800;color:var(--text);margin:2px 0">Shovon Mandal</div>
     <div>Lecturer, Department of CSE</div>
     <div>Northern University of Business and Technology Khulna</div>
+    <button class="btn sm ghost" data-act="openSite" style="color:var(--primary);margin-top:4px">🌐 shovon-mandal.github.io</button>
+    <div style="margin-top:4px">© December 2026</div>
   </div>`;
   const bind = (id, fn, ev = 'change') => { const el = $('#' + id); if (el) el.addEventListener(ev, fn); };
   const setTeacher = ini => { s.initial = ini; const n = reapplyInitial(); save(); scheduleClassNotifications(); if (S.routine) toast(`${n} classes loaded for ${ini}`); renderSettings(); };
@@ -1541,6 +1543,7 @@ document.addEventListener('click', async e => {
     case 'setStatus': return setStatus(el.dataset.s);
     case 'perms': return permissionsScreen(false);
     case 'shareApp': return shareApp();
+    case 'openSite': return openExternal('https://shovon-mandal.github.io/');
     case 'goSettings': closeModal(); return go('settings');
     case 'welcomeRoutine': closeModal(); go('classes'); return uploadPdf();
     case 'welcomeImport': closeModal(); go('settings'); return importOther();
