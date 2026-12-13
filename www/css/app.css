@@ -82,6 +82,7 @@ main { padding: 4px 14px calc(90px + var(--safe-bot)); max-width: 720px; margin:
 /* chips / radios */
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { border: 1px solid var(--line); background: var(--card2); border-radius: 999px; padding: 8px 12px; font-size: 13px; font-weight: 600; }
+.chip.sm { padding: 5px 10px; font-size: 12px; }
 .chip.on { background: var(--primary); color: #fff; border-color: transparent; }
 .chip.on.cl { background: var(--cl); } .chip.on.ml { background: var(--ml); } .chip.on.holiday { background: var(--hol); color: #111; } .chip.on.weekend { background: var(--wk); }
 

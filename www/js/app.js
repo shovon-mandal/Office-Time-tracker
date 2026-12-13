@@ -40,7 +40,7 @@ const DEFAULTS = {
   settings: {
     name: '', initial: '', weekend: [1], weeklyHours: 36, cycleStart: 26, cycleEnd: 25,
     weekStartMode: 'auto', weekStart: 2, schedule: DEFAULT_SCHEDULE, theme: 'auto', countAll: false,
-    notifyClass: true, notifyMins: [5, 2], notifyPunch: true, remMins: 5, contactGroup: 'NUBTK', semester: '', semesterEnd: '',
+    notifyClass: true, notifyMins: [5, 2], notifyPunch: true, remMins: 5, dayTargets: {}, progressShow: { today: true, week: true, seg: true, month: true }, contactGroup: 'NUBTK', semester: '', semesterEnd: '',
     autoBackup: true,
   },
   days: {},          // 'YYYY-MM-DD' -> { status, reason, note, in, out, outs:[{at,type,when}], ins:[...] }
@@ -64,6 +64,8 @@ function normalize(d) {
   Object.assign(out, d);
   out.settings = { ...DEFAULTS.settings, ...(d.settings || {}) };
   out.settings.schedule = { ...DEFAULT_SCHEDULE, ...(out.settings.schedule || {}) };
+  out.settings.progressShow = { ...DEFAULTS.settings.progressShow, ...(out.settings.progressShow || {}) };
+  out.settings.dayTargets = out.settings.dayTargets || {};
   out.meta = { ...DEFAULTS.meta, ...(d.meta || {}) };
   out.days = out.days || {}; out.classes = out.classes || []; out.reminders = out.reminders || [];
   // migrate old multi-session format -> first in / last out
@@ -119,9 +121,11 @@ function outHistoryHTML(r) {
   const o = r.outs || []; if (o.length < 2) return '';
   return `<div class="muted small" style="margin-top:6px">${o.map((x, i) => `${i === o.length - 1 ? '<b>Last</b>' : ORD(i + 1)} punch out: ${ts12(x.at)}${x.type === 'edit' ? ' (edited)' : ''}${i === o.length - 1 ? ' ✓ counted' : ''}`).join('<br>')}</div>`;
 }
+function weekdayTarget(dow) { const h = st().dayTargets[dow]; return h !== undefined && h !== null && h !== '' ? Math.round(h * 60) : dailyMin(); }
 function targetMin(key) {
-  const t = dayType(key);
-  if (t === 'work') return dailyMin();
+  const t = dayType(key), r = S.days[key];
+  if (r && r.target != null && r.target !== '') return t === 'work' || st().countAll ? Math.round(r.target) : 0;
+  if (t === 'work') return weekdayTarget(pkey(key).getDay());
   return st().countAll ? dailyMin() : 0;
 }
 function creditMin(key, now) {
@@ -277,7 +281,7 @@ function renderHome() {
   const now = new Date(), k = dkey(now), type = dayType(k), rec = S.days[k] || {};
   header('Today', fmtDL(now));
   const sch = st().schedule[now.getDay()] || [];
-  const tgt = dailyMin();
+  const tgt = weekdayTarget(now.getDay());
   const status = rec.status && rec.status !== 'auto' ? rec.status : type;
   const todays = type === 'work' || rec.status === 'work' ? classesOn(now) : [];
   const nm = now.getHours() * 60 + now.getMinutes();
@@ -289,7 +293,7 @@ function renderHome() {
     <div class="preset">
       <span class="pill ${status}">${TYPE_LABEL[status]}${rec.reason ? ' · ' + esc(rec.reason) : ''}</span>
       ${sch[0] ? `<span class="pill">🕘 Office ${m12(t2m(sch[0]))} – ${m12(t2m(sch[1]))}</span>` : ''}
-      <span class="pill">🎯 ${hm(tgt)}</span>
+      <button class="pill" data-act="setTarget">🎯 ${hm(targetMin(k) || tgt)} ✎</button>
     </div>
     <div class="ring-wrap">
       <svg viewBox="0 0 120 120"><circle class="ring-bg" cx="60" cy="60" r="52" fill="none" stroke-width="9"/>
@@ -305,6 +309,7 @@ function renderHome() {
 
   <div class="card">
     <h3>Progress <span class="sub">${st().countAll ? 'Count-all mode' : 'Leave/weekend excluded'}</span></h3>
+    <div class="chips">${[['today', 'Today'], ['week', 'Week'], ['seg', '10 days'], ['month', 'Month']].map(([k2, l]) => `<button class="chip sm ${st().progressShow[k2] ? 'on' : ''}" data-act="togProg" data-p="${k2}">${l}</button>`).join('')}</div>
     <div id="progs"></div>
   </div>
 
@@ -352,11 +357,13 @@ function tick(full) {
     const wk = weekOf(now), cy = cycleOf(now), sg = segOf(now);
     const sw = summarize(wk.start, wk.end), sc = summarize(cy.start, cy.end), ssg = summarize(sg.start, sg.end);
     const todayNeed = Math.max(0, targetMin(k) - w);
+    const ps = st().progressShow;
     $('#progs').innerHTML =
-      progressHTML('Today', '', creditMin(k), targetMin(k), { extra: todayNeed > 0 ? `আজ আরও ${hm(todayNeed)}` : '' }) +
-      progressHTML('This week', rangeLabel(wk), sw.credit, sw.target, { extra: `due till today ${hm(sw.targetToDate)}` }) +
-      progressHTML('10 days', rangeLabel(sg), ssg.credit, ssg.target) +
-      progressHTML('This month', rangeLabel(cy), sc.credit, sc.target, { extra: `${sc.counts.work} working days` });
+      (ps.today ? progressHTML('Today', '', creditMin(k), targetMin(k), { extra: todayNeed > 0 ? `আজ আরও ${hm(todayNeed)}` : '' }) : '') +
+      (ps.week ? progressHTML('This week', rangeLabel(wk), sw.credit, sw.target, { extra: `due till today ${hm(sw.targetToDate)}` }) : '') +
+      (ps.seg ? progressHTML('10 days', rangeLabel(sg), ssg.credit, ssg.target) : '') +
+      (ps.month ? progressHTML('This month', rangeLabel(cy), sc.credit, sc.target, { extra: `${sc.counts.work} working days` }) : '') ||
+      '<div class="empty">উপরের button থেকে কোন progress দেখাবে select করুন</div>';
   }
 }
 setInterval(() => tick(false), 1000);
@@ -428,6 +435,7 @@ function editDay(k) {
   const origIn = isActive ? S.active.in : r.in, origOut = isActive ? null : r.out;
   let status = dayType(k);
   let vIn = tm(origIn), vOut = tm(origOut), reason = r.reason || '', note = r.note || '';
+  let vTarget = r.target != null ? +(r.target / 60).toFixed(2) : '';
   const draw = () => {
     openModal(`<h2>${fmtDL(d)}</h2><div class="muted small">${TYPE_LABEL[dayType(k)]} · target ${hm(targetMin(k))}</div>
     <label class="lbl">Status</label>
@@ -436,6 +444,7 @@ function editDay(k) {
     <div class="grid2"><div><label class="lbl">Punch in</label><input type="time" id="edIn" value="${vIn}"></div>
     <div><label class="lbl">Punch out ${isActive ? '(running)' : ''}</label><input type="time" id="edOut" value="${vOut}" ${isActive ? 'disabled' : ''}></div></div>
     ${outHistoryHTML(r)}
+    <label class="lbl">Target for this day (hours) — খালি রাখলে default ${hm(weekdayTarget(d.getDay()))}</label><input type="number" step="0.25" min="0" max="24" id="edTarget" value="${vTarget}" placeholder="${(weekdayTarget(d.getDay()) / 60).toFixed(2).replace(/\.?0+$/, '')}">
     ${vIn || vOut ? '<button class="btn sm" id="edClear" style="margin-top:8px">Clear time</button>' : ''}
     <label class="lbl">Note</label><textarea id="edNote">${esc(note)}</textarea>
     <div class="grid2" style="margin-top:14px"><button class="btn" id="edCancel">Cancel</button><button class="btn primary" id="edSave">Save</button></div>`);
@@ -456,6 +465,7 @@ function editDay(k) {
       const auto = st().weekend.includes(d.getDay()) ? 'weekend' : 'work';
       rec.status = status === auto ? 'auto' : status;
       rec.reason = reason.trim(); rec.note = note;
+      if (vTarget !== '' && !isNaN(parseFloat(vTarget))) rec.target = Math.round(parseFloat(vTarget) * 60); else delete rec.target;
       if (isActive) { if (nIn) { S.active.in = nIn; rec.in = nIn; } else { S.active = null; delete rec.in; } }
       else {
         if (nIn) rec.in = nIn; else delete rec.in;
@@ -463,13 +473,14 @@ function editDay(k) {
         if (nOut) rec.out = nOut; else { delete rec.out; rec.outs = []; }
         if (nIn && nIn !== origIn) rec.ins = [...(rec.ins || []), { at: nIn, type: 'edit', when: Date.now() }];
       }
-      if (!rec.in && !rec.out && rec.status === 'auto' && !rec.note && !rec.reason) delete S.days[k];
+      if (!rec.in && !rec.out && rec.status === 'auto' && !rec.note && !rec.reason && rec.target == null) delete S.days[k];
       save(); closeModal(); render(); scheduleAll(); toast('Saved ✓');
     };
   };
   const collect = () => {
     const i = $('#edIn'), o = $('#edOut'), rr = $('#edReason'), n = $('#edNote');
     if (i) vIn = i.value; if (o && !o.disabled) vOut = o.value; if (rr) reason = rr.value; if (n) note = n.value;
+    const tg = $('#edTarget'); if (tg) vTarget = tg.value;
   };
   draw();
 }
@@ -728,9 +739,11 @@ function renderSettings() {
       ${[6, 0, 1, 2, 3, 4, 5].map(d => `<option value="${d}" ${s.weekStartMode === 'manual' && +s.weekStart === d ? 'selected' : ''}>${DOWL[d]}</option>`).join('')}</select>
     <div class="switch"><span><b>Count all days</b><br><span class="muted small">Leave/weekend/holiday কে ${hm(dailyMin())} ধরে হিসাব</span></span><input type="checkbox" id="sCount" ${s.countAll ? 'checked' : ''}></div>
   </div>
-  <div class="card"><h3>Weekly office schedule <span class="sub">preset (display)</span></h3>
+  <div class="card"><h3>Weekly office schedule & target <span class="sub">week total ${hm([0, 1, 2, 3, 4, 5, 6].filter(d => !s.weekend.includes(d)).reduce((a, d) => a + weekdayTarget(d), 0))}</span></h3>
+    <div class="row muted small" style="margin-bottom:4px"><span style="width:44px"></span><span class="grow">Start</span><span class="grow">End</span><span style="width:64px">Target h</span></div>
     ${[6, 0, 1, 2, 3, 4, 5].map(d => `<div class="row" style="margin-bottom:6px"><b style="width:44px">${DOW[d]}</b>
-      ${s.weekend.includes(d) ? '<span class="muted small grow">Weekend</span>' : `<input type="time" class="grow" data-sch="${d}" data-i="0" value="${(s.schedule[d] || [])[0] || ''}"><input type="time" class="grow" data-sch="${d}" data-i="1" value="${(s.schedule[d] || [])[1] || ''}">`}</div>`).join('')}
+      ${s.weekend.includes(d) ? '<span class="muted small grow">Weekend</span>' : `<input type="time" class="grow" data-sch="${d}" data-i="0" value="${(s.schedule[d] || [])[0] || ''}"><input type="time" class="grow" data-sch="${d}" data-i="1" value="${(s.schedule[d] || [])[1] || ''}"><input type="number" step="0.25" min="0" max="24" style="width:64px;padding:10px 6px" data-tgt="${d}" value="${s.dayTargets[d] ?? ''}" placeholder="${(dailyMin() / 60).toFixed(2).replace(/\.?0+$/, '')}">`}</div>`).join('')}
+    <p class="muted small">Target খালি রাখলে = weekly hours ÷ working days। কোনো নির্দিষ্ট দিনের target বদলাতে Today তে 🎯 এ tap করুন বা Days থেকে সেই দিন edit করুন।</p>
     <button class="btn sm" data-act="copySch">Copy ${DOW[weekStartDay()]} time to all days</button>
     <p class="muted small">Count সবসময় Punch In থেকে Punch Out পর্যন্ত হয় — preset শুধু দেখানোর জন্য।</p>
   </div>
@@ -771,6 +784,7 @@ function renderSettings() {
   bind('sNP', e => { s.notifyPunch = e.target.checked; save(); schedulePunchNotifications(); });
   bind('sGroup', e => { s.contactGroup = e.target.value.trim() || 'NUBTK'; save(); });
   bind('sAB', e => { s.autoBackup = e.target.checked; save(); });
+  $$('[data-tgt]').forEach(i => i.onchange = () => { const v = parseFloat(i.value); if (i.value === '' || isNaN(v)) delete s.dayTargets[i.dataset.tgt]; else s.dayTargets[i.dataset.tgt] = v; save(); renderSettings(); });
   $$('[data-sch]').forEach(i => i.onchange = () => { const d = i.dataset.sch; s.schedule[d] = s.schedule[d] || ['', '']; s.schedule[d][+i.dataset.i] = i.value; save(); schedulePunchNotifications(); });
   showVersion();
 }
@@ -991,6 +1005,18 @@ document.addEventListener('click', async e => {
     case 'resetAll': if (await confirmBox('Delete everything?', 'সব punch, leave, class, settings মুছে যাবে। আগে backup নিয়ে নিন।', 'Delete', true)) { localStorage.removeItem(KEY); S = normalize(null); save(); go('home'); } return;
     case 'checkUpdate': return checkUpdate();
     case 'addRem': return reminderForm(null);
+    case 'togProg': { const p = el.dataset.p; st().progressShow[p] = !st().progressShow[p]; save(); return renderHome(); }
+    case 'setTarget': {
+      const k = todayKey(), r = recOf(k), def = weekdayTarget(new Date().getDay());
+      openModal(`<h2>আজকের target</h2><p class="muted small">Default ${hm(def)}। শুধু আজকের জন্য কম/বেশি করুন।</p>
+        <label class="lbl">Hours</label><input type="number" step="0.25" min="0" max="24" id="tgH" value="${r.target != null ? +(r.target / 60).toFixed(2) : +(def / 60).toFixed(2)}">
+        <div class="chips" style="margin-top:8px">${[4, 5, 6, 7, 8].map(h => `<button class="chip" data-h="${h}">${h}h</button>`).join('')}</div>
+        <div class="grid2" style="margin-top:14px"><button class="btn" id="tgReset">Default</button><button class="btn primary" id="tgOk">Save</button></div>`);
+      $$('#sheet [data-h]').forEach(b => b.onclick = () => { $('#tgH').value = b.dataset.h; });
+      $('#tgReset').onclick = () => { delete dayRec(k).target; save(); closeModal(); renderHome(); schedulePunchNotifications(); };
+      $('#tgOk').onclick = () => { const v = parseFloat($('#tgH').value); if (isNaN(v)) return; if (Math.round(v * 60) === def) delete dayRec(k).target; else dayRec(k).target = Math.round(v * 60); save(); closeModal(); renderHome(); schedulePunchNotifications(); toast(`আজকের target ${hm(v * 60)}`); };
+      return;
+    }
     case 'editRem': return reminderForm(S.reminders.find(r => r.id === el.dataset.id));
     case 'doneRem': { const r = S.reminders.find(x => x.id === el.dataset.id); r.done = !r.done; save(); render(); return scheduleReminderNotifications(); }
   }
@@ -1015,6 +1041,8 @@ function onboarding() {
   $$('#obWk .chip').forEach(b => b.onclick = () => { const d = +b.dataset.d; wk.has(d) ? wk.delete(d) : wk.add(d); b.classList.toggle('on'); b.classList.toggle('weekend'); });
   $('#obGo').onclick = () => {
     st().name = $('#obName').value.trim(); st().initial = $('#obIni').value.trim().toUpperCase();
+    if (!st().initial && S.routine) { const f = S.routine.faculty.find(x => x.initial && x.name.toLowerCase().replace(/\W/g, '') === st().name.toLowerCase().replace(/\W/g, '')); if (f) st().initial = f.initial; }
+    if (st().initial) reapplyInitial();
     st().weeklyHours = parseFloat($('#obW').value) || 36; st().weekend = [...wk].sort();
     save(); closeModal(); render(); scheduleAll();
   };
@@ -1022,10 +1050,22 @@ function onboarding() {
 }
 
 // ---------------- Boot ----------------
+async function loadBundledRoutine() {
+  if (S.routine) return;
+  try {
+    const r = await (await fetch('data/routine.json', { cache: 'no-store' })).json();
+    S.routine = { ...r, importedAt: Date.now(), bundled: true };
+    if (!st().semester) st().semester = r.semester || '';
+    if (st().initial && !S.classes.some(c => c.source === 'pdf')) reapplyInitial();
+    save();
+  } catch { }
+}
 async function boot() {
   await restoreFromMirror();
+  const firstRun = !localStorage.getItem(KEY);
+  await loadBundledRoutine();
   applyTheme(); render();
-  if (!localStorage.getItem(KEY)) { save(); onboarding(); }
+  if (firstRun) { save(); onboarding(); }
   if (isNative) {
     await setupChannels();
     scheduleAll(); autoBackup(false);

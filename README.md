@@ -8,6 +8,8 @@ No login, no server — **all data stays on the phone**.
   out time; history shows 1st / 2nd / … / last punch out, and the **last one is counted**.
 - Timer keeps counting even if the app is killed (start time is saved, not a running counter).
 - Punch in / out time can be edited (Today screen or any day in *Days* / *Report*) — always with a confirmation prompt.
+- Daily target can be more or less than 6 h: set it per weekday (Settings) or for a single day (tap 🎯 on Today / edit a day).
+- Choose which progress bars show on Today (Today / Week / 10 days / Month).
 - Job settings: hours per week (36 h → 6 h per working day), weekend days, month cycle (default 26 → 25),
   week start (auto = day after weekend, or manual), preset weekly office schedule.
 - Day status: Working / Casual Leave / Medical Leave / Holiday (with reason) / Weekend + daily note.
@@ -41,4 +43,4 @@ cd android && ./gradlew assembleRelease
 - `android/` – Capacitor Android project; `NativeToolsPlugin.java` = calendar, contacts group, dialer.
 - `.github/workflows/build-apk.yml` – CI build + release.
 
-Personal data (worklog, routine PDF with phone numbers) is **not** stored in this repo.
+The Fall 2026 routine (teacher list + CR/ACR list, already public from the department) is bundled in `www/data/routine.json`, so a fresh install only needs your name. Uploading a newer routine PDF replaces it. Personal punch data is never stored in the repo.
