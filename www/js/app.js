@@ -45,6 +45,7 @@ const DEFAULTS = {
   },
   days: {},          // 'YYYY-MM-DD' -> { status, reason, note, in, out, outs:[{at,type,when}], ins:[...] }
   reminders: [],     // { id, title, note, date, time, done }
+  holidays: [],      // { id, from, to, name }  (holiday list / academic calendar)
   active: null,      // { in: ms }  (persisted, so killing the app never stops the timer)
   classes: [],       // { id, day, start, end, room, section, course, program, source }
   routine: null,     // { semester, effective, faculty, crs, classes, importedAt }
@@ -67,7 +68,7 @@ function normalize(d) {
   out.settings.progressShow = { ...DEFAULTS.settings.progressShow, ...(out.settings.progressShow || {}) };
   out.settings.dayTargets = out.settings.dayTargets || {};
   out.meta = { ...DEFAULTS.meta, ...(d.meta || {}) };
-  out.days = out.days || {}; out.classes = out.classes || []; out.reminders = out.reminders || [];
+  out.days = out.days || {}; out.classes = out.classes || []; out.reminders = out.reminders || []; out.holidays = out.holidays || [];
   // migrate old multi-session format -> first in / last out
   for (const k of Object.keys(out.days)) {
     const r = out.days[k];
@@ -102,11 +103,14 @@ const st = () => S.settings;
 const dailyMin = () => Math.round((st().weeklyHours * 60) / Math.max(1, 7 - st().weekend.length));
 const todayKey = () => dkey(new Date());
 
+function holidayOf(key) { return S.holidays.find(h => key >= h.from && key <= (h.to || h.from)); }
+function autoType(key) { return holidayOf(key) ? 'holiday' : st().weekend.includes(pkey(key).getDay()) ? 'weekend' : 'work'; }
 function dayType(key) {
   const d = S.days[key];
   if (d && d.status && d.status !== 'auto') return d.status;
-  return st().weekend.includes(pkey(key).getDay()) ? 'weekend' : 'work';
+  return autoType(key);
 }
+function reasonOf(key) { const r = S.days[key]; if (r && r.reason) return r.reason; const h = dayType(key) === 'holiday' && holidayOf(key); return h ? h.name : ''; }
 const TYPE_LABEL = { work: 'Working day', weekend: 'Weekend', cl: 'Casual Leave', ml: 'Medical Leave', holiday: 'Holiday' };
 const TYPE_SHORT = { work: 'Work', weekend: 'Off', cl: 'CL', ml: 'ML', holiday: 'Hol' };
 
@@ -296,7 +300,7 @@ function renderHome() {
   view.innerHTML = `${updBanner}${banner}
   <div class="card punch">
     <div class="preset">
-      <span class="pill ${status}">${TYPE_LABEL[status]}${rec.reason ? ' · ' + esc(rec.reason) : ''}</span>
+      <span class="pill ${status}">${TYPE_LABEL[status]}${reasonOf(k) ? ' · ' + esc(reasonOf(k)) : ''}${rec.present && status !== 'work' ? ' · Present' : ''}</span>
       ${sch[0] ? `<span class="pill">🕘 Office ${m12(t2m(sch[0]))} – ${m12(t2m(sch[1]))}</span>` : ''}
       <button class="pill" data-act="setTarget">🎯 ${targetMin(k) ? hm(targetMin(k)) : 'No target'} ✎</button>
     </div>
@@ -307,7 +311,10 @@ function renderHome() {
     </div>
     <div class="muted small" id="finishAt" style="margin-bottom:10px"></div>
     ${dayStatusPicker(k, status, rec)}
+    ${status !== 'work' && !rec.present && !S.active && !rec.in ? `<div class="banner" style="text-align:center;margin:0">${{ holiday: '🎉', cl: '🏖', ml: '🩺', weekend: '🛋' }[status] || ''} <b>${TYPE_LABEL[status]}${reasonOf(k) ? ' — ' + esc(reasonOf(k)) : ''}</b><br><span class="small">No punch needed today.</span></div>
+      <button class="btn block" style="margin-top:8px" data-act="present">🏢 Present / office today anyway</button>` : `
     <button class="btn punch-btn ${S.active || rec.out ? 'bad' : 'ok'}" data-act="punch" id="punchBtn">${S.active ? '■  Punch Out' : rec.out ? '↻  Punch Out again' : '▶  Punch In'}</button>
+    ${status !== 'work' && rec.present && !rec.in && !S.active ? '<button class="btn sm ghost" data-act="notPresent" style="margin-top:6px">Undo — not working today</button>' : ''}`}
     ${rec.in || S.active ? `<div class="row between" style="margin-top:10px;text-align:left">
       <div class="small"><div>In: <b>${ts12(S.active ? S.active.in : rec.in)}</b></div><div>Out: <b>${rec.out && !S.active ? ts12(rec.out) + ((rec.outs || []).length > 1 ? ` (${ORD(rec.outs.length)})` : '') : '—'}</b></div></div>
       <button class="btn sm" data-act="editDay" data-k="${k}">✎ Edit time</button></div>${S.active ? '' : outHistoryHTML(rec)}` : ''}
@@ -337,8 +344,8 @@ function renderHome() {
 }
 let homePick = null; // pending status choice on Today (saved only on Submit)
 function dayStatusPicker(k, status, rec) {
-  if (!homePick || homePick.k !== k) homePick = { k, s: status, reason: rec.reason || '' };
-  const p = homePick, changed = p.s !== status || (p.reason || '') !== (rec.reason || '');
+  if (!homePick || homePick.k !== k || homePick.base !== status + '|' + reasonOf(k)) homePick = { k, s: status, reason: reasonOf(k) || '', base: status + '|' + reasonOf(k) };
+  const p = homePick, changed = p.s !== status || (p.reason || '') !== (reasonOf(k) || '');
   const needReason = ['cl', 'ml', 'holiday'].includes(p.s);
   const off = status !== 'work';
   return `<div style="text-align:left;margin:0 0 12px">
@@ -405,7 +412,7 @@ async function punch() {
 
 async function setStatus(s) {
   const k = todayKey(), r = dayRec(k);
-  const auto = st().weekend.includes(new Date().getDay()) ? 'weekend' : 'work';
+  const auto = autoType(todayKey());
   r.status = s === auto ? 'auto' : s;
   save(); renderHome(); scheduleAll();
 }
@@ -435,6 +442,10 @@ function renderHistory() {
     <div class="legend"><span class="pill work">Work</span><span class="pill weekend">Weekend</span><span class="pill cl">CL</span><span class="pill ml">ML</span><span class="pill holiday">Holiday</span></div>
     <p class="muted small">Tap any day to edit punch time, leave, holiday or note.</p>
   </div>
+  <div class="card"><h3>Holiday list <span class="sub">${S.holidays.length} saved</span></h3>
+    ${(() => { const up = S.holidays.filter(h => (h.to || h.from) >= todayKey()).sort((a, b) => a.from.localeCompare(b.from)).slice(0, 4); return up.length ? up.map(h => `<div class="li"><div class="avatar">${pkey(h.from).getDate()}<br>${MON[pkey(h.from).getMonth()]}</div><div class="grow"><b>${esc(h.name)}</b><span>${hRange(h)}</span></div></div>`).join('') : '<div class="muted small">No upcoming holidays. Add your academic calendar holiday list once — those days become holidays automatically.</div>'; })()}
+    <button class="btn block" style="margin-top:8px" data-act="holidays">📅 Manage holiday list</button>
+  </div>
   <div class="card">
     ${progressHTML('This month', rangeLabel(cy), sum.credit, sum.target)}
     <div class="stats"><div class="stat"><div class="v">${sum.counts.work}</div><div class="k">Working days</div></div>
@@ -449,7 +460,7 @@ function editDay(k) {
   const tm = ts => ts ? m2t(new Date(ts).getHours() * 60 + new Date(ts).getMinutes()) : '';
   const origIn = isActive ? S.active.in : r.in, origOut = isActive ? null : r.out;
   let status = dayType(k);
-  let vIn = tm(origIn), vOut = tm(origOut), reason = r.reason || '', note = r.note || '';
+  let vIn = tm(origIn), vOut = tm(origOut), reason = reasonOf(k) || '', note = r.note || '';
   let vTarget = r.target != null ? +(r.target / 60).toFixed(2) : '';
   const draw = () => {
     openModal(`<h2>${fmtDL(d)}</h2><div class="muted small">${TYPE_LABEL[dayType(k)]} · target ${hm(targetMin(k))}</div>
@@ -477,9 +488,9 @@ function editDay(k) {
       if (!isActive && (nOut || null) !== (origOut || null)) changes.push(`Punch out: ${origOut ? ts12(origOut) : '—'} → <b>${nOut ? ts12(nOut) : '—'}</b>`);
       if (changes.length && !(await confirmBox('Change time?', changes.join('<br>'), 'Yes, change'))) return draw();
       const rec = dayRec(k);
-      const auto = st().weekend.includes(d.getDay()) ? 'weekend' : 'work';
+      const auto = autoType(k);
       rec.status = status === auto ? 'auto' : status;
-      rec.reason = reason.trim(); rec.note = note;
+      rec.reason = holidayOf(k) && reason.trim() === holidayOf(k).name ? '' : reason.trim(); rec.note = note;
       if (vTarget !== '' && !isNaN(parseFloat(vTarget))) rec.target = Math.round(parseFloat(vTarget) * 60); else delete rec.target;
       if (isActive) { if (nIn) { S.active.in = nIn; rec.in = nIn; } else { S.active = null; delete rec.in; } }
       else {
@@ -546,7 +557,7 @@ function renderReport() {
     ${sum.days.map(d => {
     const ses = d.rec && d.rec.in ? `${ts12(d.rec.in)}–${d.rec.out ? ts12(d.rec.out) : (S.active && d.key === dkey(new Date(S.active.in)) ? 'running' : '?')}${(d.rec.outs || []).length > 1 ? ` <span class="muted small">(${ORD(d.rec.outs.length)} out)</span>` : ''}` : '';
     const tag = d.type !== 'work' ? `<span class="pill ${d.type}">${TYPE_LABEL[d.type]}</span> ` : '';
-    return `<tr data-act="editDay" data-k="${d.key}"><td><b>${DOW[d.date.getDay()]} ${fmtD(d.date)}</b>${d.rec && (d.rec.reason || d.rec.note) ? `<div class="muted small">${esc(d.rec.reason || '')}${d.rec.reason && d.rec.note ? ' · ' : ''}${esc(d.rec.note || '')}</div>` : ''}</td>
+    return `<tr data-act="editDay" data-k="${d.key}"><td><b>${DOW[d.date.getDay()]} ${fmtD(d.date)}</b>${reasonOf(d.key) || (d.rec && d.rec.note) ? `<div class="muted small">${esc(reasonOf(d.key))}${reasonOf(d.key) && d.rec && d.rec.note ? ' · ' : ''}${esc((d.rec && d.rec.note) || '')}</div>` : ''}</td>
       <td>${tag}${ses || (d.type === 'work' && d.key < todayKey() ? '<span class="muted">—</span>' : '')}</td><td class="r">${d.credit ? hm(d.credit) : ''}</td></tr>`;
   }).join('')}
     </tbody></table>
@@ -815,6 +826,7 @@ function renderSettings() {
     <button class="btn sm" data-act="copySch">Copy ${DOW[weekStartDay()]} time to all days</button>
     <p class="muted small">Time is always counted from Punch In to Punch Out — the preset is for display only.</p>
   </div>
+  <div class="card"><h3>Holiday list <span class="sub">${S.holidays.length} saved</span></h3><button class="btn block" data-act="holidays">📅 Manage holiday list</button></div>
   <div class="card"><h3>Notifications</h3>
     <div class="switch"><span><b>Class reminders</b><br><span class="muted small">Room → Section → Time → Course</span></span><input type="checkbox" id="sNC" ${s.notifyClass ? 'checked' : ''}></div>
     <label class="lbl">Minutes before class (comma separated)</label><input id="sNM" value="${s.notifyMins.join(', ')}">
@@ -904,6 +916,62 @@ async function checkUpdate() {
   } catch (e) { toast('Internet is needed to check for updates', 3000); }
 }
 function openExternal(url) { if (isNative) window.location.href = url; else window.open(url, '_blank'); }
+
+// ---- HOLIDAY LIST ----
+const hRange = h => { const a = pkey(h.from), b = pkey(h.to || h.from); const n = Math.round((b - a) / 86400000) + 1; return h.to && h.to !== h.from ? `${DOW[a.getDay()]} ${fmtD(a)} – ${DOW[b.getDay()]} ${fmtD(b)} · ${n} days` : `${DOWL[a.getDay()]}, ${fmtD(a)} ${a.getFullYear()}`; };
+const MONTHS_IDX = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+function parseDateToken(t, yearHint) {
+  t = t.trim(); let m;
+  if ((m = t.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/))) return new Date(+m[1], +m[2] - 1, +m[3]);
+  if ((m = t.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$/))) return new Date(+m[3] < 100 ? 2000 + +m[3] : +m[3], +m[2] - 1, +m[1]);
+  if ((m = t.match(/^(\d{1,2})(?:st|nd|rd|th)?[\s-]+([A-Za-z]{3,})\.?,?[\s-]*(\d{4})?$/)) && MONTHS_IDX[m[2].slice(0, 3).toLowerCase()] !== undefined) return new Date(m[3] ? +m[3] : yearHint, MONTHS_IDX[m[2].slice(0, 3).toLowerCase()], +m[1]);
+  if ((m = t.match(/^([A-Za-z]{3,})\.?[\s-]+(\d{1,2})(?:st|nd|rd|th)?,?\s*(\d{4})?$/)) && MONTHS_IDX[m[1].slice(0, 3).toLowerCase()] !== undefined) return new Date(m[3] ? +m[3] : yearHint, MONTHS_IDX[m[1].slice(0, 3).toLowerCase()], +m[2]);
+  return null;
+}
+// one holiday per line: "16 Dec 2026 Victory Day", "2026-12-25 Christmas", "10-11-2026 to 13-11-2026 Semester break"
+function parseHolidayLines(text) {
+  const out = [], bad = [], year = new Date().getFullYear(); let last = null;
+  const DATE = String.raw`(\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}|\d{1,2}(?:st|nd|rd|th)?[\s-]+[A-Za-z]{3,}\.?,?(?:[\s-]*\d{4})?|[A-Za-z]{3,}\.?[\s-]+\d{1,2}(?:st|nd|rd|th)?,?(?:\s*\d{4})?)`;
+  const re = new RegExp(String.raw`^\s*(?:\d+[.)]\s+)?` + DATE + String.raw`(?:\s*(?:to|–|—|-|till|until)\s*` + DATE + String.raw`)?\s*[:,|\-–]?\s*(.*)$`, 'i');
+  for (const line of text.split(/\n+/)) {
+    if (!line.trim()) continue;
+    const m = line.match(re); let a = m && parseDateToken(m[1], year), b = m && m[2] ? parseDateToken(m[2], a ? a.getFullYear() : year) : null;
+    if (!a || isNaN(a)) { bad.push(line.trim()); continue; }
+    // no year written: keep the list in order and never jump into the past
+    if (!/\d{4}|\d{1,2}[-/.]\d{1,2}[-/.]\d{2}/.test(m[1])) { const lim = addDays(new Date(), -60); while (a < lim) { a = new Date(a.getFullYear() + 1, a.getMonth(), a.getDate()); if (b) b = new Date(b.getFullYear() + 1, b.getMonth(), b.getDate()); } }
+    last = a;
+    if (b && b < a) [a, b] = [b, a];
+    out.push({ id: uid(), from: dkey(a), to: b ? dkey(b) : '', name: (m[3] || 'Holiday').trim() || 'Holiday' });
+  }
+  return { out, bad };
+}
+function holidayManager() {
+  const list = [...S.holidays].sort((a, b) => a.from.localeCompare(b.from));
+  openModal(`<h2>Holiday list</h2><p class="muted small">Days in this list automatically become holidays (no punch, no class reminders). Tap "Present" on the day if you work anyway.</p>
+    <div class="grid2"><div><label class="lbl">From</label><input type="date" id="hFrom" value="${todayKey()}"></div><div><label class="lbl">To (optional)</label><input type="date" id="hTo"></div></div>
+    <label class="lbl">Name</label><input id="hName" placeholder="e.g. Semester break, Govt holiday">
+    <button class="btn primary block" style="margin-top:8px" id="hAdd">＋ Add holiday</button>
+    <label class="lbl" style="margin-top:14px">Add many at once — paste from the academic calendar (one per line)</label>
+    <textarea id="hBulk" rows="4" placeholder="16 Dec 2026 Govt holiday&#10;25-12-2026 Govt holiday&#10;10 Jan 2027 to 15 Jan 2027 Semester break"></textarea>
+    <button class="btn block" style="margin-top:6px" id="hBulkAdd">＋ Add all lines</button>
+    <div class="daytitle">Saved (${list.length})</div>
+    ${list.length ? list.map(h => `<div class="li" style="${(h.to || h.from) < todayKey() ? 'opacity:.55' : ''}"><div class="grow"><b>${esc(h.name)}</b><span>${hRange(h)}</span></div><button class="call" data-hdel="${h.id}">✕</button></div>`).join('') : '<div class="empty">No holidays yet</div>'}
+    <div class="grid2" style="margin-top:14px">${list.length ? '<button class="btn bad" id="hClear">Clear past</button>' : '<span></span>'}<button class="btn" id="hClose">Done</button></div>`);
+  const done = () => { save(); scheduleAll(); render(); holidayManager(); };
+  $('#hAdd').onclick = () => {
+    const f = $('#hFrom').value, t = $('#hTo').value, n = $('#hName').value.trim() || 'Holiday';
+    if (!f) return toast('Pick a date');
+    S.holidays.push({ id: uid(), from: t && t < f ? t : f, to: t && t !== f ? (t < f ? f : t) : '', name: n }); toast('Holiday added ✓'); done();
+  };
+  $('#hBulkAdd').onclick = () => {
+    const { out, bad } = parseHolidayLines($('#hBulk').value);
+    if (!out.length) return toast('No dates found. Use e.g. "16 Dec 2026 Govt holiday"', 3500);
+    S.holidays.push(...out); toast(`✓ ${out.length} holidays added${bad.length ? ` · ${bad.length} lines skipped` : ''}`, 3500); done();
+  };
+  $$('#sheet [data-hdel]').forEach(b => b.onclick = () => { S.holidays = S.holidays.filter(h => h.id !== b.dataset.hdel); done(); });
+  if ($('#hClear')) $('#hClear').onclick = () => { S.holidays = S.holidays.filter(h => (h.to || h.from) >= todayKey()); done(); };
+  $('#hClose').onclick = closeModal;
+}
 
 // ---- REMINDERS ----
 const remAt = r => { const d = pkey(r.date); const m = t2m(r.time || '09:00'); return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, m).getTime(); };
@@ -1010,7 +1078,7 @@ async function importWorklog() {
       <div class="grid2"><div><label class="lbl">From</label><input type="date" id="wlFrom" value="${from}"></div><div><label class="lbl">To</label><input type="date" id="wlTo" value="${to}"></div></div>
       <div class="chips" style="margin-top:8px"><button class="chip" data-r="cycle">This month</button><button class="chip" data-r="2cycle">Last 2 months</button><button class="chip" data-r="all">All</button></div>
       <p class="small">${sel.length} days will be imported${clash ? ` · <b>${clash}</b> days already have data` : ''}.</p>
-      ${clash ? `<label class="switch"><span><b>Overwrite existing days</b><br><span class="muted small">Off = keep what is already in this app</span></span><input type="checkbox" id="wlOver"></label>` : ''}
+      ${clash ? `<label class="switch"><span><b>Overwrite existing days</b><br><span class="muted small">On = update those days with the Work Log data</span></span><input type="checkbox" id="wlOver" checked></label>` : ''}
       <div class="grid2" style="margin-top:14px"><button class="btn" id="wlNo">Cancel</button><button class="btn primary" id="wlYes" ${sel.length ? '' : 'disabled'}>Import ${sel.length} days</button></div>`);
     $('#wlFrom').onchange = e => { from = e.target.value; draw(); };
     $('#wlTo').onchange = e => { to = e.target.value; draw(); };
@@ -1138,12 +1206,15 @@ document.addEventListener('click', async e => {
   switch (a) {
     case 'punch': return punch();
     case 'setStatus': return setStatus(el.dataset.s);
+    case 'present': { dayRec(todayKey()).present = true; save(); renderHome(); return toast('Marked present — you can punch in'); }
+    case 'notPresent': { delete dayRec(todayKey()).present; save(); return renderHome(); }
+    case 'holidays': return holidayManager();
     case 'pickReason': { homePick.reason = el.dataset.v; return renderHome(); }
     case 'pickStatus': { const rs = $('#stReason'); if (rs) homePick.reason = rs.value; homePick.s = el.dataset.s; return renderHome(); }
     case 'submitStatus': {
       const rs = $('#stReason'); if (rs) homePick.reason = rs.value;
       const k = todayKey(), r = dayRec(k);
-      const auto = st().weekend.includes(new Date().getDay()) ? 'weekend' : 'work';
+      const auto = autoType(todayKey());
       r.status = homePick.s === auto ? 'auto' : homePick.s;
       r.reason = ['cl', 'ml', 'holiday'].includes(homePick.s) ? (homePick.reason || '').trim() : '';
       save(); homePick = null; renderHome(); scheduleAll();
