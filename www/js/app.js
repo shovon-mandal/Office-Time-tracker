@@ -39,6 +39,14 @@ const m12 = m => { const h = Math.floor(m / 60) % 24, mm = m % 60; return `${(h 
 const ts12 = ts => { const d = new Date(ts); return m12(d.getHours() * 60 + d.getMinutes()); };
 const hm = min => { const s = min < 0 ? '-' : ''; min = Math.abs(Math.round(min)); return `${s}${Math.floor(min / 60)}h ${pad(min % 60)}m`; };
 const hms = ms => { ms = Math.max(0, ms); const s = Math.floor(ms / 1000); return `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`; };
+const hmc = min => { min = Math.round(min); return `${Math.floor(min / 60)}:${pad(min % 60)}`; }; // 6:05
+// "6:30" | "6.5" | "6" | "6h 30m" -> minutes (null if empty/invalid)
+const parseDur = v => { v = String(v ?? '').trim().toLowerCase(); if (!v) return null; let m;
+  if ((m = v.match(/^(\d{1,3})\s*[:.h]\s*(\d{1,2})\s*m?$/)) && !/^\d+\.\d+$/.test(v)) return +m[1] * 60 + Math.min(59, +m[2]);
+  if ((m = v.match(/^(\d+(?:\.\d+)?)\s*h?$/))) return Math.round(parseFloat(m[1]) * 60);
+  if ((m = v.match(/^(\d+)\s*m(in)?$/))) return +m[1];
+  return null; };
+const DUR_ATTR = 'type="text" inputmode="decimal" autocomplete="off" placeholder="6:00"';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Math.random().toString(36).slice(2, 10);
 
@@ -48,7 +56,7 @@ const DEFAULTS = {
   settings: {
     name: '', initial: '', weekend: [1], weeklyHours: 36, cycleStart: 26, cycleEnd: 25,
     weekStartMode: 'auto', weekStart: 2, schedule: DEFAULT_SCHEDULE, theme: 'auto', countAll: false,
-    notifyClass: true, notifyMins: [5, 2], notifyPunch: true, remMins: 5, invigOn: true, invigNotify: true, classesOn: true, nightSummary: true, nightTime: '21:00', dayTargets: {}, progressShow: { today: true, week: true, seg: true, month: true }, contactGroup: 'NUBTK', semester: '', semesterEnd: '',
+    notifyClass: true, notifyMins: [5, 2], notifyPunch: true, remMins: 5, invigOn: true, invigNotify: true, classesOn: true, showPct: false, nightSummary: true, nightTime: '21:00', dayTargets: {}, progressShow: { today: true, week: true, seg: true, month: true }, contactGroup: 'NUBTK', semester: '', semesterEnd: '',
     autoBackup: true, backupTime: '23:00',
   },
   days: {},          // 'YYYY-MM-DD' -> { status, reason, note, in, out, outs:[{at,type,when}], ins:[...] }
@@ -250,7 +258,7 @@ function progressHTML(label, sub, done, need, opts = {}) {
   const left = need - done;
   return `<div class="prog"><div class="prog-top"><span><b>${esc(label)}</b> <span class="muted small">${esc(sub || '')}</span></span><span><b>${hm(done)}</b> <span class="muted">/ ${hm(need)}</span></span></div>
     <div class="bar"><i class="${left <= 0 && need > 0 ? 'over' : ''}" style="width:${pct.toFixed(1)}%"></i></div>
-    <div class="prog-bot"><span>${pct.toFixed(0)}% done${opts.extra ? ' · ' + opts.extra : ''}</span>${left > 0 ? `<span class="minus">${hm(left)} left</span>` : `<span class="plus">+${hm(-left)} extra</span>`}</div></div>`;
+    <div class="prog-bot"><span>${st().showPct ? pct.toFixed(0) + '% done' : hm(Math.min(done, need || done)) + ' done'}${opts.extra ? ' · ' + opts.extra : ''}</span>${left > 0 ? `<span class="minus">${hm(left)} left</span>` : `<span class="plus">+${hm(-left)} extra</span>`}</div></div>`;
 }
 
 // ---------------- Classes helpers ----------------
@@ -455,7 +463,7 @@ function renderHistory() {
     const fut = d.key > tk;
     const cls = [d.type !== 'work' ? d.type : '', d.key === tk ? 'today' : '', fut ? 'future' : '', d.type === 'work' && !fut && d.key !== tk ? (d.worked >= d.target ? 'good' : 'short') : ''].join(' ');
     cells.push(`<button class="d ${cls}" data-act="editDay" data-k="${d.key}"><span class="n">${d.date.getDate()}</span>
-      <span class="h">${d.worked > 0 ? (d.worked / 60).toFixed(1) + 'h' : ''}</span><span class="t">${d.type === 'weekend' ? '<span style="font-size:15px;line-height:1">😊</span><br>Weekend' : d.type !== 'work' ? TYPE_SHORT[d.type] : (d.rec && d.rec.note ? '✎' : '')}</span></button>`);
+      <span class="h">${d.worked > 0 ? hmc(d.worked) : ''}</span><span class="t">${d.type === 'weekend' ? '<span style="font-size:15px;line-height:1">😊</span><br>Weekend' : d.type !== 'work' ? TYPE_SHORT[d.type] : (d.rec && d.rec.note ? '✎' : '')}</span></button>`);
   }
   view.innerHTML = `
   <div class="card">
@@ -485,7 +493,7 @@ function editDay(k) {
   const origIn = isActive ? S.active.in : r.in, origOut = isActive ? null : r.out;
   let status = dayType(k);
   let vIn = tm(origIn), vOut = tm(origOut), reason = reasonOf(k) || '', note = r.note || '';
-  let vTarget = r.target != null ? +(r.target / 60).toFixed(2) : '';
+  let vTarget = r.target != null ? hmc(r.target) : '';
   const draw = () => {
     openModal(`<h2>${fmtDL(d)}</h2><div class="muted small">${TYPE_LABEL[dayType(k)]} · target ${hm(targetMin(k))}</div>
     <label class="lbl">Status</label>
@@ -494,7 +502,7 @@ function editDay(k) {
     <div class="grid2"><div><label class="lbl">Punch in</label><input type="time" id="edIn" value="${vIn}"></div>
     <div><label class="lbl">Punch out ${isActive ? '(running)' : ''}</label><input type="time" id="edOut" value="${vOut}" ${isActive ? 'disabled' : ''}></div></div>
     ${outHistoryHTML(r)}
-    <label class="lbl">Target for this day (hours) — leave empty for default ${hm(weekdayTarget(d.getDay()))}</label><input type="number" step="0.25" min="0" max="24" id="edTarget" value="${vTarget}" placeholder="${(weekdayTarget(d.getDay()) / 60).toFixed(2).replace(/\.?0+$/, '')}">
+    <label class="lbl">Target for this day (h:mm) — leave empty for default ${hm(weekdayTarget(d.getDay()))}</label><input ${DUR_ATTR} id="edTarget" value="${vTarget}" placeholder="${(weekdayTarget(d.getDay()) / 60).toFixed(2).replace(/\.?0+$/, '')}">
     ${vIn || vOut ? '<button class="btn sm" id="edClear" style="margin-top:8px">Clear time</button>' : ''}
     <label class="lbl">Note</label><textarea id="edNote">${esc(note)}</textarea>
     <div class="grid2" style="margin-top:14px"><button class="btn" id="edCancel">Cancel</button><button class="btn primary" id="edSave">Save</button></div>`);
@@ -515,7 +523,7 @@ function editDay(k) {
       const auto = autoType(k);
       rec.status = status === auto ? 'auto' : status;
       rec.reason = holidayOf(k) && reason.trim() === holidayOf(k).name ? '' : reason.trim(); rec.note = note;
-      if (vTarget !== '' && !isNaN(parseFloat(vTarget))) rec.target = Math.round(parseFloat(vTarget) * 60); else delete rec.target;
+      { const tm = parseDur(vTarget); if (tm != null) rec.target = tm; else delete rec.target; }
       if (isActive) { if (nIn) { S.active.in = nIn; rec.in = nIn; } else { S.active = null; delete rec.in; } }
       else {
         if (nIn) rec.in = nIn; else delete rec.in;
@@ -600,10 +608,10 @@ function renderReport() {
 }
 function exportCsv() {
   const sum = summarize(rep.start, rep.end);
-  const rows = [['Date', 'Day', 'Type', 'Reason', 'In-Out', 'Worked (h)', 'Counted (h)', 'Target (h)', 'Note']];
+  const rows = [['Date', 'Day', 'Type', 'Reason', 'In-Out', 'Worked (h:mm)', 'Counted (h:mm)', 'Target (h:mm)', 'Note']];
   sum.days.forEach(d => rows.push([d.key, DOW[d.date.getDay()], TYPE_LABEL[d.type], d.rec?.reason || '',
-    d.rec && d.rec.in && d.rec.out ? `${ts12(d.rec.in)}-${ts12(d.rec.out)}` : '', (d.worked / 60).toFixed(2), (d.credit / 60).toFixed(2), (d.target / 60).toFixed(2), d.rec?.note || '']));
-  rows.push(['TOTAL', '', '', '', '', (sum.worked / 60).toFixed(2), (sum.credit / 60).toFixed(2), (sum.target / 60).toFixed(2), '']);
+    d.rec && d.rec.in && d.rec.out ? `${ts12(d.rec.in)}-${ts12(d.rec.out)}` : '', hmc(d.worked), hmc(d.credit), hmc(d.target), d.rec?.note || '']));
+  rows.push(['TOTAL', '', '', '', '', hmc(sum.worked), hmc(sum.credit), hmc(sum.target), '']);
   const csv = rows.map(r => r.map(x => `"${String(x).replace(/"/g, '""')}"`).join(',')).join('\n');
   shareFile(`office-hours_${dkey(rep.start)}_to_${dkey(rep.end)}.csv`, csv, 'text/csv');
 }
@@ -861,7 +869,7 @@ function renderSettings() {
     <div><label class="lbl">Semester</label><input id="sSem" value="${esc(s.semester)}" placeholder="Fall 2026"></div></div>
   </div>
   <div class="card"><h3><span>Job settings ${ib('job')}</span></h3>
-    <div class="grid2"><div><label class="lbl">Office hours / week</label><input type="number" id="sWeekly" min="1" max="90" step="0.5" value="${s.weeklyHours}"></div>
+    <div class="grid2"><div><label class="lbl">Office hours / week (h:mm)</label><input ${DUR_ATTR} id="sWeekly" value="${hmc(s.weeklyHours * 60)}"></div>
     <div><label class="lbl">Per working day</label><input disabled value="${hm(dailyMin())}"></div></div>
     <label class="lbl">Weekend 😊</label>
     <div class="chips">${[6, 0, 1, 2, 3, 4, 5].map(d => `<button class="chip ${s.weekend.includes(d) ? 'on weekend' : ''}" data-act="toggleWeekend" data-d="${d}">${DOW[d]}</button>`).join('')}</div>
@@ -870,6 +878,7 @@ function renderSettings() {
     <label class="lbl">Week starts</label>
     <select id="sWS"><option value="auto" ${s.weekStartMode === 'auto' ? 'selected' : ''}>Auto — day after weekend (${DOWL[weekStartDay()]})</option>
       ${[6, 0, 1, 2, 3, 4, 5].map(d => `<option value="${d}" ${s.weekStartMode === 'manual' && +s.weekStart === d ? 'selected' : ''}>${DOWL[d]}</option>`).join('')}</select>
+    <div class="switch"><span><b>Show progress in %</b><br><span class="muted small">Off = hours & minutes (e.g. 4h 10m done)</span></span><input type="checkbox" id="sPct" ${s.showPct ? 'checked' : ''}></div>
     <div class="switch"><span><b>Weeks stay inside the month</b><br><span class="muted small">First week = month start → weekend, last week ends on day ${s.cycleEnd}</span></span><input type="checkbox" id="sWIM" ${s.weekInMonth !== false ? 'checked' : ''}></div>
     <div class="switch"><span><b>Count all days</b> ${ib('countAll')}<br><span class="muted small">Leave/weekend/holiday counted as ${hm(dailyMin())}</span></span><input type="checkbox" id="sCount" ${s.countAll ? 'checked' : ''}></div>
   </div>
@@ -877,13 +886,13 @@ function renderSettings() {
     <div class="row muted small" style="margin-bottom:4px"><span style="width:40px"></span><span class="grow">Start</span><span class="grow">End</span><span style="width:70px;text-align:center">Hours</span></div>
     ${[6, 0, 1, 2, 3, 4, 5].map(d => { const man = s.dayTargets[d] !== undefined && s.dayTargets[d] !== null && s.dayTargets[d] !== ''; return `<div class="row" style="margin-bottom:6px"><b style="width:40px">${DOW[d]}</b>
       ${s.weekend.includes(d) ? '<span class="muted small grow">Weekend 😊</span>' : `<input type="time" class="grow" style="min-width:0;padding:10px 6px" data-sch="${d}" data-i="0" value="${(s.schedule[d] || [])[0] || ''}"><input type="time" class="grow" style="min-width:0;padding:10px 6px" data-sch="${d}" data-i="1" value="${(s.schedule[d] || [])[1] || ''}">
-      <input type="number" step="0.25" min="0" max="24" style="width:70px;padding:10px 6px;text-align:center;${man ? 'border-color:var(--warn)' : ''}" data-tgt="${d}" value="${man ? s.dayTargets[d] : +(weekdayTarget(d) / 60).toFixed(2)}" title="${man ? 'manual' : 'auto from time'}">`}</div>`; }).join('')}
+      <input ${DUR_ATTR} style="width:70px;padding:10px 6px;text-align:center;${man ? 'border-color:var(--warn)' : ''}" data-tgt="${d}" value="${hmc(weekdayTarget(d))}" title="${man ? 'manual' : 'auto from time'}">`}</div>`; }).join('')}
     <div class="stat" style="margin:8px 0;display:flex;justify-content:space-between;align-items:center">
       <div><div class="k">Week total (from schedule)</div><div class="v">${hm(weekTotalMin())}</div></div>
       <div style="text-align:right"><div class="k">Weekly office hours setting</div><div class="v ${Math.round(weekTotalMin()) === Math.round(s.weeklyHours * 60) ? 'plus' : 'minus'}">${hm(s.weeklyHours * 60)}</div></div>
     </div>
     ${Math.round(weekTotalMin()) !== Math.round(s.weeklyHours * 60) ? `<button class="btn sm primary" data-act="useSchTotal" style="margin-bottom:8px">Set weekly office hours = ${hm(weekTotalMin())}</button>` : ''}
-    <p class="muted small">Hours are calculated automatically from Start → End. Type a number in Hours to override a day (orange box); clear it to go back to automatic. Changing the time resets that day to automatic.</p>
+    <p class="muted small">Hours (h:mm) are calculated automatically from Start → End. Type e.g. 4:30 to override a day (orange box); clear it to go back to automatic. Changing the time resets that day to automatic.</p>
     <button class="btn sm" data-act="copySch">Copy ${DOW[weekStartDay()]} time to all days</button>
     <p class="muted small">Worked time is always counted from Punch In to Punch Out. The schedule sets each day's target and the punch-in reminder.</p>
   </div>
@@ -941,10 +950,11 @@ function renderSettings() {
   bind('sIni', e => setTeacher(e.target.value.trim().toUpperCase()));
   bind('sTeacher', e => { const f = S.routine.faculty.find(x => x.initial === e.target.value); if (!f) return; s.name = f.name; setTeacher(f.initial); });
   bind('sSem', e => { s.semester = e.target.value.trim(); save(); });
-  bind('sWeekly', e => { const v = parseFloat(e.target.value); if (v > 0) { s.weeklyHours = v; save(); renderSettings(); } });
+  bind('sWeekly', e => { const v = parseDur(e.target.value); if (v > 0) { s.weeklyHours = v / 60; save(); renderSettings(); } else toast('Write like 36:00'); });
   bind('sCS', e => { const v = +e.target.value; if (v >= 1 && v <= 31) { s.cycleStart = v; if (!e.target.dataset.touched) s.cycleEnd = v === 1 ? 31 : v - 1; save(); renderSettings(); } });
   bind('sCE', e => { const v = +e.target.value; if (v >= 1 && v <= 31) { s.cycleEnd = v; save(); } });
   bind('sWS', e => { if (e.target.value === 'auto') s.weekStartMode = 'auto'; else { s.weekStartMode = 'manual'; s.weekStart = +e.target.value; } save(); });
+  bind('sPct', e => { s.showPct = e.target.checked; save(); });
   bind('sWIM', e => { s.weekInMonth = e.target.checked; save(); });
   bind('sCount', e => { s.countAll = e.target.checked; save(); });
   bind('sNC', e => { s.notifyClass = e.target.checked; save(); scheduleClassNotifications(); });
@@ -959,7 +969,7 @@ function renderSettings() {
   bind('sAB', e => { s.autoBackup = e.target.checked; save(); configureBackup(); });
   bind('sABt', e => { s.backupTime = e.target.value || '23:00'; save(); configureBackup(); toast(`Daily backup at ${m12(t2m(s.backupTime))}`); });
   if (isNative && NT) safe(() => NT.backupInfo()).then(r => { if (r) { backupInfoCache = r; const el = $('#bkInfo'); if (el) el.innerHTML = backupInfoHTML(); } });
-  $$('[data-tgt]').forEach(i => i.onchange = () => { const v = parseFloat(i.value); if (i.value === '' || isNaN(v)) delete s.dayTargets[i.dataset.tgt]; else s.dayTargets[i.dataset.tgt] = v; save(); renderSettings(); });
+  $$('[data-tgt]').forEach(i => i.onchange = () => { const v = parseDur(i.value); if (v == null) delete s.dayTargets[i.dataset.tgt]; else s.dayTargets[i.dataset.tgt] = v / 60; save(); renderSettings(); });
   $$('[data-sch]').forEach(i => i.onchange = () => { const d = i.dataset.sch; s.schedule[d] = s.schedule[d] || ['', '']; s.schedule[d][+i.dataset.i] = i.value; delete s.dayTargets[d]; save(); renderSettings(); schedulePunchNotifications(); });
   showVersion();
 }
@@ -1939,12 +1949,12 @@ document.addEventListener('click', async e => {
     case 'setTarget': {
       const k = todayKey(), r = recOf(k), def = weekdayTarget(new Date().getDay());
       openModal(`<h2>Today's target</h2><p class="muted small">Default ${hm(def)}. Change it for today only.</p>
-        <label class="lbl">Hours</label><input type="number" step="0.25" min="0" max="24" id="tgH" value="${r.target != null ? +(r.target / 60).toFixed(2) : +(def / 60).toFixed(2)}">
-        <div class="chips" style="margin-top:8px">${[4, 5, 6, 7, 8].map(h => `<button class="chip" data-h="${h}">${h}h</button>`).join('')}</div>
+        <label class="lbl">Target (h:mm)</label><input ${DUR_ATTR} id="tgH" value="${hmc(r.target != null ? r.target : def)}">
+        <div class="chips" style="margin-top:8px">${['4:00', '4:30', '5:00', '6:00', '7:00', '8:00'].map(h => `<button class="chip" data-h="${h}">${h}</button>`).join('')}</div>
         <div class="grid2" style="margin-top:14px"><button class="btn" id="tgReset">Default</button><button class="btn primary" id="tgOk">Save</button></div>`);
       $$('#sheet [data-h]').forEach(b => b.onclick = () => { $('#tgH').value = b.dataset.h; });
       $('#tgReset').onclick = () => { delete dayRec(k).target; save(); closeModal(); renderHome(); schedulePunchNotifications(); };
-      $('#tgOk').onclick = () => { const v = parseFloat($('#tgH').value); if (isNaN(v)) return; if (Math.round(v * 60) === def) delete dayRec(k).target; else dayRec(k).target = Math.round(v * 60); save(); closeModal(); renderHome(); schedulePunchNotifications(); toast(`Today's target ${hm(v * 60)}`); };
+      $('#tgOk').onclick = () => { const m0 = parseDur($('#tgH').value); if (m0 == null) return toast('Write like 6:30'); const v = m0 / 60; if (Math.round(v * 60) === def) delete dayRec(k).target; else dayRec(k).target = Math.round(v * 60); save(); closeModal(); renderHome(); schedulePunchNotifications(); toast(`Today's target ${hm(v * 60)}`); };
       return;
     }
     case 'editRem': return reminderForm(S.reminders.find(r => r.id === el.dataset.id));
