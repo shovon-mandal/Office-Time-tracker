@@ -74,6 +74,8 @@ jobs:
           done
           mkdir -p ../dist
           cp app/build/outputs/apk/release/app-release.apk ../dist/OfficeTimeTracker-v1.0.${{ github.run_number }}.apk
+          # same file with a fixed name -> permanent direct link: releases/latest/download/OfficeTimeTracker.apk
+          cp app/build/outputs/apk/release/app-release.apk ../dist/OfficeTimeTracker.apk
           cp app/build/outputs/apk/release/app-release.apk ../dist/OfficeTimeTracker.apk
 
       - name: Upload artifact

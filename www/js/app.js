@@ -2,6 +2,15 @@
 import RoutineParser from './parser.js';
 
 const REPO = 'shovon-mandal/Office-Time-tracker';
+const APK_LINK = `https://github.com/${REPO}/releases/latest/download/OfficeTimeTracker.apk`;
+const SHARE_MSG = `📲 Office Time Tracker (NUBTK)
+Download APK: ${APK_LINK}
+
+📴 Works offline, only on your phone. All data stays on your phone.
+📄 Routine: enter your name. New routine → Classes → Upload PDF.
+💾 Auto-backup every night at 11 PM → Documents/OfficeTimeTracker. Restore from Settings.
+
+Developed by Shovon Mandal, Lecturer, Dept. of CSE, Northern University of Business and Technology Khulna`;
 const KEY = 'ott_data_v1';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -883,6 +892,10 @@ function renderSettings() {
     <div class="row" style="margin-bottom:8px"><button class="btn grow" data-act="importOther">📥 Import from another app</button>${ib('worklog')}</div>
     <button class="btn sm bad" data-act="resetAll">Delete all data</button>
   </div>
+  <div class="card"><h3><span>Share this app</span></h3>
+    <p class="muted small" style="margin-top:0">Copies a short message with the download link, then opens share (WhatsApp, Messenger…).</p>
+    <button class="btn primary block" data-act="shareApp">📤 Copy & share app link</button>
+  </div>
   <div class="card"><h3><span>App ${ib('app')}</span></h3>
     <div class="welcomebox" style="margin-bottom:10px"><div>📴 <b>Works fully offline, only on this phone.</b></div><div>🔒 Your data is stored only on this phone. Keep the backup file safe to move it to a new phone.</div></div>
     <div class="row between"><span class="muted small" id="verTxt">Version …</span><button class="btn sm" data-act="checkUpdate">Check for update</button></div>
@@ -1417,6 +1430,17 @@ function needRoutine(part) {
     <span class="small muted">${noInitial ? 'Settings → Profile → Select teacher from routine' : 'Classes tab → Upload PDF. Works offline — the PDF is read on your phone.'}</span>${btn}</div></div>`;
 }
 
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; } catch { }
+  try { const ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok; } catch { return false; }
+}
+async function shareApp() {
+  const ok = await copyText(SHARE_MSG);
+  toast(ok ? 'Message copied ✓ — paste it anywhere' : 'Opening share…');
+  if (isNative && ShareP) { await safe(() => ShareP.share({ title: 'Office Time Tracker', text: SHARE_MSG, dialogTitle: 'Share app' })); }
+  else if (navigator.share) { try { await navigator.share({ text: SHARE_MSG }); } catch { } }
+}
+
 // ---------------- Permissions checklist ----------------
 async function permState() {
   const r = { notif: false, exact: true, battery: true, calendar: false, contacts: false, maker: '' };
@@ -1508,6 +1532,7 @@ document.addEventListener('click', async e => {
     case 'punch': return punch();
     case 'setStatus': return setStatus(el.dataset.s);
     case 'perms': return permissionsScreen(false);
+    case 'shareApp': return shareApp();
     case 'goSettings': closeModal(); return go('settings');
     case 'welcomeRoutine': closeModal(); go('classes'); return uploadPdf();
     case 'welcomeImport': closeModal(); go('settings'); return importOther();
