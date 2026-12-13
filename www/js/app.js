@@ -1554,6 +1554,8 @@ function balanceCardInner() {
       <div class="stat"><div class="v">${hm(sum.targetToDate)}</div><div class="k">Needed up to ${fmtD(now)}</div></div>
       <div class="stat"><div class="v ${bal >= 0 ? 'plus' : 'minus'}">${bal >= 0 ? '+' : '−'}${hm(Math.abs(bal))}</div><div class="k">${bal >= 0 ? 'Extra so far' : 'Behind so far'}</div></div>
     </div>
+    ${(() => { const past = sum.days.filter(d => d.key <= tk && d.target > 0); if (!past.length) return ''; const avg = sum.creditToDate / past.length, per = dailyMin(), dv = avg - per;
+      return `<div class="stat" style="margin-bottom:8px;display:flex;justify-content:space-between;align-items:center"><div><div class="k">Your average per day (${past.length} day${past.length === 1 ? '' : 's'})</div><div class="v ${dv >= 0 ? 'plus' : 'minus'}">${hm(avg)}</div></div><div style="text-align:right"><div class="k">Needed per day</div><div class="v">${hm(per)}</div><div class="k ${dv >= 0 ? '' : ''}" style="color:var(${dv >= 0 ? '--ok' : '--warn'})">${dv >= 0 ? '+' : '−'}${hm(Math.abs(dv))}/day</div></div></div>`; })()}
     <div class="muted small">${needAll > 0 ? `To finish ${kind === 'week' ? 'this week' : kind === 'seg' ? 'this 10-day block' : 'this month'}: <b>${hm(needAll)}</b> more${daysLeft || todayLeft ? ` · ${daysLeft + (todayLeft > 0 ? 1 : 0)} working day${daysLeft + (todayLeft > 0 ? 1 : 0) === 1 ? '' : 's'} left · about <b>${hm(perDay)}</b>/day` : ''}.` : `✅ ${kind === 'week' ? 'Week' : kind === 'seg' ? '10-day block' : 'Month'} target already complete (+${hm(sum.credit - sum.target)}).`}</div>`;
 }
 function todayTasksCard(now, todays, nextIdx, nx, k) {
@@ -1877,7 +1879,7 @@ const CHANGELOG = [
     '🧮 Fixed hour calculation: the daily target comes from your office hours (36h/week ÷ 6 = 6h). Office start/end time no longer changes it.',
     '📅 Weekends, leave and holidays now count as 6h by default (like the office): 10 days = 60h, a 30-day month = 180h. Turn off "Count all days" in Report/Settings to see worked hours only.',
     '⏱ Minutes are counted like Work Log (no rounding up), so totals match exactly.',
-    '⚖️ "Balance till today" on Today with Week / 10 days / Month.',
+    '⚖️ "Balance till today" on Today with Week / 10 days / Month — shows how much you are behind/ahead and your average per day vs the 6h needed.',
     '👥 Teachers list inside Exam Duty, shared with Classes.',
     '🆕 This "What\'s new" message after every update.',
   ] },
