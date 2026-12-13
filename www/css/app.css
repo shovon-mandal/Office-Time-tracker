@@ -183,3 +183,4 @@ table.t td.r, table.t th.r { text-align: right; font-variant-numeric: tabular-nu
 .welcomebox { background: linear-gradient(135deg, var(--primary-soft), var(--ok-soft)); border: 1.5px solid var(--primary); border-radius: 14px; padding: 12px 14px; margin-bottom: 14px; font-size: 13.5px; line-height: 1.5; display: flex; flex-direction: column; gap: 4px; }
 .welcomebox .btn { align-self: flex-start; margin: 2px 0 4px 12px; }
 input[data-upper] { text-transform: uppercase; }
+.srcnote { margin-top: 10px; padding: 8px 10px; border-radius: 10px; background: var(--card2); border: 1px dashed var(--line); color: var(--muted); font-size: 11.5px; line-height: 1.4; }

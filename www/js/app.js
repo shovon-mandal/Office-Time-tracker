@@ -612,6 +612,9 @@ function exportCsv() {
 }
 
 // ---- CLASSES ----
+const SRC_NOTE = `<div class="srcnote">ⓘ This data is retrieved from the officially shared PDF. To avoid anomalies, please recheck with the main shared file.</div>`;
+const UPLOAD_NOTE = 'Please upload the latest officially shared file.';
+const editMode = { classes: false, duty: false };
 let facQuery = '', crAll = false; const selMode = { cr: false, fac: false }; const selected = { cr: new Set(), fac: new Set() };
 function renderClasses() {
   if (S.routine) ensureIds();
@@ -631,28 +634,32 @@ function renderClasses() {
   <div class="card">
     <div class="grid2">
       <button class="btn primary" data-act="uploadPdf">📄 Upload PDF</button>
-      <button class="btn" data-act="addClass">＋ Add class</button>
+      <button class="btn ${editMode.classes ? 'primary' : ''}" data-act="toggleEdit" data-k="classes">${editMode.classes ? '✓ Done editing' : '✏️ Edit manually'}</button>
       <button class="btn" data-act="calAdd" ${S.classes.length ? '' : 'disabled'}>📅 Add all to Calendar</button>
       <button class="btn" data-act="saveCRs" ${crs.length && S.classes.length ? '' : 'disabled'}>👥 Save my CR/ACR</button>
     </div>
+    <div class="banner" style="margin:10px 0 0;font-weight:600">📄 ${UPLOAD_NOTE}</div>
+    ${editMode.classes ? '<div class="banner" style="margin:8px 0 0;background:var(--primary-soft);color:var(--primary)">✏️ Edit mode: tap ✎ on any class, teacher or CR/ACR to change or delete it. ＋ buttons add new ones.</div>' : ''}
     <p class="muted small" style="margin:10px 0 0">${ib('classButtons')} Only the parts found in the PDF (routine / teacher list / CR-ACR list) are updated — the latest upload is used. <b>${esc(st().initial || '?')}</b> = your initial. ${updTxt('classes') ? `Routine: ${updTxt('classes')}.` : ''} Notifications ${st().notifyMins.join(' & ')} min before each class.</p>
   </div>
   <div class="card">
     <h3><span>My weekly routine ${ib('routine')}</span><span class="sub">${S.classes.length} classes</span></h3>
     ${routineDateHTML()}
-    ${byDay.length ? byDay.map(x => `<div class="daytitle">${DOWL[x.d]}</div>${x.list.map(c => classCard(c, { edit: true })).join('')}`).join('') : needRoutine('classes')}
+    ${editMode.classes ? '<button class="btn sm primary" data-act="addClass" style="margin-bottom:8px">＋ Add class</button>' : ''}
+    ${byDay.length ? byDay.map(x => `<div class="daytitle">${DOWL[x.d]}</div>${x.list.map(c => classCard(c, { edit: editMode.classes })).join('')}`).join('') + SRC_NOTE : needRoutine('classes')}
   </div>
   <div class="card"><h3><span>CR / ACR ${ib('crs')}</span><span class="sub">${updTxt('crs')}</span></h3>
     <div class="chips" style="margin-bottom:6px"><button class="chip sm ${!crAll ? 'on' : ''}" data-act="crMode" data-v="0">My sections</button><button class="chip sm ${crAll ? 'on' : ''}" data-act="crMode" data-v="1">All sections (${crs.length})</button></div>
     ${bulkBar('cr', visCR.length)}
     ${visCR.map(c => personRow(`${c.role} · ${c.program} ${c.section}`, c.name || c.role, c.phone, 'cr', c.id)).join('') || (crs.length ? '<div class="empty">No CR/ACR for your sections</div>' : needRoutine('crs'))}
+    ${crs.length ? SRC_NOTE : ''}
     <div class="grid2" style="margin-top:8px"><button class="btn sm" data-act="addPerson" data-kind="cr">＋ Add CR/ACR</button><button class="btn sm" data-act="uploadPdf" data-part="crs">📄 Upload CR/ACR list</button></div>
   </div>
   <div class="card">
     <h3><span>Teachers (${(R && R.faculty || []).length}) ${ib('teachers')}</span><span class="sub">${updTxt('faculty')}</span></h3>
     ${R && R.faculty && R.faculty.length ? `<input id="facQ" placeholder="Search name / initial" value="${esc(facQuery)}">
     ${bulkBar('fac', fac.length)}
-    <div style="margin-top:6px">${fac.map(f => personRow(`${f.initial || '—'} · ${f.designation || ''}${f.subject ? ' · ' + f.subject : ''}`, f.name, f.phone, 'fac', f.id, f.initial)).join('')}</div>
+    <div style="margin-top:6px">${fac.map(f => personRow(`${f.initial || '—'} · ${f.designation || ''}${f.subject ? ' · ' + f.subject : ''}`, f.name, f.phone, 'fac', f.id, f.initial)).join('')}</div>${SRC_NOTE}
 ` : needRoutine('faculty')}
     <div class="grid2" style="margin-top:8px"><button class="btn sm" data-act="addPerson" data-kind="fac">＋ Add teacher</button><button class="btn sm" data-act="uploadPdf" data-part="faculty">📄 Upload teacher list</button></div>
   </div>
@@ -670,7 +677,7 @@ function bulkBar(kind, n) {
 function personRow(sub, name, phone, kind, id, av) {
   if (selMode[kind]) return `<label class="li" style="cursor:pointer"><input type="checkbox" data-sel="${kind}" value="${esc(id)}" ${selected[kind].has(id) ? 'checked' : ''} ${phone ? '' : 'disabled'} style="width:22px;height:22px;flex:none"><div class="grow"><b>${esc(name)}</b><span>${esc(sub)} · ${esc(phone || 'no number')}</span></div></label>`;
   return `<div class="li"><div class="avatar">${esc((av || name || '?').slice(0, 4))}</div><div class="grow"><b>${esc(name)}</b><span>${esc(sub)} · ${esc(phone || 'no number')}</span></div>
-    ${phone ? `<button class="call cr" data-act="dial" data-num="${esc(phone)}">📞</button><button class="call" data-act="saveOne" data-kind="${kind}" data-key="${esc(id)}">＋👤</button>` : ''}<button class="call" data-act="editPerson" data-kind="${kind}" data-key="${esc(id)}">✎</button></div>`;
+    ${phone ? `<button class="call cr" data-act="dial" data-num="${esc(phone)}">📞</button><button class="call" data-act="saveOne" data-kind="${kind}" data-key="${esc(id)}">＋👤</button>` : ''}${editMode.classes ? `<button class="call" data-act="editPerson" data-kind="${kind}" data-key="${esc(id)}">✎</button>` : ''}</div>`;
 }
 
 function classForm(c) {
@@ -732,6 +739,7 @@ async function uploadPdf(prefer) {
       <select id="pIni"><option value="">— select —</option>${opts.map(o => `<option value="${esc(o.initial)}" ${o.initial === ini ? 'selected' : ''}>${esc(o.name)} (${esc(o.initial)}) · ${counts[o.initial]}</option>`).join('')}</select>
       <div style="margin-top:10px;max-height:30vh;overflow:auto">${mine.length ? mine.map(c => `<div class="li"><div class="avatar">${DOW[c.day]}</div><div class="grow"><b>Room ${esc(c.room)} · Sec ${esc(c.section)}</b><span>${m12(c.start)}–${m12(c.end)} · ${esc(c.course)}${c.program === 'ECSE' ? ' · ECSE' : ''}</span></div></div>`).join('') : '<div class="empty">Select an initial</div>'}</div>` : ''}
       <div class="grid2" style="margin-top:14px"><button class="btn" id="pCancel">Cancel</button><button class="btn primary" id="pOk" ${(use.classes && !ini) || !(use.classes || use.faculty || use.crs) ? 'disabled' : ''}>Update</button></div>
+      <div class="banner" style="margin-top:10px">📄 ${UPLOAD_NOTE} After importing, recheck with the main shared file to avoid anomalies.</div>
       <p class="muted small">Only the checked parts are updated. Manual edits in those parts are replaced by the new upload.</p>`);
     $$('#sheet [data-use]').forEach(c => c.onchange = () => { use[c.dataset.use] = c.checked; drawPrev(); });
     if ($('#pIni')) $('#pIni').onchange = e => { ini = e.target.value; drawPrev(); };
@@ -1037,7 +1045,7 @@ function routineDateHTML(compact) {
   const e = pkey(R.effective), eff = `${pad(e.getDate())} ${MON[e.getMonth()]} ${e.getFullYear()}`;
   const up = R.updated && R.updated.classes ? new Date(R.updated.classes.at) : null;
   if (compact) return `<span class="pill" style="font-size:11px">📅 Routine from ${eff}</span>`;
-  return `<div class="pill work" style="margin-bottom:8px;white-space:normal">📅 Routine effective from <b>&nbsp;${eff}</b>${R.semester ? ` · ${esc(R.semester)}` : ''}${up ? ` · uploaded ${pad(up.getDate())} ${MON[up.getMonth()]}` : R.bundled ? ' · built-in' : ''}</div>`;
+  return `<div class="pill work" style="display:block;margin-bottom:8px;white-space:normal;line-height:1.5">📅 Routine effective from <b>${eff}</b>${R.semester ? ` · ${esc(R.semester)}` : ''}${up ? ` · uploaded ${pad(up.getDate())} ${MON[up.getMonth()]}` : R.bundled ? ' · built-in' : ''}</div>`;
 }
 
 // ---- HOLIDAY LIST ----
@@ -1365,6 +1373,7 @@ async function uploadDuty(kind) {
     else (await sheetGrids(buf)).forEach(g => { const r = P.gridToSchedule(g); if (r && (!sched || r.duties.length > sched.duties.length)) sched = r; Object.assign(fac, P.parseFacultyGrid(g)); });
     if (!sched || !sched.duties.length) return toast('No duty list found in this file', 3500);
     const keepFac = S.invig && S.invig.faculty && Object.keys(S.invig.faculty).length && !Object.keys(fac).length ? S.invig.faculty : fac;
+    sched.duties.forEach(d => { d.id = uid(); });
     S.invig = { duties: sched.duties, meta: sched.meta || {}, faculty: keepFac, file: f.name, at: Date.now(), facFile: Object.keys(fac).length ? f.name : (S.invig && S.invig.facFile) || '' };
     save(); dutyView = 'mine'; renderDuty(); scheduleDutyNotifications();
     const mine = S.invig.duties.filter(d => d.fac === st().initial).length;
@@ -1391,11 +1400,12 @@ function dutyCard(d, opts = {}) {
       <div class="l2">${d.ci ? '<b style="color:var(--hol)">⭐ Chief Invigilator</b>' : 'Invigilator'}${d.shift ? ' · ' + esc(d.shift) : ''}${opts.next ? ' · <b style="color:var(--ok)">Next duty</b>' : ''}${d.clash && d.clash.length ? ` · <span style="color:var(--bad)">clash: ${esc(d.clash.join(', '))}</span>` : ''}</div>
       ${d.with && d.with.length ? `<div class="small" style="margin-top:6px"><span class="muted">With:</span> ${d.with.map(facChip).join('')}</div>` : ''}
       ${!d.ci && d.ciList && d.ciList.length ? `<div class="small"><span class="muted">CI:</span> ${d.ciList.map(facChip).join('')}</div>` : ''}
+      ${editMode.duty && d.id ? `<div class="acts"><button class="call" data-act="editDuty" data-id="${d.id}">✎ Edit</button></div>` : ''}
     </div></div>`;
 }
 function slotCard(g) {
   return `<div class="cls"><div class="room"><b>${esc(g.room)}</b><span>Room</span></div><div class="info"><div class="l1">${dutyDateLbl(g)} · ${esc(g.time || g.shiftDisplay || '')}</div>
-    <div class="small" style="margin-top:4px">${g.facs.map(facChip).join('')}</div>${g.ciList && g.ciList.length ? `<div class="small"><span class="muted">CI:</span> ${g.ciList.map(facChip).join('')}</div>` : ''}</div></div>`;
+    <div class="small" style="margin-top:4px">${g.facs.map(f => facChip(f) + (editMode.duty ? (() => { const o = S.invig.duties.find(x => x.date === g.date && x.slot === g.slot && x.room === g.room && x.fac === f); return o ? `<button class="call" data-act="editDuty" data-id="${o.id}" style="padding:2px 6px">✎</button> ` : ''; })() : '')).join('')}</div>${g.ciList && g.ciList.length ? `<div class="small"><span class="muted">CI:</span> ${g.ciList.map(facChip).join('')}</div>` : ''}</div></div>`;
 }
 function dutyTodayCard() {
   if (!st().invigOn || !S.invig || !window.Parser) { if (st().invigOn && S.invig && !window.Parser) loadInvigParser().then(() => { if (tab === 'home') renderHome(); }); return ''; }
@@ -1404,15 +1414,41 @@ function dutyTodayCard() {
   if (!ds.length) return '';
   return `<div class="card"><h3><span>📝 Exam duty</span><span class="sub">today & tomorrow</span></h3>${ds.map(d => dutyCard(d)).join('')}</div>`;
 }
+function dutyTimeFields(d) {
+  const t = `${m12(d.start)}–${m12(d.end)}`; const x = pkey(d.date);
+  d.time = t; d.shiftDisplay = d.shift ? `${d.shift} | ${t}` : t; d.dateLabel = `${pad(x.getDate())}.${pad(x.getMonth() + 1)}.${x.getFullYear()}`; d.day = DOWL[x.getDay()];
+  const same = S.invig.duties.find(o => o !== d && o.date === d.date && o.start === d.start && o.end === d.end && o.slot);
+  d.slot = same ? same.slot : (d.shift || t);
+}
+function dutyForm(id) {
+  const isNew = !id; const orig = isNew ? null : S.invig.duties.find(x => x.id === id);
+  const d = orig ? { ...orig } : { id: uid(), date: todayKey(), start: 630, end: 720, room: '', fac: st().initial || '', ci: false, shift: '' };
+  openModal(`<h2>${isNew ? 'Add duty' : 'Edit duty'}</h2>
+    <label class="lbl">Date</label><input type="date" id="dfDate" value="${d.date}">
+    <div class="grid2"><div><label class="lbl">Start</label><input type="time" id="dfS" value="${m2t(d.start || 630)}"></div><div><label class="lbl">End</label><input type="time" id="dfE" value="${m2t(d.end || 720)}"></div></div>
+    <div class="grid2"><div><label class="lbl">Room</label><input id="dfRoom" data-upper autocapitalize="characters" value="${esc(d.room)}" placeholder="306"></div><div><label class="lbl">Teacher initial</label><input id="dfFac" data-upper autocapitalize="characters" value="${esc(d.fac)}" placeholder="SM"></div></div>
+    <label class="lbl">Shift (optional)</label><input id="dfShift" value="${esc(d.shift || '')}" placeholder="R1, E2…">
+    <label class="switch"><span><b>Chief Invigilator (CI)</b></span><input type="checkbox" id="dfCI" ${d.ci ? 'checked' : ''}></label>
+    <div class="grid2" style="margin-top:14px">${isNew ? '<button class="btn" id="dfNo">Cancel</button>' : '<button class="btn bad" id="dfDel">Delete</button>'}<button class="btn primary" id="dfOk">Save</button></div>`);
+  if ($('#dfNo')) $('#dfNo').onclick = closeModal;
+  if ($('#dfDel')) $('#dfDel').onclick = async () => { closeModal(); if (await confirmBox('Delete duty?', `${esc(d.fac)} · Room ${esc(d.room)} · ${esc(d.date)}`, 'Delete', true)) { S.invig.duties = S.invig.duties.filter(x => x.id !== d.id); save(); renderDuty(); scheduleDutyNotifications(); } };
+  $('#dfOk').onclick = () => {
+    const n = { ...d, date: $('#dfDate').value, start: t2m($('#dfS').value), end: t2m($('#dfE').value), room: $('#dfRoom').value.trim().toUpperCase(), fac: $('#dfFac').value.trim().toUpperCase(), shift: $('#dfShift').value.trim(), ci: $('#dfCI').checked, edited: true };
+    if (!n.date || n.start == null || !n.room || !n.fac) return toast('Enter date, time, room and initial');
+    if (orig) Object.assign(orig, n); else S.invig.duties.push(n);
+    dutyTimeFields(orig || n); save(); closeModal(); renderDuty(); scheduleDutyNotifications(); toast('Saved ✓');
+  };
+}
 async function renderDuty() {
   header('Exam duty', S.invig ? `${S.invig.file || ''}` : 'Upload the invigilator list');
   if (!S.invig) {
     view.innerHTML = `<div class="card"><div class="needbox"><div class="needghost">${[1, 2, 3].map(i => `<div class="cls" style="margin-bottom:6px"><div class="room"><b>30${i}</b><span>Room</span></div><div class="info"><div class="l1">Tue, 0${i} Dec · 10:30 AM</div><div class="l2">Invigilator</div></div></div>`).join('')}</div>
-      <div class="needover"><div style="font-size:26px">📝</div><b>To see your exam duties, please upload the invigilator list</b><span class="small muted">Excel or PDF from the department. Works offline.</span>
+      <div class="needover"><div style="font-size:26px">📝</div><b>To see your exam duties, please upload the invigilator list</b><span class="small muted">${UPLOAD_NOTE} Excel or PDF. Works offline.</span>
       <button class="btn sm primary" data-act="dutyUpload">📄 Upload invigilator list</button></div></div></div>`;
     return;
   }
   const P = await loadInvigParser(); if (tab !== 'duty') return;
+  let idFix = false; S.invig.duties.forEach(d => { if (!d.id) { d.id = uid(); idFix = true; } }); if (idFix) save();
   const sched = { duties: S.invig.duties, meta: S.invig.meta };
   const mine = myDuties(); const t = todayKey(); const nextIdx = mine.findIndex(d => d.date >= t);
   const dates = P.allDates(sched);
@@ -1439,10 +1475,13 @@ async function renderDuty() {
   const nf = Object.keys(S.invig.faculty || {}).length;
   view.innerHTML = `
   <div class="card">
+    <div class="row wrap" style="gap:6px;margin-bottom:8px"><button class="btn sm ${editMode.duty ? 'primary' : ''}" data-act="toggleEdit" data-k="duty">${editMode.duty ? '✓ Done editing' : '✏️ Edit manually'}</button>${editMode.duty ? '<button class="btn sm" data-act="addDuty">＋ Add duty</button>' : ''}</div>
+    ${editMode.duty ? '<div class="banner" style="margin:0 0 8px;background:var(--primary-soft);color:var(--primary)">✏️ Edit mode: tap ✎ on any duty to change or delete it.</div>' : ''}
     <div class="seg">${[['mine', `My duties (${mine.length})`], ['date', 'By date'], ['search', 'Search'], ['ci', 'CI list']].map(([k, l]) => `<button class="chip ${dutyView === k ? 'on' : ''}" data-act="dutyView" data-v="${k}">${l}</button>`).join('')}</div>
   </div>
-  <div class="card">${body}</div>
+  <div class="card">${body}${SRC_NOTE}</div>
   <div class="card"><div class="muted small">📄 ${esc(S.invig.file || '')} · ${S.invig.duties.length} duties · uploaded ${new Date(S.invig.at || Date.now()).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}<br>👥 Faculty names/phones: ${nf ? `${nf} from ${esc(S.invig.facFile || 'file')}` : 'from the routine teacher list'}</div>
+    <div class="banner" style="margin:8px 0 0;font-weight:600">📄 ${UPLOAD_NOTE}</div>
     <div class="grid2" style="margin-top:8px"><button class="btn sm" data-act="dutyUpload">📄 Upload new list</button><button class="btn sm" data-act="dutyFac">👥 Upload faculty list</button></div>
     ${S.invigCalIds.length ? `<button class="btn sm ghost" data-act="dutyCalRemove" style="margin-top:6px">Remove ${S.invigCalIds.length} duties from Calendar</button>` : ''}
   </div>`;
@@ -1590,7 +1629,7 @@ function needRoutine(part) {
   const btn = noInitial ? '<button class="btn sm primary" data-act="goSettings">Choose teacher (Settings)</button>' : `<button class="btn sm primary" data-act="uploadPdf"${part !== 'classes' ? ` data-part="${part}"` : ''}>📄 Upload ${part === 'crs' ? 'CR / ACR list' : part === 'faculty' ? 'teacher list' : 'routine PDF'}</button>`;
   const fake = [1, 2, 3].map(i => `<div class="cls" style="margin-bottom:6px"><div class="room"><b>${200 + i * 3}</b><span>Room</span></div><div class="info"><div class="l1">Sec ${i}A · ${8 + i}:30 AM</div><div class="l2">CSE 21${i}0 · ${8 + i}:30–${9 + i}:30</div></div></div>`).join('');
   return `<div class="needbox"><div class="needghost">${fake}</div><div class="needover"><div style="font-size:26px">📄</div><b>${title}</b>
-    <span class="small muted">${noInitial ? 'Settings → Profile → Select teacher from routine' : 'Classes tab → Upload PDF. Works offline — the PDF is read on your phone.'}</span>${btn}</div></div>`;
+    <span class="small muted">${noInitial ? 'Settings → Profile → Select teacher from routine' : UPLOAD_NOTE + ' Works offline — the PDF is read on your phone.'}</span>${btn}</div></div>`;
 }
 
 async function copyText(t) {
@@ -1705,6 +1744,9 @@ document.addEventListener('click', async e => {
     case 'setStatus': return setStatus(el.dataset.s);
     case 'perms': return permissionsScreen(false);
     case 'dutyUpload': return uploadDuty('duty');
+    case 'toggleEdit': editMode[el.dataset.k] = !editMode[el.dataset.k]; return render();
+    case 'editDuty': return dutyForm(el.dataset.id);
+    case 'addDuty': return dutyForm(null);
     case 'dutyFac': return uploadDuty('fac');
     case 'dutyView': dutyView = el.dataset.v; return renderDuty();
     case 'dutyDate': dutyDate = el.dataset.d; return renderDuty();
