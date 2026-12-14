@@ -70,7 +70,8 @@ public class TimerStatus {
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setCategory("stopwatch")
             .setContentIntent(deep(c, "open", 7811))
-            .addAction(0, "Punch out", deep(c, "punch", 7812));
+            .addAction(0, "Punch out", deep(c, "punch", 7812))
+            .setDeleteIntent(PendingIntent.getBroadcast(c, 7813, new Intent(c, TimerRepostReceiver.class), PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0)));
         nm.notify(NID, b.build());
     }
 

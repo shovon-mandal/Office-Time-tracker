@@ -32,6 +32,7 @@
         </activity>
 
         <receiver android:name=".InstallResultReceiver" android:exported="false" />
+        <receiver android:name=".TimerRepostReceiver" android:exported="false" />
         <receiver android:name=".PunchWidget" android:exported="true" android:label="FacultyDay punch">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/punch_widget_info" />

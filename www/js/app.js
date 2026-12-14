@@ -1119,7 +1119,7 @@ function renderSettings() {
   <div class="card"><h3><span>Holiday list ${ib('holidays')}</span><span class="sub">${S.holidays.length} saved</span></h3><button class="btn block" data-act="holidays">📅 Manage holiday list</button></div>
   <div class="card"><h3><span>Permissions</span></h3><p class="muted small" style="margin-top:0">See which permissions are given and allow the missing ones.</p><button class="btn block" data-act="perms">🔐 Check app permissions</button></div>
   <div class="card"><h3><span>📱 Widget & shortcuts</span></h3>
-    <div class="switch"><span><b>⏱ Timer in notification bar</b><br><span class="muted small">After Punch In, a running timer stays in the notification bar with a Punch out button</span></span><input type="checkbox" data-cnt="timerNotif" ${s.timerNotif !== false ? 'checked' : ''}></div>
+    <div class="switch"><span><b>⏱ Timer in notification bar</b><br><span class="muted small">After Punch In, a pinned timer stays in the notification bar until you punch out (with a Punch out button)</span></span><input type="checkbox" data-cnt="timerNotif" ${s.timerNotif !== false ? 'checked' : ''}></div>
     <div class="grid2" style="margin-top:8px"><button class="btn" data-act="pinWidget">➕ Add widget</button><button class="btn" data-act="pinShortcut">➕ Punch shortcut</button></div>
     <p class="muted small" style="margin:8px 0 0">Widget: timer + Punch In/Out on your home screen. Or long-press the empty home screen → Widgets → FacultyDay. Long-press the app icon for Punch, Add note and Tomorrow.</p>
   </div>
