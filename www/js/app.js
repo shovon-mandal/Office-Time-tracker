@@ -53,7 +53,7 @@ const t2m = t => { if (!t) return null; const [h, m] = t.split(':').map(Number);
 const m2t = m => `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`;
 const m12 = m => { const h = Math.floor(m / 60) % 24, mm = m % 60; return `${(h % 12) || 12}:${pad(mm)} ${h < 12 ? 'AM' : 'PM'}`; };
 const ts12 = ts => { const d = new Date(ts); return m12(d.getHours() * 60 + d.getMinutes()); };
-const hm = min => { const s = min < -0.5 ? '-' : ''; min = Math.floor(Math.abs(min) + 1e-6); return `${s}${Math.floor(min / 60)}h ${pad(min % 60)}m`; };
+const hm = min => { const neg = min < -0.5, s = neg ? '-' : ''; min = neg ? Math.ceil(Math.abs(min) - 1e-3) : Math.floor(Math.abs(min) + 1e-6); return `${s}${Math.floor(min / 60)}h ${pad(min % 60)}m`; };
 const hms = ms => { ms = Math.max(0, ms); const s = Math.floor(ms / 1000); return `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`; };
 const hmc = min => { min = Math.floor(min + 1e-6); return `${Math.floor(min / 60)}:${pad(min % 60)}`; }; // 6:05
 // "6:30" | "6.5" | "6" | "6h 30m" -> minutes (null if empty/invalid)
@@ -215,6 +215,8 @@ function myTargetMin(key) {
   return myWeekdayMin(pkey(key).getDay());
 }
 const myWeekTotal = () => [0, 1, 2, 3, 4, 5, 6].filter(d => !st().weekend.includes(d)).reduce((a, d) => a + myWeekdayMin(d), 0);
+// a day you still have to work for (counted weekend/leave/holiday get their hours automatically)
+const needsWork = d => d.target - (d.credit - d.worked) > 0;
 // how much is needed today so the period balance (office 6h average) is back to zero
 function needTodayMin(kind) {
   const now = new Date(), tk = todayKey(); kind = kind || st().hintKind || 'seg';
@@ -224,7 +226,7 @@ function needTodayMin(kind) {
   const y = addDays(new Date(now.getFullYear(), now.getMonth(), now.getDate()), -1);
   if (r.start <= y) { const sm = summarize(r.start, y); deficit = sm.target - sm.credit; }
   // spread what is behind over the working days left in the period (today included)
-  const left = Math.max(1, summarize(new Date(now.getFullYear(), now.getMonth(), now.getDate()), r.end).days.filter(d => d.target > 0).length);
+  const left = Math.max(1, summarize(new Date(now.getFullYear(), now.getMonth(), now.getDate()), r.end).days.filter(d => needsWork(d)).length);
   const extra = deficit / left; // behind -> more today, ahead -> less today
   return { need: Math.max(0, targetMin(tk) + extra), deficit, kind, left };
 }
@@ -318,7 +320,7 @@ function segOf(date, idx) {
   const i = segs.findIndex(s => k >= dkey(s.start) && k <= dkey(s.end));
   return { ...segs[Math.max(0, i)], idx: Math.max(0, i) };
 }
-function daysInfo(r) { let n = 0, wk = 0; for (let d = new Date(r.start); d <= r.end; d = addDays(d, 1)) { n++; if (dayType(dkey(d)) !== 'weekend') wk++; } return { n, wk }; }
+function daysInfo(r) { let n = 0, wk = 0; for (let d = new Date(r.start); d <= r.end; d = addDays(d, 1)) { n++; if (dayType(dkey(d)) === 'work') wk++; } return { n, wk }; }
 const daysTxt = r => { const x = daysInfo(r); return `${x.n} day${x.n === 1 ? '' : 's'} · ${x.wk} working`; };
 function segLabel() { const c = cycleOf(new Date()), g = segsOf(c); if (g.length <= 1) return payLabel(); const n = Math.round((Math.round((c.end - c.start) / 86400000) + 1) / g.length); return n === 7 ? 'Week block' : `${n} days`; }
 function payLabel() { if (st().payMode !== 'days') return 'Month'; const N = +st().payDays || 15; return N === 1 ? 'Day' : N === 7 ? 'Pay week' : `${N}-day pay`; }
@@ -559,11 +561,11 @@ function tick(full) {
       const KL = { today: 'Today', week: 'Week', seg: segLabel(), month: payLabel() };
       const sel = `<div class="chips" style="justify-content:flex-start;margin-bottom:6px">${Object.entries(KL).map(([a, l]) => `<button class="chip sm ${hk === a ? 'on' : ''}" data-act="hintKind" data-v="${a}">${l}</button>`).join('')}</div>`;
       const r0 = hk === 'today' ? { start: new Date(now.getFullYear(), now.getMonth(), now.getDate()), end: new Date(now.getFullYear(), now.getMonth(), now.getDate()) } : hk === 'week' ? weekOf(now) : hk === 'seg' ? segOf(now) : cycleOf(now);
-      const q = summarize(r0.start, r0.end), need = Math.max(0, q.target - q.credit), dl = q.days.filter(d => (d.key > k || (d.key === k && !outDone)) && d.target > 0).length;
+      const q = summarize(r0.start, r0.end), need = Math.max(0, q.target - q.credit), dl = q.days.filter(d => (d.key > k || (d.key === k && !outDone)) && needsWork(d)).length;
       const tl = Math.max(0, Math.round(n.need) - w);
       const line = (a, b) => `<div class="row between" style="padding:3px 0"><span>${a}</span><span>${b}</span></div>`;
       nh.innerHTML = st().needHint === false || !my ? '' : `<div class="stat" style="margin:0 0 10px;text-align:left">${sel}
-        ${hk === 'today' ? '' : (() => { const fut = q.days.filter(d => d.key > k && d.target > 0).length, rest = Math.max(0, need - tl);
+        ${hk === 'today' ? '' : (() => { const fut = q.days.filter(d => d.key > k && needsWork(d)).length, rest = Math.max(0, need - tl);
           const P = { week: 'this week', seg: `this ${segLabel()} block`, month: st().payMode === 'days' ? 'this pay period' : 'this month' }[hk];
           return need <= 0 ? `<div style="padding:2px 0">✅ <b>${KL[hk]} complete.</b> Nothing more needed for ${P}.</div>`
             : `<div style="padding:2px 0">Still needed for ${P}: <b style="color:var(--warn)">${hm(need)}</b></div>${fut && rest > 0 ? `<div class="small muted" style="padding:2px 0">That is about <b>${hm(rest / fut)}</b> a day for the next ${fut} working day${fut === 1 ? '' : 's'}.</div>` : ''}`; })()}
@@ -743,17 +745,17 @@ function renderReport() {
     <div class="stats">
       <div class="stat"><div class="v">${hm(sum.credit)}</div><div class="k">${anyCounted() ? 'Counted' : 'Worked'} · ${rangeLabel(rep)}</div></div>
       <div class="stat"><div class="v">${hm(sum.target)}</div><div class="k">Required · ${rangeLabel(rep)}</div></div>
-      <div class="stat"><div class="v ${bal >= 0 ? 'plus' : 'minus'}">${bal >= 0 ? '+' : '−'}${hm(Math.abs(bal))}</div><div class="k">${bal >= 0 ? 'Extra' : 'Still needed'} in this range</div></div>
+      <div class="stat"><div class="v ${bal >= 0 ? 'plus' : 'minus'}">${bal >= 0 ? '+' : ''}${hm(Math.abs(bal))}</div><div class="k">${bal >= 0 ? 'Extra' : 'Still needed'} in this range</div></div>
       ${ongoing ? `<div class="stat"><div class="v">${hm(sum.targetToDate)}</div><div class="k">Required up to ${asOf}</div></div>
       <div class="stat"><div class="v ${balDue >= 0 ? 'plus' : 'minus'}">${balDue >= 0 ? '+' : '−'}${hm(Math.abs(balDue))}</div><div class="k">Balance as of ${asOf}</div></div>` : ''}
-      <div class="stat"><div class="v">${hm(avg)}</div><div class="k">Avg per day worked</div></div>
+      <div class="stat"><div class="v">${hm(avg)}</div><div class="k">Avg on days you worked</div></div>
       <div class="stat"><div class="v">${sum.counts.work}</div><div class="k">Working days</div></div>
       <div class="stat"><div class="v">${sum.counts.cl} / ${sum.counts.ml} / ${sum.counts.ol}</div><div class="k">Casual / Medical / Other leave</div></div>
       <div class="stat"><div class="v">${sum.counts.holiday} / ${sum.counts.weekend}</div><div class="k">Holidays / Weekends</div></div>
     </div>
-    ${(() => { if (!ongoing) return ''; const needAll = Math.max(0, sum.target - sum.credit); const tdLeft = Math.max(0, targetMin(tk) - creditMin(tk)) > 0 ? 1 : 0; const dl = sum.days.filter(d => d.key > tk && d.target > 0).length + tdLeft;
+    ${(() => { if (!ongoing) return ''; const needAll = Math.max(0, sum.target - sum.credit); const tdLeft = Math.max(0, targetMin(tk) - creditMin(tk)) > 0 ? 1 : 0; const dl = sum.days.filter(d => d.key > tk && needsWork(d)).length + tdLeft;
       return needAll <= 0 ? `<div class="stat" style="margin-bottom:8px">✅ This range is already complete (+${hm(sum.credit - sum.target)}).</div>`
-        : `<div class="stat" style="margin-bottom:8px;text-align:left"><div class="k">Still to do in this range</div><div style="font-size:15px;margin-top:4px"><b>${dl}</b> working day${dl === 1 ? '' : 's'} left · <b>${hm(needAll)}</b> needed</div><div style="font-size:15px">➜ Average <b>${hm(dl ? needAll / dl : needAll)}</b> per day</div><div class="small muted" style="margin-top:2px">Office counts ${hm(dailyMin())}/day${tdLeft ? ' · today included' : ''}</div></div>`; })()}
+        : `<div class="stat" style="margin-bottom:8px;text-align:left"><div class="k">Still to do in this range</div><div style="font-size:15px;margin-top:4px"><b>${dl}</b> working day${dl === 1 ? '' : 's'} left · <b>${hm(needAll)}</b> needed</div><div style="font-size:15px">➜ Average <b>${hm((needAll + (tdLeft ? workedMin(tk) : 0)) / Math.max(1, dl))}</b> per day</div><div class="small muted" style="margin-top:2px">Office counts ${hm(dailyMin())}/day${tdLeft ? ' · today included' : ''}</div></div>`; })()}
     ${(() => { const rows = sum.days.filter(d => d.key <= tk && (d.worked > 0 || (d.type === 'work' && schedMin(pkey(d.key).getDay())))).map(d => { const g = schedMin(pkey(d.key).getDay()), df = d.worked - (g || 0);
         return `<div class="row between small" style="padding:3px 0;border-bottom:1px solid var(--line)"><span>${DOW[pkey(d.key).getDay()]} ${fmtD(pkey(d.key))}</span><span>${g ? `your time ${hm(g)} · ` : ''}worked <b>${hm(d.worked)}</b>${g ? ` <span style="color:var(${df >= 0 ? '--ok' : '--warn'})">(${df >= 0 ? '+' : '−'}${hm(Math.abs(df))})</span>` : ''}</span></div>`; }).join('');
       const ds = sum.days.filter(d => d.key <= tk), gT = ds.reduce((a, d) => a + (d.type === 'work' ? (schedMin(pkey(d.key).getDay()) || 0) : 0), 0), wT = ds.reduce((a, d) => a + d.worked, 0), dT = wT - gT;
@@ -1752,9 +1754,9 @@ function balanceCardInner() {
   const sum = summarize(r.start, r.end), tk = todayKey();
   const bal = sum.creditToDate - sum.targetToDate;
   const needAll = Math.max(0, sum.target - sum.credit);
-  const daysLeft = sum.days.filter(d => d.key > tk && d.target > 0).length;
+  const daysLeft = sum.days.filter(d => d.key > tk && needsWork(d)).length;
   const todayLeft = Math.max(0, targetMin(tk) - creditMin(tk));
-  const perDay = daysLeft ? needAll / (daysLeft + (todayLeft > 0 ? 1 : 0)) : needAll;
+  const perDay = (needAll + (todayLeft > 0 ? workedMin(tk) : 0)) / Math.max(1, daysLeft + (todayLeft > 0 ? 1 : 0)); // per remaining day, today's done hours included
   return `<h3><span>⚖️ Balance till today ${ib('balToday')}</span><span class="sub">${rangeLabel(r)}</span></h3>
     <div class="chips" style="margin-bottom:10px">${[['today', 'Today'], ['week', 'Week'], ['seg', segLabel()], ['month', payLabel()]].map(([k2, l]) => `<button class="chip sm ${kind === k2 ? 'on' : ''}" data-act="balKind" data-v="${k2}">${l}</button>`).join('')}</div>
     <div class="stats" style="margin-bottom:8px">
@@ -1762,9 +1764,9 @@ function balanceCardInner() {
       <div class="stat"><div class="v">${hm(sum.targetToDate)}</div><div class="k">Needed up to ${fmtD(now)}</div></div>
       <div class="stat"><div class="v ${bal >= 0 ? 'plus' : 'minus'}">${bal >= 0 ? '+' : '−'}${hm(Math.abs(bal))}</div><div class="k">${bal >= 0 ? 'Extra so far' : 'Behind so far'}</div></div>
     </div>
-    ${(() => { const past = sum.days.filter(d => d.key <= tk && d.target > 0); if (!past.length) return ''; const avg = sum.creditToDate / past.length, per = dailyMin(), dv = avg - per;
+    ${(() => { const tDone = !(S.active && dkey(new Date(S.active.in)) === tk) && recOf(tk).out, past = sum.days.filter(d => (d.key < tk || (d.key === tk && tDone)) && d.target > 0); if (!past.length) return ''; const avg = past.reduce((a, d) => a + d.credit, 0) / past.length, per = dailyMin(), dv = avg - per;
       return `<div class="stat" style="margin-bottom:8px;display:flex;justify-content:space-between;align-items:center"><div><div class="k">Your average per day (${past.length} day${past.length === 1 ? '' : 's'})</div><div class="v ${dv >= 0 ? 'plus' : 'minus'}">${hm(avg)}</div></div><div style="text-align:right"><div class="k">Needed per day</div><div class="v">${hm(per)}</div><div class="k ${dv >= 0 ? '' : ''}" style="color:var(${dv >= 0 ? '--ok' : '--warn'})">${dv >= 0 ? '+' : '−'}${hm(Math.abs(dv))}/day</div></div></div>`; })()}
-    <div class="muted small">${needAll > 0 ? `To finish ${kind === 'today' ? 'today' : kind === 'week' ? 'this week' : kind === 'seg' ? 'this block' : 'this month'}: <b>${hm(needAll)}</b> more${daysLeft || todayLeft ? ` · ${daysLeft + (todayLeft > 0 ? 1 : 0)} working day${daysLeft + (todayLeft > 0 ? 1 : 0) === 1 ? '' : 's'} left · about <b>${hm(perDay)}</b>/day` : ''}.` : `✅ ${kind === 'today' ? 'Today\'s' : kind === 'week' ? 'Week' : kind === 'seg' ? '10-day block' : 'Month'} target already complete (+${hm(sum.credit - sum.target)}).`}</div>`;
+    <div class="muted small">${needAll > 0 ? `To finish ${kind === 'today' ? 'today' : kind === 'week' ? 'this week' : kind === 'seg' ? 'this block' : 'this month'}: <b>${hm(needAll)}</b> more${daysLeft ? ` · ${daysLeft + (todayLeft > 0 ? 1 : 0)} working day${daysLeft + (todayLeft > 0 ? 1 : 0) === 1 ? '' : 's'} left · about <b>${hm(perDay)}</b>/day` : todayLeft ? ' today' : ''}.` : `✅ ${kind === 'today' ? 'Today\'s' : kind === 'week' ? 'Week' : kind === 'seg' ? '10-day block' : 'Month'} target already complete (+${hm(sum.credit - sum.target)}).`}</div>`;
 }
 function todayTasksCard(now, todays, nextIdx, nx, k) {
   const showCls = st().classesOn !== false;
@@ -1991,7 +1993,7 @@ async function schedulePunchNotifications() {
     const k = dkey(new Date(S.active.in));
     if (!(isNative && NT && st().timerNotif !== false)) await safe(() => LN.schedule({ notifications: [{ id: N_PUNCH_ONGOING, title: '⏱ Office timer running', body: `Punched in at ${ts12(S.active.in)} — keeps counting even if the app is closed`, ongoing: true, autoCancel: false, channelId: 'timer', smallIcon: 'ic_stat_notify' }] }));
     const left = needTodayMin().need - workedMin(k);
-    if (st().notifyPunch && left > 0) await safe(() => LN.schedule({ notifications: [{ id: N_PUNCH_DONE, title: '🎉 Today\'s target complete', body: `${hm(targetMin(k))} done. Don't forget to punch out.`, schedule: { at: new Date(Date.now() + left * 60000), allowWhileIdle: true }, channelId: 'timer', smallIcon: 'ic_stat_notify' }] }));
+    if (st().notifyPunch && left > 0) await safe(() => LN.schedule({ notifications: [{ id: N_PUNCH_DONE, title: '🎉 Today\'s need complete', body: `${hm(needTodayMin().need)} done (${{ today: 'Today', week: 'Week', seg: segLabel(), month: payLabel() }[st().hintKind || 'seg']} average). Don't forget to punch out.`, schedule: { at: new Date(Date.now() + left * 60000), allowWhileIdle: true }, channelId: 'timer', smallIcon: 'ic_stat_notify' }] }));
   }
   if (!st().notifyPunch) return;
   const list = [];
@@ -2086,6 +2088,8 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 17, date: '14 Dec 2026', items: [
+    '🧮 Calculation fixes: counted weekend/leave days are no longer treated as days you still have to work; "about X per day" now matches everywhere; behind times round correctly; average per day ignores today until you punch out.'] },
   { id: 16, date: '14 Dec 2026', items: [
     '❓ New tutorial: tap the glowing ? Help button at the top-right on any tab — it shows step by step how that tab works. Turn it off in Settings.'] },
   { id: 15, date: '14 Dec 2026', items: [
@@ -2500,4 +2504,4 @@ function updHelpBtn() { const b = $('#helpBtn'); if (!b) return; b.classList.tog
 boot();
 
 // expose for debugging / tests
-window.OTT = { get S() { return S; }, permissionsScreen, summarize, cycleOf, weekOf, segOf, dailyMin, normalize, setState: d => { S = normalize(d); save(); render(); } };
+window.OTT = { get S() { return S; }, permissionsScreen, summarize, cycleOf, weekOf, segOf, segsOf, dailyMin, normalize, needTodayMin, targetMin, workedMin, creditMin, leaveYearOf, leaveInfo, daysInfo, hm, dkey, setState: d => { S = normalize(d); save(); render(); } };
