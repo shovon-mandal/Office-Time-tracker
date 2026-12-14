@@ -1024,7 +1024,7 @@ function renderSettings() {
   <div class="card"><h3><span>Features ${ib('invig')}</span></h3>
     <div class="switch"><span><b>📚 Classes</b><br><span class="muted small">Class routine tab, class reminders, CR/ACR</span></span><input type="checkbox" id="sClassesOn" ${s.classesOn !== false ? 'checked' : ''}></div>
     <div class="switch"><span><b>📝 Exam duty (invigilation)</b><br><span class="muted small">Exam Duty tab — upload the invigilator list and see your exam duties</span></span><input type="checkbox" id="sInvig" ${s.invigOn ? 'checked' : ''}></div>
-    ${s.invigOn ? `<div class="switch"><span><b>Duty reminders</b><br><span class="muted small">1 hour, 15 min and 1 min before (the evening before is in the 9 PM summary)</span></span><input type="checkbox" id="sInvigN" ${s.invigNotify ? 'checked' : ''}></div>` : ''}
+    ${s.invigOn ? `<div class="switch"><span><b>Duty reminders</b><br><span class="muted small">9 PM the evening before, then 1 hour, 15 min and 1 min before</span></span><input type="checkbox" id="sInvigN" ${s.invigNotify ? 'checked' : ''}></div>` : ''}
   </div>
   <div class="card"><h3><span>Holiday list ${ib('holidays')}</span><span class="sub">${S.holidays.length} saved</span></h3><button class="btn block" data-act="holidays">📅 Manage holiday list</button></div>
   <div class="card"><h3><span>Permissions</span></h3><p class="muted small" style="margin-top:0">See which permissions are given and allow the missing ones.</p><button class="btn block" data-act="perms">🔐 Check app permissions</button></div>
@@ -1301,7 +1301,7 @@ async function scheduleReminderNotifications() {
   for (const r of S.reminders) {
     if (r.done) continue;
     const at = remAt(r), d = new Date(at), whenTxt = `${DOW[d.getDay()]} ${fmtD(d)}, ${m12(d.getHours() * 60 + d.getMinutes())}`;
-    const before = [...(st().nightSummary ? [] : [{ ms: 86400000, label: 'Tomorrow' }]), { ms: (st().remMins || 5) * 60000, label: `In ${st().remMins || 5} min` }];
+    const before = [{ ms: 86400000, label: 'Tomorrow' }, { ms: (st().remMins || 5) * 60000, label: `In ${st().remMins || 5} min` }];
     for (const b of before) {
       const t = at - b.ms;
       if (t > now + 3000 && id < N_REM_BASE + 1990) list.push({ id: id++, title: `🔔 ${r.title}`, body: `${b.label} · ${whenTxt}${r.note ? '\n' + r.note : ''}`, schedule: { at: new Date(t), allowWhileIdle: true }, channelId: 'classes', smallIcon: 'ic_stat_notify' });
@@ -1522,7 +1522,7 @@ async function renderNextDay() {
   ${st().classesOn !== false ? `<div class="card"><h3><span>📚 Classes</span><span class="sub">${p.classes.length}</span></h3>${p.classes.length ? p.classes.map(c => classCard(c)).join('') : S.classes.length ? '<div class="empty">No classes 🎉</div>' : needRoutine('classes')}</div>` : ''}
   ${st().invigOn ? `<div class="card"><h3><span>📝 Exam duty</span><span class="sub">${p.duties.length}</span></h3>${p.duties.length ? p.duties.map(x => dutyCard(x)).join('') + '<div class="srcnote" style="border-color:var(--warn);color:var(--warn)">⚠️ Match with the main officially shared invigilator list.</div>' : `<div class="empty">${S.invig ? 'No exam duty 🎉' : 'Invigilator list not uploaded'}</div>`}</div>` : ''}
   <div class="card"><h3><span>🔔 Reminders</span><span class="sub">${p.rems.length}</span></h3>${p.rems.length ? p.rems.map(reminderRow).join('') : '<div class="empty">No reminders</div>'}<button class="btn sm" data-act="addRem" style="margin-top:6px">＋ Add reminder</button></div>
-  ${st().nightSummary ? `<div class="muted small" style="text-align:center">🌙 You get all of this in one notification at ${m12(t2m(st().nightTime || '21:00'))} tonight.</div>` : ''}`;
+  ${st().nightSummary ? `<div class="muted small" style="text-align:center">🌙 You also get all of this in one notification at ${m12(t2m(st().nightTime || '21:00'))} tonight.</div>` : ''}`;
 }
 // "Upcoming" — the next things from now (classes, exam duties, reminders, holidays)
 let upOpen = false;
@@ -1788,7 +1788,7 @@ async function scheduleDutyNotifications() {
     if (start < now) continue;
     const eve = new Date(day.getFullYear(), day.getMonth(), day.getDate() - 1, 21, 0).getTime();
     const body = `${dutyDateLbl(d)} · ${d.time || ''} · ${d.ci ? 'Chief Invigilator' : 'Invigilator'}${d.with && d.with.length ? ' · with ' + d.with.join(', ') : ''}`;
-    for (const [at, when] of [...(st().nightSummary ? [] : [[eve, 'Tomorrow']]), [start - 3600000, 'In 1 hour'], [start - 15 * 60000, 'In 15 minutes'], [start - 60000, 'Starts in 1 minute']]) {
+    for (const [at, when] of [[eve, 'Tomorrow'], [start - 3600000, 'In 1 hour'], [start - 15 * 60000, 'In 15 minutes'], [start - 60000, 'Starts in 1 minute']]) {
       if (at > now + 3000 && id < N_DUTY_BASE + 890) list.push({ id: id++, title: `📝 Exam duty — Room ${d.room}`, body: `${when}: ${body}`, schedule: { at: new Date(at), allowWhileIdle: true }, channelId: 'classes', smallIcon: 'ic_stat_notify' });
     }
   }
@@ -1983,6 +1983,8 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 10, date: '14 Dec 2026', items: [
+    '🔔 Exam duties and reminders again get their own notification the day before — the 9 PM summary still comes too.'] },
   { id: 9, date: '14 Dec 2026', items: [
     '🏖 Leave per year: CL 15, ML 10 (change in Settings). Leave year starts 25 Dec.',
     'Today shows remaining leave on the buttons (rem 12) and how many leaves you took this month.',
