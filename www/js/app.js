@@ -71,7 +71,7 @@ const DEFAULT_SCHEDULE = { 0: ['08:30', '14:30'], 1: ['08:30', '14:30'], 2: ['08
 const DEFAULTS = {
   settings: {
     name: '', initial: '', weekend: [1], weeklyHours: 36, cycleStart: 26, cycleEnd: 25, showManFlag: true, showHelp: true, timerNotif: true, payMode: 'month', payDays: 15, payAnchor: '', segMode: 'default', segEvery: 10, segStarts: [],
-    weekStartMode: 'auto', weekStart: 2, schedule: DEFAULT_SCHEDULE, theme: 'auto', countAll: false, countWeekend: false, countLeave: false, countHoliday: false, leaveCL: 15, leaveML: 10, leaveStart: '12-25',
+    weekStartMode: 'auto', weekStart: 2, schedule: DEFAULT_SCHEDULE, theme: 'auto', countAll: false, countWeekend: false, countLeave: false, countHoliday: false, leaveCL: 15, leaveML: 10, leaveStart: '12-26',
     notifyClass: true, notifyMins: [5, 2], notifyPunch: true, remMins: 5, invigOn: true, invigNotify: true, classesOn: true, showPct: false, balKind: 'month', targetFromSchedule: false, needHint: true, hintKind: 'seg', nightSummary: true, nightTime: '21:00', dayTargets: {}, progressShow: { today: true, week: true, seg: true, month: true }, contactGroup: 'NUBTK', semester: '', semesterEnd: '',
     autoBackup: true, backupTime: '23:00',
   },
@@ -109,6 +109,11 @@ function normalize(d) {
   if (!out.settings.target6fix) { out.settings.target6fix = true; out.settings.targetFromSchedule = false; out.settings.dayTargets = {}; } // targets back to weekly ÷ working days
   if (!out.settings.invigDefault2) { out.settings.invigOn = true; out.settings.invigDefault2 = true; } // duty tab is on by default (one-time switch-on)
   out.meta = { ...DEFAULTS.meta, ...(d.meta || {}) };
+  if (!out.meta.leave26) { if (out.settings.leaveStart === '12-25') out.settings.leaveStart = '12-26'; out.meta.leave26 = true; }
+  // tracking start: days before you started using the app (or your oldest imported data) are not counted as missing hours
+  { const ks = Object.keys(out.days || {}).filter(k => { const r = out.days[k]; return r && (r.in || r.status); }).sort();
+    if (!out.meta.since) out.meta.since = ks[0] || dkey(new Date());
+    else if (ks[0] && ks[0] < out.meta.since) out.meta.since = ks[0]; }
   if (out.settings.initial) out.settings.initial = String(out.settings.initial).toUpperCase();
   out.days = out.days || {}; out.classes = out.classes || []; out.reminders = out.reminders || []; out.holidays = out.holidays || [];
   // migrate old multi-session format -> first in / last out
@@ -124,6 +129,7 @@ function normalize(d) {
 }
 let saveTimer = null;
 function save() {
+  { const ks = Object.keys(S.days).filter(k => S.days[k] && (S.days[k].in || S.days[k].status)).sort(); if (ks[0] && (!S.meta.since || ks[0] < S.meta.since)) S.meta.since = ks[0]; }
   localStorage.setItem(KEY, JSON.stringify(S));
   clearTimeout(saveTimer);
   saveTimer = setTimeout(mirrorToFile, 1500);
@@ -176,8 +182,8 @@ function reasonOf(key) { const r = S.days[key]; if (r && r.reason) return r.reas
 const TYPE_LABEL = { work: 'Working day', weekend: 'Weekend 😊', cl: 'Casual Leave', ml: 'Medical Leave', ol: 'Other Leave', holiday: 'Holiday' };
 // leave year (default 25 Dec → 24 Dec) and leave counts
 function leaveYearOf(d) {
-  const [mm, dd] = String(st().leaveStart || '12-25').split('-').map(Number);
-  let st0 = new Date(d.getFullYear(), (mm || 12) - 1, dd || 25); if (d < st0) st0 = new Date(d.getFullYear() - 1, (mm || 12) - 1, dd || 25);
+  const [mm, dd] = String(st().leaveStart || '12-26').split('-').map(Number);
+  let st0 = new Date(d.getFullYear(), (mm || 12) - 1, dd || 26); if (d < st0) st0 = new Date(d.getFullYear() - 1, (mm || 12) - 1, dd || 26);
   const en = new Date(st0.getFullYear() + 1, st0.getMonth(), st0.getDate() - 1); return { start: st0, end: en };
 }
 function leaveCount(type, start, end) { const a = dkey(start), b = dkey(end); return Object.keys(S.days).filter(k => k >= a && k <= b && S.days[k] && S.days[k].status === type).length; }
@@ -235,6 +241,7 @@ const weekTotalMin = () => [0, 1, 2, 3, 4, 5, 6].filter(d => !st().weekend.inclu
 function countsAsDay(t) { const s0 = st(); return t === 'weekend' ? !!s0.countWeekend : (t === 'cl' || t === 'ml' || t === 'ol') ? !!s0.countLeave : t === 'holiday' ? !!s0.countHoliday : false; }
 const anyCounted = () => !!(st().countWeekend || st().countLeave || st().countHoliday);
 function targetMin(key) {
+  if (S.meta.since && key < S.meta.since) return 0;
   const t = dayType(key), r = S.days[key];
   if (r && r.target != null && r.target !== '') return t === 'work' || countsAsDay(t) ? Math.round(r.target) : 0;
   if (t === 'work') return weekdayTarget(pkey(key).getDay());
@@ -243,7 +250,7 @@ function targetMin(key) {
 function creditMin(key, now) {
   const w = workedMin(key, now);
   const t = dayType(key);
-  if (t !== 'work' && countsAsDay(t)) return w + dailyMin();
+  if (t !== 'work' && countsAsDay(t) && !(S.meta.since && key < S.meta.since)) return w + dailyMin();
   return w;
 }
 function summarize(start, end, now = Date.now()) {
@@ -463,7 +470,8 @@ function renderHome() {
     ${dayStatusPicker(k, status, rec)}
     ${status !== 'work' && !rec.present && !S.active && !rec.in ? `<div class="banner" style="text-align:center;margin:0">${{ holiday: '🎉', cl: '🏖', ml: '🩺', weekend: '😊' }[status] || ''} <b>${TYPE_LABEL[status]}${reasonOf(k) ? ' — ' + esc(reasonOf(k)) : ''}</b><br><span class="small">No punch needed today.</span></div>
       <button class="btn block" style="margin-top:8px" data-act="present">🏢 Present / office today anyway</button>` : `
-    <button class="btn punch-btn ${S.active || rec.out ? 'bad' : 'ok'}" data-act="punch" id="punchBtn">${S.active ? '■  Punch Out' : rec.out ? '↻  Punch Out' : '▶  Punch In'}</button>
+    ${S.active && dkey(new Date(S.active.in)) !== k ? `<div class="banner" style="margin:0 0 8px">⚠️ You did not punch out on <b>${fmtD(new Date(S.active.in))}</b>. Tap the button to set that day's punch-out time.</div>` : ''}
+    <button class="btn punch-btn ${S.active || rec.out ? 'bad' : 'ok'}" data-act="punch" id="punchBtn">${S.active && dkey(new Date(S.active.in)) !== k ? '✎  Fix missed punch out' : S.active ? '■  Punch Out' : rec.out ? '↻  Punch Out' : '▶  Punch In'}</button>
     ${status !== 'work' && rec.present && !rec.in && !S.active ? '<button class="btn sm ghost" data-act="notPresent" style="margin-top:6px">Undo — not working today</button>' : ''}`}
     ${rec.in || S.active ? `<div class="row between" style="margin-top:10px;text-align:left">
       <div class="small"><div>In: <b>${ts12(S.active ? S.active.in : rec.in)}</b></div><div>Out: <b>${rec.out && !S.active ? ts12(rec.out) : '—'}</b></div></div>
@@ -492,7 +500,7 @@ function dayStatusPicker(k, status, rec) {
   const LI = leaveInfo();
   const off = status !== 'work';
   return `<div style="text-align:left;margin:0 0 12px">
-    <div class="chips" style="justify-content:center;align-items:center">${ib('status')}${['work', 'cl', 'ml', 'ol', 'holiday', 'weekend'].map(s => `<button class="chip ${s} ${p.s === s ? 'on' : ''}" data-act="pickStatus" data-s="${s}">${{ work: 'Working', cl: 'Casual Leave', ml: 'Medical Leave', ol: 'Other Leave', holiday: 'Holiday', weekend: 'Weekend 😊' }[s]}${LI[s] && LI[s].rem != null ? ` <span class="small" style="opacity:.8">· rem ${LI[s].rem}</span>` : ''}</button>`).join('')}</div>
+    <div class="chips" style="justify-content:center;align-items:center">${ib('status')}${['work', 'cl', 'ml', 'ol', 'holiday', 'weekend'].map(s => `<button class="chip ${s} ${p.s === s ? 'on' : ''}" data-act="pickStatus" data-s="${s}">${{ work: 'Working', cl: 'Casual Leave', ml: 'Medical Leave', ol: 'Other Leave', holiday: 'Holiday', weekend: 'Weekend 😊' }[s]}${LI[s] && LI[s].rem != null ? ` <span class="small" style="opacity:.8">· ${LI[s].rem < 0 ? `over by ${-LI[s].rem}` : `rem ${LI[s].rem}`}</span>` : ''}</button>`).join('')}</div>
     <div class="muted small" style="text-align:center;margin-top:6px">This month leave: CL ${LI.cl.month} · ML ${LI.ml.month} · Other ${LI.ol.month} &nbsp;|&nbsp; Year left: CL ${LI.cl.rem}/${+st().leaveCL || 0} · ML ${LI.ml.rem}/${+st().leaveML || 0}</div>
     ${needReason ? `<input id="stReason" style="margin-top:8px" placeholder="${p.s === 'holiday' ? 'Reason (e.g. Semester break, Govt holiday)' : p.s === 'ol' ? 'Write the leave (e.g. Adjustment)' : 'Reason (optional)'}" value="${esc(p.reason || '')}">
     ${p.s === 'ol' ? `<div class="chips" style="margin-top:6px">${['Adjustment', 'Duty leave', 'Earned leave'].map(x => `<button class="chip sm" data-act="pickReason" data-v="${x}">${x}</button>`).join('')}</div>` : ''}
@@ -585,6 +593,7 @@ setInterval(() => tick(false), 1000);
 
 async function punch() {
   const now = Date.now(), k = todayKey(), r = dayRec(k);
+  if (S.active && dkey(new Date(S.active.in)) !== k) return forgotPunchOut();
   if (S.active) {
     const ak0 = dkey(new Date(S.active.in)), w0 = (now - S.active.in) / 60000, t0 = ak0 === todayKey() ? needTodayMin().need : targetMin(ak0), d0 = w0 - t0;
     if (!(await confirmBox('Punch out now?', `Punch out at <b>${ts12(now)}</b> (in at ${ts12(S.active.in)}).<br>Worked <b>${hm(w0)}</b>${t0 ? ` · ${d0 >= 0 ? `<span style="color:var(--ok)">+${hm(d0)} extra</span>` : `<span style="color:var(--warn)">${hm(-d0)} still left</span>`}` : ''}.`, 'Yes, punch out'))) return;
@@ -605,6 +614,19 @@ async function punch() {
   schedulePunchNotifications();
 }
 
+// punched in on an earlier day and never punched out → ask for that day's out time
+function forgotPunchOut() {
+  const ak = dkey(new Date(S.active.in)), day = pkey(ak), sc = st().schedule[day.getDay()] || [];
+  const inM = new Date(S.active.in).getHours() * 60 + new Date(S.active.in).getMinutes(), def = Math.max(inM + 1, t2m(sc[1]) || inM + dailyMin());
+  openModal(`<h2>Forgot to punch out?</h2><p class="muted">You punched in on <b>${fmtDL(day)}</b> at <b>${ts12(S.active.in)}</b> and did not punch out.<br>When did you leave that day?</p>
+    <label class="lbl">Punch-out time on ${fmtD(day)}</label><input type="time" id="fpT" value="${m2t(Math.min(def, 1439))}">
+    <div class="grid2" style="margin-top:14px"><button class="btn" id="fpNo">Cancel</button><button class="btn primary" id="fpOk">Save</button></div>`);
+  $('#fpNo').onclick = closeModal;
+  $('#fpOk').onclick = () => { const m = t2m($('#fpT').value); if (m == null || m <= inM) return toast('Choose a time after ' + ts12(S.active.in));
+    const r = dayRec(ak), out = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, m).getTime();
+    r.in = S.active.in; r.out = out; r.outs = [...(r.outs || []), { at: out, type: 'edit' }]; S.active = null; save(); closeModal();
+    toast(`Saved: out at ${ts12(out)} on ${fmtD(day)}. Now you can punch in for today.`, 4000); renderHome(); schedulePunchNotifications(); };
+}
 async function setStatus(s) {
   const k = todayKey(), r = dayRec(k);
   const auto = autoType(todayKey());
@@ -726,7 +748,7 @@ function renderReport() {
   const avg = sum.counts.work ? sum.worked / Math.max(1, sum.days.filter(d => d.type === 'work' && d.key <= tk && d.worked > 0).length) : 0;
   view.innerHTML = `
   <div class="card">
-    <div class="seg" style="align-items:center">
+    <div class="seg" style="align-items:center;flex-wrap:wrap;overflow:visible">
       ${ib('periods')}<button class="chip ${rep.kind === 'week' ? 'on' : ''}" data-act="repKind" data-k="week">Weekly</button>
       <button class="chip ${rep.kind === 'cycle' ? 'on' : ''}" data-act="repKind" data-k="cycle">${st().payMode === 'days' ? 'Pay period' : 'Monthly'}</button>
       ${segLabels.length < 2 ? '' : segLabels.map(s => `<button class="chip ${curSeg === s.i ? 'on' : ''}" data-act="repSeg" data-i="${s.i}">${s.label} <span class="small" style="opacity:.75">${daysInfo(s.s).n}d</span></button>`).join('')}
@@ -1070,7 +1092,7 @@ function renderSettings() {
     <label class="lbl">Your name</label><input id="sName" value="${esc(s.name)}" placeholder="Shovon Mandal">
     ${S.routine && S.routine.faculty && S.routine.faculty.length ? `<label class="lbl">Select teacher from routine</label>
     <select id="sTeacher"><option value="">— choose —</option>${S.routine.faculty.filter(f => f.initial).sort((a, b) => a.name.localeCompare(b.name)).map(f => `<option value="${esc(f.initial)}" ${f.initial === s.initial ? 'selected' : ''}>${esc(f.name)} (${esc(f.initial)})</option>`).join('')}</select>` : ''}
-    <div class="grid2"><div><label class="lbl">Initial (routine e)</label><input id="sIni" data-upper autocapitalize="characters" autocorrect="off" spellcheck="false" value="${esc(s.initial)}" placeholder="SM"></div>
+    <div class="grid2"><div><label class="lbl">Initial (as in routine)</label><input id="sIni" data-upper autocapitalize="characters" autocorrect="off" spellcheck="false" value="${esc(s.initial)}" placeholder="SM"></div>
     <div><label class="lbl">Semester</label><input id="sSem" value="${esc(s.semester)}" placeholder="Fall 2026"></div></div>
   </div>
   <div class="card"><h3><span>Job settings ${ib('job')}</span></h3>
@@ -2088,6 +2110,11 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 18, date: '14 Dec 2026', items: [
+    '🆕 New users: days before you started using the app are no longer counted as missing hours.',
+    '⚠️ Forgot to punch out yesterday? The app now asks for that day\'s punch-out time instead of counting all night.',
+    '🏖 Leave year now starts on 26 December. Over-used leave shows "over by 1".',
+    '🎨 Small fixes: Help button no longer breaks the header, Report period buttons wrap.'] },
   { id: 17, date: '14 Dec 2026', items: [
     '🧮 Calculation fixes: counted weekend/leave days are no longer treated as days you still have to work; "about X per day" now matches everywhere; behind times round correctly; average per day ignores today until you punch out.'] },
   { id: 16, date: '14 Dec 2026', items: [
@@ -2109,7 +2136,7 @@ const CHANGELOG = [
   { id: 10, date: '14 Dec 2026', items: [
     '🔔 Exam duties and reminders again get their own notification the day before — the 9 PM summary still comes too.'] },
   { id: 9, date: '14 Dec 2026', items: [
-    '🏖 Leave per year: CL 15, ML 10 (change in Settings). Leave year starts 25 Dec.',
+    '🏖 Leave per year: CL 15, ML 10 (change in Settings). Leave year starts 26 Dec.',
     'Today shows remaining leave on the buttons (rem 12) and how many leaves you took this month.',
     '📝 New "Other Leave" — write what it is, e.g. Adjustment.'] },
   { id: 8, date: '13 Dec 2026', items: [

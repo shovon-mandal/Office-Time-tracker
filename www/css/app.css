@@ -211,3 +211,6 @@ input[data-upper] { text-transform: uppercase; }
 .helpbtn.hidden { display: none; }
 .helpbtn.pulse { animation: helpGlow 1.6s ease-in-out infinite; }
 @keyframes helpGlow { 0%,100% { box-shadow: 0 0 0 0 rgba(255,196,72,.75); transform: scale(1); } 50% { box-shadow: 0 0 0 10px rgba(255,196,72,0); transform: scale(1.06); } }
+.topbar > div:first-child { min-width: 0; flex: 1; }
+.tb-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.helpbtn { white-space: nowrap; flex-shrink: 0; }
