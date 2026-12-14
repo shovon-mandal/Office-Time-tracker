@@ -416,7 +416,6 @@ function renderHome() {
       ${sch[0] ? `<span class="pill">🕘 Office ${m12(t2m(sch[0]))} – ${m12(t2m(sch[1]))}${schedMin(now.getDay()) ? ' · ' + hm(schedMin(now.getDay())) : ''}</span>` : ''}
 
     </div>
-    <div style="margin:4px 0 6px">${rec.note ? `<button class="notebtn" data-act="noteEdit">📝 <span>${esc(rec.note)}</span> ✎</button>` : '<button class="chip sm" data-act="noteEdit">📝 Add note</button>'}</div>
     <div class="ring-wrap">
       <svg viewBox="0 0 120 120"><circle class="ring-bg" cx="60" cy="60" r="52" fill="none" stroke-width="9"/>
       <circle id="ring" class="ring-fg" cx="60" cy="60" r="52" fill="none" stroke-width="9" stroke-dasharray="326.7" stroke-dashoffset="326.7"/></svg>
@@ -433,6 +432,7 @@ function renderHome() {
     ${rec.in || S.active ? `<div class="row between" style="margin-top:10px;text-align:left">
       <div class="small"><div>In: <b>${ts12(S.active ? S.active.in : rec.in)}</b></div><div>Out: <b>${rec.out && !S.active ? ts12(rec.out) : '—'}</b></div></div>
       <button class="btn sm" data-act="editDay" data-k="${k}">✎ Edit time</button></div>${S.active ? '' : outHistoryHTML(rec)}` : ''}
+    <div style="margin-top:10px;text-align:left">${noteOpen || rec.note ? `<textarea id="note" placeholder="Write a note for today…" style="min-height:60px">${esc(rec.note || '')}</textarea>` : '<button class="btn sm block" data-act="noteEdit">📝 Add note</button>'}</div>
   </div>
 
   ${todayTasksCard(now, todays, nextIdx, nx, k)}
@@ -445,9 +445,10 @@ function renderHome() {
   </div>
 `;
   const rs = $('#stReason'); if (rs) rs.oninput = () => { homePick.reason = rs.value; };
+  const nt = $('#note'); if (nt) { let t0; nt.oninput = () => { clearTimeout(t0); t0 = setTimeout(() => { const v = nt.value.trim(), d = dayRec(k); if (v) d.note = v; else delete d.note; save(); }, 400); }; if (noteOpen && !rec.note) { nt.focus(); } }
   tick(true);
 }
-let homePick = null; // pending status choice on Today (saved only on Submit)
+let homePick = null, noteOpen = false; // pending status choice on Today (saved only on Submit)
 function dayStatusPicker(k, status, rec) {
   if (!homePick || homePick.k !== k || homePick.base !== status + '|' + reasonOf(k)) homePick = { k, s: status, reason: reasonOf(k) || '', base: status + '|' + reasonOf(k) };
   const p = homePick, changed = p.s !== status || (p.reason || '') !== (reasonOf(k) || '');
@@ -2038,7 +2039,7 @@ async function permissionsScreen(first) {
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
   { id: 14, date: '14 Dec 2026', items: [
-    '📝 Note is now at the top of Today — tap "Add note". On a weekend, holiday or leave day the note opens as soon as you punch in.'] },
+    '📝 Note: tap "Add note" right under the Punch button and write — it saves by itself.'] },
   { id: 13, date: '14 Dec 2026', items: [
     '📅 Settings → Pay period: monthly (26 → 25, default), every 15 / 10 days, weekly, daily or your own.',
     '✏️ The "Added manually" / "Edited" tag can be hidden in Settings.',
@@ -2152,8 +2153,8 @@ document.addEventListener('click', async e => {
   const el = e.target.closest('[data-act]'); if (!el) return;
   const a = el.dataset.act;
   switch (a) {
-    case 'noteEdit': return noteForm(todayKey(), false);
-    case 'punch': { const k0 = todayKey(), first = !S.active && !(S.days[k0] && S.days[k0].in); await punch(); if (first && S.active && dayType(k0) !== 'work' && !(S.days[k0] && S.days[k0].note)) noteForm(k0, true); return; }
+    case 'noteEdit': noteOpen = true; return renderHome();
+    case 'punch': return punch();
     case 'setStatus': return setStatus(el.dataset.s);
     case 'perms': return permissionsScreen(false);
     case 'dutyUpload': return uploadDuty('duty');
@@ -2178,7 +2179,7 @@ document.addEventListener('click', async e => {
     case 'welcomeImport': closeModal(); go('settings'); return importOther();
     case 'useSchTotal': { st().weeklyHours = +(weekTotalMin() / 60).toFixed(2); save(); renderSettings(); return toast(`Weekly office hours = ${hm(weekTotalMin())}`); }
     case 'help': e.stopPropagation(); return showHelp(el.dataset.k);
-    case 'present': { dayRec(todayKey()).present = true; save(); renderHome(); toast('Marked present — you can punch in'); if (!dayRec(todayKey()).note) noteForm(todayKey(), true); return; }
+    case 'present': { dayRec(todayKey()).present = true; save(); renderHome(); return toast('Marked present — you can punch in'); }
     case 'notPresent': { delete dayRec(todayKey()).present; save(); return renderHome(); }
     case 'holidays': return holidayManager();
     case 'pickReason': { homePick.reason = el.dataset.v; return renderHome(); }
