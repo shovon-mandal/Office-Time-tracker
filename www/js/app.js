@@ -159,6 +159,7 @@ function leaveInfo(d = new Date()) {
   ['cl', 'ml', 'ol'].forEach(t => { o[t] = { year: leaveCount(t, y.start, y.end), month: leaveCount(t, m.start, m.end) }; if (q[t] != null) o[t].rem = q[t] - o[t].year; });
   return o;
 }
+const manFlag = x => x && (x.source === 'manual' || x.manual) ? ' <span class="manflag">✏️ Added manually</span>' : x && x.edited ? ' <span class="manflag">✏️ Edited</span>' : '';
 const TYPE_SHORT = { work: 'Work', weekend: 'Weekend',  cl: 'CL', ml: 'ML', ol: 'OL', holiday: 'Hol' };
 
 function recOf(key) { return S.days[key] || {}; }
@@ -336,7 +337,7 @@ function classCard(c, opts = {}) {
   return `<div class="cls ${cls}">
     <div class="room"><b>${esc(c.room || '—')}</b><span>Room</span></div>
     <div class="info"><div class="l1">Sec ${esc(c.section)} · ${m12(c.start)}</div>
-      <div class="l2">${esc(c.course)} · ${m12(c.start)}–${m12(c.end)}${c.program === 'ECSE' ? ' · ECSE' : ''}</div>
+      <div class="l2">${esc(c.course)} · ${m12(c.start)}–${m12(c.end)}${c.program === 'ECSE' ? ' · ECSE' : ''}${manFlag(c)}</div>
       ${extra}
       <div class="acts">${callBtns(c)}${opts.edit ? `<button class="call" data-act="editClass" data-id="${c.id}">✎ Edit</button>` : ''}</div>
     </div></div>`;
@@ -792,7 +793,8 @@ function bulkBar(kind, n) {
 }
 function personRow(sub, name, phone, kind, id, av) {
   if (selMode[kind]) return `<label class="li" style="cursor:pointer"><input type="checkbox" data-sel="${kind}" value="${esc(id)}" ${selected[kind].has(id) ? 'checked' : ''} ${phone ? '' : 'disabled'} style="width:22px;height:22px;flex:none"><div class="grow"><b>${esc(name)}</b><span>${esc(sub)} · ${esc(phone || 'no number')}</span></div></label>`;
-  return `<div class="li"><div class="avatar">${esc((av || name || '?').slice(0, 4))}</div><div class="grow"><b>${esc(name)}</b><span>${esc(sub)} · ${esc(phone || 'no number')}</span></div>
+  const po = S.routine && [...(S.routine.faculty || []), ...(S.routine.crs || [])].find(x => x.id === id);
+  return `<div class="li"><div class="avatar">${esc((av || name || '?').slice(0, 4))}</div><div class="grow"><b>${esc(name)}</b>${manFlag(po)}<span>${esc(sub)} · ${esc(phone || 'no number')}</span></div>
     ${phone ? `<button class="call cr" data-act="dial" data-num="${esc(phone)}">📞</button><button class="call" data-act="saveOne" data-kind="${kind}" data-key="${esc(id)}">＋👤</button>` : ''}${editMode.classes ? `<button class="call" data-act="editPerson" data-kind="${kind}" data-key="${esc(id)}">✎</button>` : ''}</div>`;
 }
 
@@ -809,6 +811,7 @@ function classForm(c) {
   $('#cSave').onclick = () => {
     const n = { ...c, day: +$('#cDay').value, start: t2m($('#cStart').value), end: t2m($('#cEnd').value), room: $('#cRoom').value.trim(), section: $('#cSec').value.trim().toUpperCase(), course: $('#cCourse').value.trim().toUpperCase(), program: $('#cProg').value };
     if (n.start == null || n.end == null || !n.section) return toast('Enter time and section');
+    if (!isNew && c.source !== 'manual') n.edited = true;
     S.classes = S.classes.filter(x => x.id !== c.id).concat(n); save(); closeModal(); render(); scheduleClassNotifications();
   };
 }
@@ -943,7 +946,7 @@ function personForm(kind, id) {
     p.phone = (p.phone || '').replace(/[^\d+]/g, '');
     if (!p.name && kind === 'fac') return toast('Enter a name');
     if (kind === 'cr' && !p.section) return toast('Enter a section');
-    p.edited = true;
+    if (isNew) p.manual = true; else p.edited = true;
     const arr = kind === 'fac' ? R.faculty : R.crs; const i = arr.findIndex(x => x.id === p.id);
     if (i >= 0) arr[i] = p; else arr.push(p);
     save(); closeModal(); render(); toast('Saved ✓');
@@ -1635,7 +1638,7 @@ function dutyCard(d, opts = {}) {
   return `<div class="cls ${past ? 'done' : ''} ${opts.next ? 'now' : ''}" style="${d.ci ? 'border-left-color:var(--hol)' : ''}">
     <div class="room"><b>${esc(d.room)}</b><span>Room</span></div>
     <div class="info"><div class="l1">${dutyDateLbl(d)} · ${esc(d.time || d.shiftDisplay || '')}</div>
-      <div class="l2">${d.ci ? '<b style="color:var(--hol)">⭐ Chief Invigilator</b>' : 'Invigilator'}${d.shift ? ' · ' + esc(d.shift) : ''}${opts.next ? ' · <b style="color:var(--ok)">Next duty</b>' : ''}${d.clash && d.clash.length ? ` · <span style="color:var(--bad)">clash: ${esc(d.clash.join(', '))}</span>` : ''}</div>
+      <div class="l2">${d.ci ? '<b style="color:var(--hol)">⭐ Chief Invigilator</b>' : 'Invigilator'}${d.shift ? ' · ' + esc(d.shift) : ''}${opts.next ? ' · <b style="color:var(--ok)">Next duty</b>' : ''}${manFlag(d)}${d.clash && d.clash.length ? ` · <span style="color:var(--bad)">clash: ${esc(d.clash.join(', '))}</span>` : ''}</div>
       ${d.with && d.with.length ? `<div class="small" style="margin-top:6px"><span class="muted">With:</span> ${d.with.map(facChip).join('')}</div>` : ''}
       ${!d.ci && d.ciList && d.ciList.length ? `<div class="small"><span class="muted">CI:</span> ${d.ciList.map(facChip).join('')}</div>` : ''}
       ${editMode.duty && d.id ? `<div class="acts"><button class="call" data-act="editDuty" data-id="${d.id}">✎ Edit</button></div>` : ''}
@@ -1712,7 +1715,7 @@ function dutyForm(id) {
   $('#dfOk').onclick = () => {
     const n = { ...d, date: $('#dfDate').value, start: t2m($('#dfS').value), end: t2m($('#dfE').value), room: $('#dfRoom').value.trim().toUpperCase(), fac: $('#dfFac').value.trim().toUpperCase(), shift: $('#dfShift').value.trim(), ci: $('#dfCI').checked, edited: true };
     if (!n.date || n.start == null || !n.room || !n.fac) return toast('Enter date, time, room and initial');
-    if (orig) Object.assign(orig, n); else S.invig.duties.push(n);
+    if (orig) { if (!orig.manual) n.edited = true; Object.assign(orig, n); } else { n.manual = true; S.invig.duties.push(n); }
     if (!st().initial) st().initial = n.fac;
     dutyTimeFields(orig || n); save(); closeModal(); renderDuty(); scheduleDutyNotifications(); toast('Saved ✓');
   };
@@ -1986,6 +1989,8 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 12, date: '14 Dec 2026', items: [
+    '✏️ Classes, duties, teachers and CR/ACR you add or change by hand now show a small "Added manually" / "Edited" tag.'] },
   { id: 11, date: '14 Dec 2026', items: [
     '✏️ No PDF? Add your weekly classes and exam duties manually (Classes → Add classes manually, Exam Duty → Add duty manually).'] },
   { id: 10, date: '14 Dec 2026', items: [
