@@ -70,7 +70,7 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 const DEFAULT_SCHEDULE = { 0: ['08:30', '14:30'], 1: ['08:30', '14:30'], 2: ['08:30', '14:30'], 3: ['08:30', '14:30'], 4: ['08:30', '14:30'], 5: ['08:30', '14:30'], 6: ['08:30', '14:30'] };
 const DEFAULTS = {
   settings: {
-    name: '', initial: '', weekend: [1], weeklyHours: 36, cycleStart: 26, cycleEnd: 25, showManFlag: true, timerNotif: true, payMode: 'month', payDays: 15, payAnchor: '', segMode: 'default', segEvery: 10, segStarts: [],
+    name: '', initial: '', weekend: [1], weeklyHours: 36, cycleStart: 26, cycleEnd: 25, showManFlag: true, showHelp: true, timerNotif: true, payMode: 'month', payDays: 15, payAnchor: '', segMode: 'default', segEvery: 10, segStarts: [],
     weekStartMode: 'auto', weekStart: 2, schedule: DEFAULT_SCHEDULE, theme: 'auto', countAll: false, countWeekend: false, countLeave: false, countHoliday: false, leaveCL: 15, leaveML: 10, leaveStart: '12-25',
     notifyClass: true, notifyMins: [5, 2], notifyPunch: true, remMins: 5, invigOn: true, invigNotify: true, classesOn: true, showPct: false, balKind: 'month', targetFromSchedule: false, needHint: true, hintKind: 'seg', nightSummary: true, nightTime: '21:00', dayTargets: {}, progressShow: { today: true, week: true, seg: true, month: true }, contactGroup: 'NUBTK', semester: '', semesterEnd: '',
     autoBackup: true, backupTime: '23:00',
@@ -417,7 +417,7 @@ function go(t) {
   render(); window.scrollTo(0, 0);
 }
 function render() {
-  applyTheme(); showUpdateBar();
+  applyTheme(); showUpdateBar(); updHelpBtn();
   $('#tabDuty').classList.toggle('hidden', !st().invigOn);
   $('#tabs [data-tab=classes]').classList.toggle('hidden', st().classesOn === false);
   if ((tab === 'duty' && !st().invigOn) || (tab === 'classes' && st().classesOn === false)) tab = 'home';
@@ -1086,6 +1086,10 @@ function renderSettings() {
     <div class="switch"><span>😊 Weekend</span><input type="checkbox" data-cnt="countWeekend" ${st().countWeekend ? 'checked' : ''}></div>
     <div class="switch"><span>🏖 Leave (CL / ML / Other)</span><input type="checkbox" data-cnt="countLeave" ${st().countLeave ? 'checked' : ''}></div>
     <div class="switch"><span>🎉 Holiday</span><input type="checkbox" data-cnt="countHoliday" ${st().countHoliday ? 'checked' : ''}></div>
+  </div>
+  <div class="card"><h3><span>❓ Tutorial</span></h3>
+    <div class="switch"><span><b>Show the ? Help button</b><br><span class="muted small">Top-right corner. Tap it on any tab to see step by step how that tab works.</span></span><input type="checkbox" data-cnt="showHelp" ${s.showHelp !== false ? 'checked' : ''}></div>
+    <button class="btn block" data-act="tutorials" style="margin-top:8px">▶ Open tutorials</button>
   </div>
   <div class="card"><h3><span>✏️ Manual changes</span></h3>
     <div class="switch"><span><b>Show "Added manually" / "Edited" tag</b><br><span class="muted small">On classes, exam duties, teachers and CR/ACR. Everything can be added or changed by hand — Classes → ✏️ Edit manually, Exam Duty → ✏️ Edit manually.</span></span><input type="checkbox" data-cnt="showManFlag" ${s.showManFlag !== false ? 'checked' : ''}></div>
@@ -2082,6 +2086,8 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 16, date: '14 Dec 2026', items: [
+    '❓ New tutorial: tap the glowing ? Help button at the top-right on any tab — it shows step by step how that tab works. Turn it off in Settings.'] },
   { id: 15, date: '14 Dec 2026', items: [
     '⏱ After Punch In, the timer runs in the notification bar (with a Punch out button).',
     '📱 Home-screen widget: timer + Punch In/Out. Settings → Widget & shortcuts → Add widget.',
@@ -2206,6 +2212,7 @@ document.addEventListener('click', async e => {
   const el = e.target.closest('[data-act]'); if (!el) return;
   const a = el.dataset.act;
   switch (a) {
+    case 'tutorials': return tutorialMenu();
     case 'pinWidget': { if (!isNative || !NT) return toast('Works in the Android app'); const r = await safe(() => NT.pinWidget()); return toast(r && r.ok ? 'Choose where to place the widget' : 'Long-press home screen → Widgets → FacultyDay', 3500); }
     case 'pinShortcut': { if (!isNative || !NT) return toast('Works in the Android app'); const r = await safe(() => NT.pinShortcut({ id: 'punch', label: 'Punch' })); return toast(r && r.ok ? 'Shortcut added' : 'Long-press the app icon to see shortcuts', 3500); }
     case 'noteEdit': noteOpen = true; return renderHome();
@@ -2397,6 +2404,7 @@ async function boot() {
       AppP.addListener('appUrlOpen', e => handleDeep(e && e.url));
       safe(() => AppP.getLaunchUrl()).then(r => { if (r && r.url) setTimeout(() => handleDeep(r.url), 700); });
       AppP.addListener('backButton', () => {
+        if ($('#tourOv')) return endTour();
         if (!$('#modal').classList.contains('hidden')) return closeModal();
         if (tab !== 'home') return go('home');
         AppP.minimizeApp();
@@ -2404,6 +2412,91 @@ async function boot() {
     }
   }
 }
+// ---------------- Tutorial: step-by-step guided tours ----------------
+const parentOf = sel => () => { const e = $(sel); return e ? e.parentElement : null; };
+const TOURS = [
+  { id: 'home', icon: '⏱', title: 'Today', steps: [
+    { sel: '#punchBtn', text: 'Tap <b>Punch In</b> when you reach office. Tap again to <b>Punch Out</b> when you leave.' },
+    { sel: '.ring-wrap', text: 'The timer shows how long you worked today. It keeps running even if the app is closed — also in the notification bar.' },
+    { sel: '.dl2', text: '<b>Done</b> = time worked today. <b>Left</b> = how much more you need. <b>Extra</b> = more than needed.' },
+    { sel: '#needHint', text: 'Choose <b>Today, Week, 10 days or Month</b>. Office counts 6h per working day; the timer follows the average you choose.' },
+    { sel: parentOf('[data-act=pickStatus]'), text: 'On leave or holiday? Pick <b>Casual / Medical / Other Leave or Holiday</b>, then <b>Submit</b>. <b>rem</b> = leaves left this year.' },
+    { sel: () => $('[data-act=noteEdit]') || $('#note'), text: 'Tap <b>Add note</b> to write something about the day.' },
+    { sel: '[data-act=homeView][data-v=next]', text: 'Tap <b>Next day</b> to see tomorrow: office time, classes and duties. You also get one summary at 9 PM.' }] },
+  { id: 'history', icon: '📆', title: 'Days', steps: [
+    { sel: '.cal', text: 'Your month at a glance. Each day shows the hours worked, leave, holiday or weekend.' },
+    { sel: () => $('.cal .d:not(.out)'), text: 'Tap any day to <b>edit</b> punch times, mark leave/holiday or write a note.' },
+    { sel: parentOf('[data-act=histPrev]'), text: 'Go to the <b>previous or next month</b> here.' },
+    { sel: '[data-act=holidays]', text: 'Add the <b>holiday list</b> from the academic calendar — those days need no punch.' }] },
+  { id: 'report', icon: '📊', title: 'Report', steps: [
+    { sel: parentOf('[data-act=repKind]'), text: 'Choose <b>week, month, a block or your own range</b> to see worked hours and balance.' },
+    { sel: () => $('.stat'), text: 'Worked hours, hours needed and your balance (+ ahead / − behind) for that range.' },
+    { sel: '[data-act=exportCsv]', text: 'Export the report as a <b>CSV</b> file (opens in Excel).' }] },
+  { id: 'classes', icon: '📚', title: 'Classes', steps: [
+    { sel: '[data-act=uploadPdf]', text: 'Upload the <b>official routine PDF</b>. Your classes come automatically and you get alerts 5 & 2 min before each class.' },
+    { sel: '[data-act=toggleEdit][data-k=classes]', text: 'Found a mistake or no PDF? Tap <b>Edit manually</b> to add, change or delete classes, teachers and CR/ACR.' },
+    { sel: '[data-act=calAdd]', text: 'Add all your classes to the phone <b>Calendar</b>.' },
+    { sel: '[data-act=saveCRs]', text: 'Save your <b>CR/ACR</b> numbers to Contacts in one tap.' },
+    { sel: '[data-act=addPerson]', text: 'Add a teacher or CR/ACR yourself with <b>＋ Add</b>.' }] },
+  { id: 'duty', icon: '📝', title: 'Exam Duty', steps: [
+    { sel: () => $('[data-act=dutyUpload]'), text: 'Upload the <b>official invigilator list</b> (PDF or Excel). Your duties are found by your initial.' },
+    { sel: parentOf('[data-act=dutyView]'), text: 'See <b>My duties</b>, duties <b>By date</b>, <b>Search</b>, the CI list and teachers.' },
+    { sel: () => $('[data-act=toggleEdit][data-k=duty]') || $('[data-act=addDutyManual]'), text: 'Add or fix a duty yourself with <b>Edit manually</b>.' },
+    { sel: '[data-act=dutyCal]', text: 'Add your duties to Calendar. Reminders come at 9 PM the day before, 1 hour, 15 min and 1 min before.' }] },
+  { id: 'reminders', icon: '🔔', title: 'Remind', steps: [
+    { sel: '[data-act=addRem]', text: 'Add a <b>reminder</b> with a note. You get a notification 1 day before and 5 min before.' },
+    { sel: () => $('[data-act=editRem]'), text: 'Tap a reminder to change it, or mark it <b>done</b>.' }] },
+  { id: 'settings', icon: '⚙️', title: 'Settings', steps: [
+    { sel: '[data-act=pinWidget]', text: 'Add the <b>Punch widget</b> to your home screen. Long-press the app icon for Punch / Add note / Tomorrow.' },
+    { sel: '[data-act=backup]', text: '<b>Backup</b> saves all your data to a file. A daily auto-backup also runs at 11 PM.' },
+    { sel: '[data-act=importOther]', text: 'Bring old data from another app (Work Log etc.) with <b>Import</b>.' },
+    { sel: '[data-lv=leaveCL]', text: 'Set how many <b>CL / ML</b> you get per year.' },
+    { sel: parentOf('[data-act=payPreset]'), text: 'Set your <b>pay period</b> and <b>blocks</b> (default 26 → 25, blocks 26–05, 06–15, 16–25).' }] },
+];
+function tutorialMenu() {
+  openModal(`<h2>❓ How to use FacultyDay</h2><p class="muted small" style="margin-top:0">Pick a topic — the app shows you where to tap, step by step.</p>
+    <div class="list">${TOURS.filter(t => t.id !== 'duty' || st().invigOn).map(t => `<button class="li" data-tour="${t.id}" style="width:100%;text-align:left;background:none;border:0;color:inherit;font:inherit;cursor:pointer"><div class="avatar">${t.icon}</div><div class="grow"><b>${t.title}</b><div class="muted small">${t.steps.length} steps</div></div><span class="muted">›</span></button>`).join('')}</div>
+    <button class="btn block" id="tmClose" style="margin-top:10px">Close</button>`);
+  $('#tmClose').onclick = closeModal;
+  $$('#sheet [data-tour]').forEach(b => b.onclick = () => { const t = TOURS.find(x => x.id === b.dataset.tour); closeModal(); if (tab !== t.id) { if (t.id === 'home') homeView = 'today'; go(t.id); } setTimeout(() => runTour(t), 300); });
+}
+function runTour(t) {
+  let i = 0; endTour();
+  const ov = document.createElement('div'); ov.id = 'tourOv'; ov.innerHTML = '<div class="tour-hole"></div><div class="tour-finger">👆</div><div class="tour-tip"></div>';
+  document.body.appendChild(ov);
+  const hole = ov.querySelector('.tour-hole'), tip = ov.querySelector('.tour-tip'), fing = ov.querySelector('.tour-finger');
+  const show = async () => {
+    const s = t.steps[i];
+    let el = typeof s.sel === 'function' ? s.sel() : $(s.sel);
+    if (el && el.offsetParent === null) el = null;
+    if (el) { el.scrollIntoView({ block: 'center' }); await new Promise(r => setTimeout(r, 300)); }
+    const vw = innerWidth, vh = innerHeight;
+    tip.innerHTML = `<div class="small muted" style="margin-bottom:4px">${t.icon} ${t.title} · ${i + 1}/${t.steps.length}</div><div>${s.text}</div>${el ? '' : '<div class="muted small" style="margin-top:6px">(This part shows after you upload or add something.)</div>'}
+      <div class="row" style="gap:8px;margin-top:12px"><button class="btn sm" data-tb="skip">Close</button><button class="btn sm" data-tb="all">All tabs</button><span class="grow"></span>${i ? '<button class="btn sm" data-tb="back">Back</button>' : ''}<button class="btn sm primary" data-tb="next">${i === t.steps.length - 1 ? 'Done' : 'Next'}</button></div>`;
+    if (el) {
+      const r = el.getBoundingClientRect(), p = 6;
+      Object.assign(hole.style, { display: 'block', left: (r.left - p) + 'px', top: (r.top - p) + 'px', width: (r.width + 2 * p) + 'px', height: (r.height + 2 * p) + 'px' });
+      Object.assign(fing.style, { display: 'block', left: (r.left + r.width / 2 - 14) + 'px', top: Math.min(vh - 60, r.bottom - 6) + 'px' });
+      tip.style.top = ''; tip.style.bottom = '';
+      if (r.bottom + 200 < vh) tip.style.top = Math.min(vh - 180, r.bottom + 46) + 'px'; else tip.style.bottom = Math.max(10, vh - r.top + 14) + 'px';
+    } else {
+      Object.assign(hole.style, { display: 'block', left: vw / 2 + 'px', top: vh / 2 + 'px', width: '0px', height: '0px' }); fing.style.display = 'none';
+      tip.style.bottom = ''; tip.style.top = (vh / 2 - 90) + 'px';
+    }
+  };
+  ov.onclick = e => { const b = e.target.closest('[data-tb]'); if (!b) return; const a = b.dataset.tb;
+    if (a === 'skip') return endTour(); if (a === 'all') { endTour(); return tutorialMenu(); } if (a === 'back') { i = Math.max(0, i - 1); return show(); }
+    if (i >= t.steps.length - 1) { endTour(); return toast('✅ Tutorial done'); } i++; show(); };
+  show();
+}
+function endTour() { const o = $('#tourOv'); if (o) o.remove(); }
+document.addEventListener('click', e => {
+  if (!(e.target.closest && e.target.closest('#helpBtn'))) return;
+  if (!S.meta.helpSeen) { S.meta.helpSeen = true; save(); $('#helpBtn').classList.remove('pulse'); }
+  if (tab === 'home' && homeView === 'next') homeView = 'today', renderHome();
+  const t = TOURS.find(x => x.id === tab); t ? runTour(t) : tutorialMenu();
+});
+function updHelpBtn() { const b = $('#helpBtn'); if (!b) return; b.classList.toggle('hidden', st().showHelp === false); b.classList.toggle('pulse', !S.meta.helpSeen); }
 boot();
 
 // expose for debugging / tests
