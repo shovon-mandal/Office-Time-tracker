@@ -1713,6 +1713,7 @@ function dutyForm(id) {
     const n = { ...d, date: $('#dfDate').value, start: t2m($('#dfS').value), end: t2m($('#dfE').value), room: $('#dfRoom').value.trim().toUpperCase(), fac: $('#dfFac').value.trim().toUpperCase(), shift: $('#dfShift').value.trim(), ci: $('#dfCI').checked, edited: true };
     if (!n.date || n.start == null || !n.room || !n.fac) return toast('Enter date, time, room and initial');
     if (orig) Object.assign(orig, n); else S.invig.duties.push(n);
+    if (!st().initial) st().initial = n.fac;
     dutyTimeFields(orig || n); save(); closeModal(); renderDuty(); scheduleDutyNotifications(); toast('Saved ✓');
   };
 }
@@ -1721,7 +1722,8 @@ async function renderDuty() {
   if (!S.invig) {
     view.innerHTML = `${BIG_CHECK}<div class="card"><div class="needbox"><div class="needghost">${[1, 2, 3].map(i => `<div class="cls" style="margin-bottom:6px"><div class="room"><b>30${i}</b><span>Room</span></div><div class="info"><div class="l1">Tue, 0${i} Dec · 10:30 AM</div><div class="l2">Invigilator</div></div></div>`).join('')}</div>
       <div class="needover"><div style="font-size:26px">📝</div><b>To see your exam duties, please upload the invigilator list</b><span class="small muted">${UPLOAD_NOTE} Excel or PDF. Works offline.</span>
-      <button class="btn sm primary" data-act="dutyUpload">📄 Upload invigilator list</button></div></div></div>`;
+      <button class="btn sm primary" data-act="dutyUpload">📄 Upload invigilator list</button>
+      <span class="small muted">No list? You can add your duties yourself.</span><button class="btn sm" data-act="addDutyManual">✏️ Add duty manually</button></div></div></div>`;
     return;
   }
   const P = await loadInvigParser(); if (tab !== 'duty') return;
@@ -1917,7 +1919,8 @@ function needRoutine(part) {
   const btn = noInitial ? '<button class="btn sm primary" data-act="goSettings">Choose teacher (Settings)</button>' : `<button class="btn sm primary" data-act="uploadPdf"${part !== 'classes' ? ` data-part="${part}"` : ''}>📄 Upload ${part === 'crs' ? 'CR / ACR list' : part === 'faculty' ? 'teacher list' : 'routine PDF'}</button>`;
   const fake = [1, 2, 3].map(i => `<div class="cls" style="margin-bottom:6px"><div class="room"><b>${200 + i * 3}</b><span>Room</span></div><div class="info"><div class="l1">Sec ${i}A · ${8 + i}:30 AM</div><div class="l2">CSE 21${i}0 · ${8 + i}:30–${9 + i}:30</div></div></div>`).join('');
   return `<div class="needbox"><div class="needghost">${fake}</div><div class="needover"><div style="font-size:26px">📄</div><b>${title}</b>
-    <span class="small muted">${noInitial ? 'Settings → Profile → Select teacher from routine' : UPLOAD_NOTE + ' Works offline — the PDF is read on your phone.'}</span>${btn}</div></div>`;
+    <span class="small muted">${noInitial ? 'Settings → Profile → Select teacher from routine' : UPLOAD_NOTE + ' Works offline — the PDF is read on your phone.'}</span>${btn}
+    ${part === 'classes' && !noInitial ? `<span class="small muted">No PDF? You can type your weekly classes yourself.</span><button class="btn sm" data-act="addClassManual">✏️ Add classes manually</button>` : ''}</div></div>`;
 }
 
 async function copyText(t) {
@@ -1983,6 +1986,8 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 11, date: '14 Dec 2026', items: [
+    '✏️ No PDF? Add your weekly classes and exam duties manually (Classes → Add classes manually, Exam Duty → Add duty manually).'] },
   { id: 10, date: '14 Dec 2026', items: [
     '🔔 Exam duties and reminders again get their own notification the day before — the 9 PM summary still comes too.'] },
   { id: 9, date: '14 Dec 2026', items: [
@@ -2132,6 +2137,8 @@ document.addEventListener('click', async e => {
     case 'exportCsv': return exportCsv();
     case 'uploadPdf': return uploadPdf(el.dataset.part || null);
     case 'addClass': return classForm(null);
+    case 'addClassManual': { editMode.classes = true; if (tab !== 'classes') go('classes'); else render(); return classForm(null); }
+    case 'addDutyManual': { if (!S.invig) S.invig = { duties: [], meta: {}, faculty: {}, file: 'Added manually', at: Date.now() }; editMode.duty = true; save(); await renderDuty(); return dutyForm(null); }
     case 'editClass': return classForm(S.classes.find(c => c.id === el.dataset.id));
     case 'calAdd': return calAdd();
     case 'calRemove': return calRemove();
