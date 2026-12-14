@@ -790,7 +790,8 @@ function exportCsv() {
 
 // ---- CLASSES ----
 const SRC_NOTE = `<div class="srcnote">ⓘ This data is retrieved from the officially shared PDF. To avoid anomalies, please recheck with the main shared file.</div>`;
-const BIG_CHECK = `<div class="bigcheck">⚠️ <b>Always match your duties with the main officially shared invigilator list.</b><span>This app reads the PDF/Excel automatically — mistakes are possible. The official file is final.</span></div>`;
+const BIG_CHECK = `<div class="bigcheck">⚠️ <b>Always match your duties with the main officially shared invigilator list.</b><span>This app reads the PDF/Excel automatically — mistakes are possible. The official file is final. If you find any mismatch, you can easily fix it with <b>✏️ Edit manually</b>.</span></div>`;
+const CLASS_CHECK = () => `<div class="bigcheck">⚠️ <b>Always match your classes with the officially shared class routine.</b><span>This app reads the PDF automatically — mistakes are possible. The official routine is final. If you find any mismatch, you can easily fix it with <b>✏️ Edit manually</b> below.</span></div>`;
 const UPLOAD_NOTE = 'Please upload the latest officially shared file.';
 const editMode = { classes: false, duty: false };
 let facQuery = '', crAll = false; const selMode = { cr: false, fac: false }; const selected = { cr: new Set(), fac: new Set() };
@@ -808,7 +809,7 @@ function renderClasses() {
   const visCR = crSecs.flatMap(ks => { const [p, s] = ks.split('|'); return crs.filter(c => c.program === p && c.section === s).sort((a, b) => a.role.length - b.role.length); });
   visible.cr = visCR.map(c => c.id);
   const fac = ((R && R.faculty) || []).filter(f => !facQuery || `${f.name} ${f.initial} ${f.designation} ${f.subject}`.toLowerCase().includes(facQuery.toLowerCase()));
-  view.innerHTML = `
+  view.innerHTML = `${S.classes.length || (R && R.classes && R.classes.length) ? CLASS_CHECK() : ''}
   <div class="card">
     <div class="grid2">
       <button class="btn primary" data-act="uploadPdf">📄 Upload PDF</button>
