@@ -66,7 +66,7 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 const DEFAULT_SCHEDULE = { 0: ['08:30', '14:30'], 1: ['08:30', '14:30'], 2: ['08:30', '14:30'], 3: ['08:30', '14:30'], 4: ['08:30', '14:30'], 5: ['08:30', '14:30'], 6: ['08:30', '14:30'] };
 const DEFAULTS = {
   settings: {
-    name: '', initial: '', weekend: [1], weeklyHours: 36, cycleStart: 26, cycleEnd: 25,
+    name: '', initial: '', weekend: [1], weeklyHours: 36, cycleStart: 26, cycleEnd: 25, showManFlag: true, payMode: 'month', payDays: 15, payAnchor: '', segMode: 'default', segEvery: 10, segStarts: [],
     weekStartMode: 'auto', weekStart: 2, schedule: DEFAULT_SCHEDULE, theme: 'auto', countAll: false, countWeekend: false, countLeave: false, countHoliday: false, leaveCL: 15, leaveML: 10, leaveStart: '12-25',
     notifyClass: true, notifyMins: [5, 2], notifyPunch: true, remMins: 5, invigOn: true, invigNotify: true, classesOn: true, showPct: false, balKind: 'month', targetFromSchedule: false, needHint: true, hintKind: 'seg', nightSummary: true, nightTime: '21:00', dayTargets: {}, progressShow: { today: true, week: true, seg: true, month: true }, contactGroup: 'NUBTK', semester: '', semesterEnd: '',
     autoBackup: true, backupTime: '23:00',
@@ -159,7 +159,7 @@ function leaveInfo(d = new Date()) {
   ['cl', 'ml', 'ol'].forEach(t => { o[t] = { year: leaveCount(t, y.start, y.end), month: leaveCount(t, m.start, m.end) }; if (q[t] != null) o[t].rem = q[t] - o[t].year; });
   return o;
 }
-const manFlag = x => x && (x.source === 'manual' || x.manual) ? ' <span class="manflag">✏️ Added manually</span>' : x && x.edited ? ' <span class="manflag">✏️ Edited</span>' : '';
+const manFlag = x => st().showManFlag === false ? '' : x && (x.source === 'manual' || x.manual) ? ' <span class="manflag">✏️ Added manually</span>' : x && x.edited ? ' <span class="manflag">✏️ Edited</span>' : '';
 const TYPE_SHORT = { work: 'Work', weekend: 'Weekend',  cl: 'CL', ml: 'ML', ol: 'OL', holiday: 'Hol' };
 
 function recOf(key) { return S.days[key] || {}; }
@@ -231,6 +231,12 @@ function summarize(start, end, now = Date.now()) {
 
 // periods
 function cycleOf(date) {
+  if (st().payMode === 'days') {
+    const N = Math.max(1, +st().payDays || 15), A = st().payAnchor ? pkey(st().payAnchor) : new Date(2026, 0, 1);
+    const d0 = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    const n = Math.floor(Math.round((d0 - A) / 86400000) / N), start = addDays(A, n * N);
+    return { start, end: addDays(start, N - 1) };
+  }
   const s = st().cycleStart, e = st().cycleEnd;
   let y = date.getFullYear(), m = date.getMonth();
   if (date.getDate() < s) m -= 1;
@@ -255,18 +261,28 @@ function weekOf(date) {
   }
   return { start, end };
 }
-function segOf(date, idx) { // idx 0,1,2 within cycle; null => containing segment
-  // fixed calendar dates: with month start 26 -> 26–05, 06–15, 16–25 (no matter 28/30/31-day months)
-  const c = cycleOf(date), s0 = st().cycleStart;
-  const nextWithDay = (from, day) => { let d = addDays(from, 1); for (let i = 0; i < 40; i++, d = addDays(d, 1)) if (d.getDate() === day) return d; return addDays(from, 10); };
-  const b1 = nextWithDay(c.start, ((s0 - 1 + 10) % 30) + 1);
-  const b2 = nextWithDay(b1, ((s0 - 1 + 20) % 30) + 1);
-  const segs = [{ start: c.start, end: addDays(b1, -1) }, { start: b1, end: addDays(b2, -1) }, { start: b2, end: c.end }];
-  if (idx != null) return { ...segs[idx], idx };
+function segsOf(c) { // blocks inside one pay period
+  const S0 = st(), mode = S0.segMode || 'default';
+  const nextWithDay = (from, day) => { let d = addDays(from, 1); for (let i = 0; i < 40 && d <= c.end; i++, d = addDays(d, 1)) if (d.getDate() === day) return d; return null; };
+  let starts = [c.start];
+  if (mode === 'none') starts = [c.start];
+  else if (mode === 'every' || S0.payMode === 'days') { const N = Math.max(1, +S0.segEvery || 10); for (let d = addDays(c.start, N); d <= c.end; d = addDays(d, N)) starts.push(d); }
+  else if (mode === 'days' && (S0.segStarts || []).length) { let prev = c.start; const days = [...new Set(S0.segStarts.map(Number).filter(x => x >= 1 && x <= 31 && x !== c.start.getDate()))];
+    const found = days.map(dd => nextWithDay(c.start, dd)).filter(Boolean).sort((a, b) => a - b); starts = [c.start, ...found]; }
+  else { // default: 3 blocks of 10 days by calendar date (26–05, 06–15, 16–25)
+    const s0 = S0.cycleStart, b1 = nextWithDay(c.start, ((s0 - 1 + 10) % 30) + 1), b2 = b1 && nextWithDay(b1, ((s0 - 1 + 20) % 30) + 1);
+    starts = [c.start, b1, b2].filter(Boolean); }
+  return starts.map((st0, i) => ({ start: st0, end: i < starts.length - 1 ? addDays(starts[i + 1], -1) : c.end }));
+}
+function segOf(date, idx) {
+  const segs = segsOf(cycleOf(date));
+  if (idx != null) { const i = Math.min(idx, segs.length - 1); return { ...segs[i], idx: i }; }
   const k = dkey(date);
   const i = segs.findIndex(s => k >= dkey(s.start) && k <= dkey(s.end));
   return { ...segs[Math.max(0, i)], idx: Math.max(0, i) };
 }
+function segLabel() { const c = cycleOf(new Date()), g = segsOf(c); if (g.length <= 1) return payLabel(); const n = Math.round((Math.round((c.end - c.start) / 86400000) + 1) / g.length); return n === 7 ? 'Week block' : `${n} days`; }
+function payLabel() { if (st().payMode !== 'days') return 'Month'; const N = +st().payDays || 15; return N === 1 ? 'Day' : N === 7 ? 'Pay week' : `${N}-day pay`; }
 const rangeLabel = r => `${fmtD(r.start)} – ${fmtD(r.end)}`;
 
 // ---------------- UI helpers ----------------
@@ -418,7 +434,7 @@ function renderHome() {
   <div class="card" id="balCard">${balanceCardInner()}</div>
   <div class="card">
     <h3><span>Progress ${ib('progress')}</span><span class="sub">${anyCounted() ? 'Counting ' + [st().countWeekend && 'weekend', st().countLeave && 'leave', st().countHoliday && 'holiday'].filter(Boolean).join(' + ') + ' as 6h' : 'Working days only'}</span></h3>
-    <div class="chips">${[['today', 'Today'], ['week', 'Week'], ['seg', '10 days'], ['month', 'Month']].map(([k2, l]) => `<button class="chip sm ${st().progressShow[k2] ? 'on' : ''}" data-act="togProg" data-p="${k2}">${l}</button>`).join('')}</div>
+    <div class="chips">${[['today', 'Today'], ['week', 'Week'], ['seg', segLabel()], ['month', payLabel()]].map(([k2, l]) => `<button class="chip sm ${st().progressShow[k2] ? 'on' : ''}" data-act="togProg" data-p="${k2}">${l}</button>`).join('')}</div>
     <div id="progs"></div>
   </div>
   <div class="card">
@@ -472,7 +488,7 @@ function tick(full) {
   if (dd) {
     dd.textContent = hms(w * 60000);
     const over = realT ? diff >= 0 : true;
-    const KN = { today: 'Today', week: 'Week', seg: '10 days', month: 'Month' }[hk] || '10 days';
+    const KN = { today: 'Today', week: 'Week', seg: segLabel(), month: payLabel() }[hk] || segLabel();
     if (realT && over && tick._pn != null) {
       const pl = Math.max(0, tick._pn - (w - tick._pw));
       dlLbl.textContent = `📅 ${KN} left`; dlL.textContent = pl > 0 ? hm(pl) : 'Complete';
@@ -495,7 +511,7 @@ function tick(full) {
     const nh = $('#needHint');
     if (nh) {
       const n = needTodayMin(hk), my = targetMin(k), outDone = !S.active && recOf(k).out;
-      const KL = { today: 'Today', week: 'Week', seg: '10 days', month: 'Month' };
+      const KL = { today: 'Today', week: 'Week', seg: segLabel(), month: payLabel() };
       const sel = `<div class="chips" style="justify-content:flex-start;margin-bottom:6px">${Object.entries(KL).map(([a, l]) => `<button class="chip sm ${hk === a ? 'on' : ''}" data-act="hintKind" data-v="${a}">${l}</button>`).join('')}</div>`;
       const r0 = hk === 'today' ? { start: new Date(now.getFullYear(), now.getMonth(), now.getDate()), end: new Date(now.getFullYear(), now.getMonth(), now.getDate()) } : hk === 'week' ? weekOf(now) : hk === 'seg' ? segOf(now) : cycleOf(now);
       const q = summarize(r0.start, r0.end), need = Math.max(0, q.target - q.credit), dl = q.days.filter(d => (d.key > k || (d.key === k && !outDone)) && d.target > 0).length;
@@ -503,7 +519,7 @@ function tick(full) {
       const line = (a, b) => `<div class="row between" style="padding:3px 0"><span>${a}</span><span>${b}</span></div>`;
       nh.innerHTML = st().needHint === false || !my ? '' : `<div class="stat" style="margin:0 0 10px;text-align:left">${sel}
         ${hk === 'today' ? '' : (() => { const fut = q.days.filter(d => d.key > k && d.target > 0).length, rest = Math.max(0, need - tl);
-          const P = { week: 'this week', seg: 'these 10 days', month: 'this month' }[hk];
+          const P = { week: 'this week', seg: `this ${segLabel()} block`, month: st().payMode === 'days' ? 'this pay period' : 'this month' }[hk];
           return need <= 0 ? `<div style="padding:2px 0">✅ <b>${KL[hk]} complete.</b> Nothing more needed for ${P}.</div>`
             : `<div style="padding:2px 0">Still needed for ${P}: <b style="color:var(--warn)">${hm(need)}</b></div>${fut && rest > 0 ? `<div class="small muted" style="padding:2px 0">That is about <b>${hm(rest / fut)}</b> a day for the next ${fut} working day${fut === 1 ? '' : 's'}.</div>` : ''}`; })()}
       </div>`;
@@ -513,7 +529,7 @@ function tick(full) {
     $('#progs').innerHTML =
       (ps.today ? progressHTML('Today', `needed today`, creditMin(k), tgt, { extra: todayNeed > 0 ? `${hm(todayNeed)} more today` : '' }) : '') +
       (ps.week ? progressHTML('This week', rangeLabel(wk), sw.credit, sw.target, { extra: `required up to ${fmtD(now)}: ${hm(sw.targetToDate)}` }) : '') +
-      (ps.seg ? progressHTML('10 days', rangeLabel(sg), ssg.credit, ssg.target) : '') +
+      (ps.seg ? progressHTML(segLabel(), rangeLabel(sg), ssg.credit, ssg.target) : '') +
       (ps.month ? progressHTML('This month', rangeLabel(cy), sc.credit, sc.target, { extra: `${sc.counts.work} working days` }) : '') ||
       '<div class="empty">Select which progress bars to show using the buttons above</div>';
   }
@@ -654,7 +670,7 @@ function renderReport() {
   if (!rep.start) Object.assign(rep, periodContaining(rep.kind, new Date()));
   const sum = summarize(rep.start, rep.end);
   const cy = cycleOf(rep.start);
-  const segLabels = [0, 1, 2].map(i => { const s = segOf(cy.start, i); return { i, label: `${pad(s.start.getDate())}–${pad(s.end.getDate())}`, s }; });
+  const segLabels = segsOf(cy).map((x, i) => { const s = { ...x, idx: i }; return { i, label: `${pad(s.start.getDate())}–${pad(s.end.getDate())}`, s }; });
   const curSeg = rep.kind === 'seg' ? segOf(rep.start).idx : -1;
   header('Report', rangeLabel(rep));
   const bal = sum.credit - sum.target, balDue = sum.creditToDate - sum.targetToDate;
@@ -665,8 +681,8 @@ function renderReport() {
   <div class="card">
     <div class="seg" style="align-items:center">
       ${ib('periods')}<button class="chip ${rep.kind === 'week' ? 'on' : ''}" data-act="repKind" data-k="week">Weekly</button>
-      <button class="chip ${rep.kind === 'cycle' ? 'on' : ''}" data-act="repKind" data-k="cycle">Monthly</button>
-      ${segLabels.map(s => `<button class="chip ${curSeg === s.i ? 'on' : ''}" data-act="repSeg" data-i="${s.i}">${s.label}</button>`).join('')}
+      <button class="chip ${rep.kind === 'cycle' ? 'on' : ''}" data-act="repKind" data-k="cycle">${st().payMode === 'days' ? 'Pay period' : 'Monthly'}</button>
+      ${segLabels.length < 2 ? '' : segLabels.map(s => `<button class="chip ${curSeg === s.i ? 'on' : ''}" data-act="repSeg" data-i="${s.i}">${s.label}</button>`).join('')}
       <button class="chip ${rep.kind === 'custom' ? 'on' : ''}" data-act="repCustom">Manual</button>
     </div>
     ${rep.kind === 'custom' ? `<div class="grid2" style="margin-top:8px"><input type="date" id="rcFrom" value="${dkey(rep.start)}"><input type="date" id="rcTo" value="${dkey(rep.end)}"></div>` : ''}
@@ -974,6 +990,27 @@ function myCRs() {
 }
 
 // ---- SETTINGS ----
+function periodSettingsHTML(s) {
+  const pm = s.payMode === 'days' ? (+s.payDays === 15 ? 'p15' : +s.payDays === 10 ? 'p10' : +s.payDays === 7 ? 'p7' : +s.payDays === 1 ? 'p1' : 'pc') : (+s.cycleStart === 26 && +s.cycleEnd === 25 ? 'pm' : 'pmc');
+  const sm = s.segMode === 'none' ? 'none' : s.segMode === 'every' ? (+s.segEvery === 15 ? 's15' : +s.segEvery === 7 ? 's7' : +s.segEvery === 10 ? 's10e' : 'se') : s.segMode === 'days' ? 'sd' : 'def';
+  const c = cycleOf(new Date()), g = segsOf(c);
+  const chip = (act, v, cur, l) => `<button class="chip sm ${cur === v ? 'on' : ''}" data-act="${act}" data-v="${v}">${l}</button>`;
+  return `<div class="stat" style="text-align:left;margin:10px 0">
+    <div class="k" style="margin-bottom:6px">📅 Pay period</div>
+    <div class="chips">${chip('payPreset', 'pm', pm, 'Monthly 26 → 25')}${chip('payPreset', 'pmc', pm, 'Monthly (custom days)')}${chip('payPreset', 'p15', pm, 'Every 15 days')}${chip('payPreset', 'p10', pm, 'Every 10 days')}${chip('payPreset', 'p7', pm, 'Weekly')}${chip('payPreset', 'p1', pm, 'Daily')}${chip('payPreset', 'pc', pm, 'Custom days')}</div>
+    ${s.payMode !== 'days' ? `<div class="grid2"><div><label class="lbl">Month starts on day</label><input type="number" id="sCS" min="1" max="31" value="${s.cycleStart}"></div>
+      <div><label class="lbl">Month ends on day</label><input type="number" id="sCE" min="1" max="31" value="${s.cycleEnd}"></div></div>`
+      : `<div class="grid2"><div><label class="lbl">Days in each pay period</label><input type="number" min="1" max="62" data-ps="payDays" value="${+s.payDays || 15}"></div>
+      <div><label class="lbl">First period starts on</label><input type="date" data-ps="payAnchor" value="${s.payAnchor || dkey(c.start)}"></div></div>`}
+    <div class="muted small" style="margin-top:6px">Current pay period: <b>${rangeLabel(c)}</b></div>
+    <div class="k" style="margin:12px 0 6px">🧩 Blocks inside the pay period</div>
+    <div class="chips">${s.payMode !== 'days' ? chip('segPreset', 'def', sm, '10 days (26–05, 06–15, 16–25)') : ''}${chip('segPreset', 's15', sm, '15-day blocks')}${chip('segPreset', 's10e', sm, '10-day blocks')}${chip('segPreset', 's7', sm, 'Weekly blocks')}${chip('segPreset', 'se', sm, 'Every N days')}${s.payMode !== 'days' ? chip('segPreset', 'sd', sm, 'Choose start dates') : ''}${chip('segPreset', 'none', sm, 'No blocks')}</div>
+    ${sm === 'se' || (s.payMode === 'days' && s.segMode !== 'none') ? `<label class="lbl">Each block is (days)</label><input type="number" min="1" max="62" data-ps="segEvery" value="${+s.segEvery || 10}">` : ''}
+    ${sm === 'sd' ? `<label class="lbl">Blocks start on these days of the month</label><div class="chips" style="align-items:center">${[s.cycleStart, ...(s.segStarts || []).filter(x => +x !== +s.cycleStart)].map((d, i) => `<span class="chip sm on">${pad(d)}${i ? ` <b data-act="segDel" data-v="${d}" style="margin-left:4px;cursor:pointer">✕</b>` : ''}</span>`).join('')}
+      <input type="number" min="1" max="31" id="segAddDay" placeholder="Day" style="width:70px;padding:8px"><button class="chip sm" data-act="segAdd">＋ Add block</button></div>` : ''}
+    <div class="muted small" style="margin-top:6px">Now: ${g.map(x => `${fmtD(x.start)}–${fmtD(x.end)}`).join(' · ')}</div>
+  </div>`;
+}
 function renderSettings() {
   const s = st();
   header('Settings', 'Job, schedule, backup');
@@ -990,8 +1027,7 @@ function renderSettings() {
     <div><label class="lbl">Per working day</label><input disabled value="${hm(dailyMin())}"></div></div>
     <label class="lbl">Weekend 😊</label>
     <div class="chips">${[6, 0, 1, 2, 3, 4, 5].map(d => `<button class="chip ${s.weekend.includes(d) ? 'on weekend' : ''}" data-act="toggleWeekend" data-d="${d}">${DOW[d]}</button>`).join('')}</div>
-    <div class="grid2"><div><label class="lbl">Month starts on day</label><input type="number" id="sCS" min="1" max="31" value="${s.cycleStart}"></div>
-    <div><label class="lbl">Month ends on day</label><input type="number" id="sCE" min="1" max="31" value="${s.cycleEnd}"></div></div>
+    ${periodSettingsHTML(s)}
     <label class="lbl">Week starts</label>
     <select id="sWS"><option value="auto" ${s.weekStartMode === 'auto' ? 'selected' : ''}>Auto — day after weekend (${DOWL[weekStartDay()]})</option>
       ${[6, 0, 1, 2, 3, 4, 5].map(d => `<option value="${d}" ${s.weekStartMode === 'manual' && +s.weekStart === d ? 'selected' : ''}>${DOWL[d]}</option>`).join('')}</select>
@@ -1001,6 +1037,9 @@ function renderSettings() {
     <div class="switch"><span>😊 Weekend</span><input type="checkbox" data-cnt="countWeekend" ${st().countWeekend ? 'checked' : ''}></div>
     <div class="switch"><span>🏖 Leave (CL / ML / Other)</span><input type="checkbox" data-cnt="countLeave" ${st().countLeave ? 'checked' : ''}></div>
     <div class="switch"><span>🎉 Holiday</span><input type="checkbox" data-cnt="countHoliday" ${st().countHoliday ? 'checked' : ''}></div>
+  </div>
+  <div class="card"><h3><span>✏️ Manual changes</span></h3>
+    <div class="switch"><span><b>Show "Added manually" / "Edited" tag</b><br><span class="muted small">On classes, exam duties, teachers and CR/ACR. Everything can be added or changed by hand — Classes → ✏️ Edit manually, Exam Duty → ✏️ Edit manually.</span></span><input type="checkbox" data-cnt="showManFlag" ${s.showManFlag !== false ? 'checked' : ''}></div>
   </div>
   <div class="card"><h3><span>🏖 Leave per year</span></h3>
     <div class="grid2"><div><label class="lbl">Casual Leave (CL)</label><input type="number" min="0" data-lv="leaveCL" value="${+s.leaveCL || 0}"></div>
@@ -1659,7 +1698,7 @@ function balanceCardInner() {
   const todayLeft = Math.max(0, targetMin(tk) - creditMin(tk));
   const perDay = daysLeft ? needAll / (daysLeft + (todayLeft > 0 ? 1 : 0)) : needAll;
   return `<h3><span>⚖️ Balance till today ${ib('balToday')}</span><span class="sub">${rangeLabel(r)}</span></h3>
-    <div class="chips" style="margin-bottom:10px">${[['today', 'Today'], ['week', 'Week'], ['seg', '10 days'], ['month', 'Month']].map(([k2, l]) => `<button class="chip sm ${kind === k2 ? 'on' : ''}" data-act="balKind" data-v="${k2}">${l}</button>`).join('')}</div>
+    <div class="chips" style="margin-bottom:10px">${[['today', 'Today'], ['week', 'Week'], ['seg', segLabel()], ['month', payLabel()]].map(([k2, l]) => `<button class="chip sm ${kind === k2 ? 'on' : ''}" data-act="balKind" data-v="${k2}">${l}</button>`).join('')}</div>
     <div class="stats" style="margin-bottom:8px">
       <div class="stat"><div class="v">${hm(sum.creditToDate)}</div><div class="k">Done up to ${fmtD(now)}</div></div>
       <div class="stat"><div class="v">${hm(sum.targetToDate)}</div><div class="k">Needed up to ${fmtD(now)}</div></div>
@@ -1667,7 +1706,7 @@ function balanceCardInner() {
     </div>
     ${(() => { const past = sum.days.filter(d => d.key <= tk && d.target > 0); if (!past.length) return ''; const avg = sum.creditToDate / past.length, per = dailyMin(), dv = avg - per;
       return `<div class="stat" style="margin-bottom:8px;display:flex;justify-content:space-between;align-items:center"><div><div class="k">Your average per day (${past.length} day${past.length === 1 ? '' : 's'})</div><div class="v ${dv >= 0 ? 'plus' : 'minus'}">${hm(avg)}</div></div><div style="text-align:right"><div class="k">Needed per day</div><div class="v">${hm(per)}</div><div class="k ${dv >= 0 ? '' : ''}" style="color:var(${dv >= 0 ? '--ok' : '--warn'})">${dv >= 0 ? '+' : '−'}${hm(Math.abs(dv))}/day</div></div></div>`; })()}
-    <div class="muted small">${needAll > 0 ? `To finish ${kind === 'today' ? 'today' : kind === 'week' ? 'this week' : kind === 'seg' ? 'this 10-day block' : 'this month'}: <b>${hm(needAll)}</b> more${daysLeft || todayLeft ? ` · ${daysLeft + (todayLeft > 0 ? 1 : 0)} working day${daysLeft + (todayLeft > 0 ? 1 : 0) === 1 ? '' : 's'} left · about <b>${hm(perDay)}</b>/day` : ''}.` : `✅ ${kind === 'today' ? 'Today\'s' : kind === 'week' ? 'Week' : kind === 'seg' ? '10-day block' : 'Month'} target already complete (+${hm(sum.credit - sum.target)}).`}</div>`;
+    <div class="muted small">${needAll > 0 ? `To finish ${kind === 'today' ? 'today' : kind === 'week' ? 'this week' : kind === 'seg' ? 'this block' : 'this month'}: <b>${hm(needAll)}</b> more${daysLeft || todayLeft ? ` · ${daysLeft + (todayLeft > 0 ? 1 : 0)} working day${daysLeft + (todayLeft > 0 ? 1 : 0) === 1 ? '' : 's'} left · about <b>${hm(perDay)}</b>/day` : ''}.` : `✅ ${kind === 'today' ? 'Today\'s' : kind === 'week' ? 'Week' : kind === 'seg' ? '10-day block' : 'Month'} target already complete (+${hm(sum.credit - sum.target)}).`}</div>`;
 }
 function todayTasksCard(now, todays, nextIdx, nx, k) {
   const showCls = st().classesOn !== false;
@@ -1989,6 +2028,10 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 13, date: '14 Dec 2026', items: [
+    '📅 Settings → Pay period: monthly (26 → 25, default), every 15 / 10 days, weekly, daily or your own.',
+    '✏️ The "Added manually" / "Edited" tag can be hidden in Settings.',
+    '🧩 Blocks inside the pay period: 10 days (default), 15-day, weekly, every N days, or your own start dates.'] },
   { id: 12, date: '14 Dec 2026', items: [
     '✏️ Classes, duties, teachers and CR/ACR you add or change by hand now show a small "Added manually" / "Edited" tag.'] },
   { id: 11, date: '14 Dec 2026', items: [
@@ -2070,6 +2113,12 @@ function showHelp(k) {
 }
 
 document.addEventListener('change', e => {
+  const el = e.target; if (!el.matches || !el.matches('input[data-ps]')) return;
+  const f = el.dataset.ps;
+  if (f === 'payAnchor') { if (!el.value) return; st().payAnchor = el.value; } else { const v = parseInt(el.value, 10); if (!(v >= 1)) return; st()[f] = v; }
+  save(); tick._n = null; renderSettings(); scheduleAll(); toast('Saved');
+});
+document.addEventListener('change', e => {
   const el = e.target; if (!el.matches || !el.matches('input[data-lv]')) return;
   const f = el.dataset.lv;
   if (f === 'leaveStart') { if (!el.value) return; st().leaveStart = el.value.slice(5); } else st()[f] = Math.max(0, parseInt(el.value, 10) || 0);
@@ -2142,6 +2191,17 @@ document.addEventListener('click', async e => {
     case 'exportCsv': return exportCsv();
     case 'uploadPdf': return uploadPdf(el.dataset.part || null);
     case 'addClass': return classForm(null);
+    case 'payPreset': { const v = el.dataset.v, S0 = st();
+      if (v === 'pm') { S0.payMode = 'month'; S0.cycleStart = 26; S0.cycleEnd = 25; }
+      else if (v === 'pmc') S0.payMode = 'month';
+      else { S0.payMode = 'days'; if (v !== 'pc') S0.payDays = { p15: 15, p10: 10, p7: 7, p1: 1 }[v]; if (!S0.payAnchor) S0.payAnchor = dkey(addDays(new Date(), -((new Date().getDate() - 1) % (+S0.payDays || 15)))); if (S0.segMode === 'default' || S0.segMode === 'days') { S0.segMode = 'every'; } if (+S0.segEvery >= +S0.payDays) S0.segMode = 'none'; }
+      save(); tick._n = null; renderSettings(); scheduleAll(); return toast('Pay period: ' + rangeLabel(cycleOf(new Date()))); }
+    case 'segPreset': { const v = el.dataset.v, S0 = st();
+      if (v === 'def') S0.segMode = 'default'; else if (v === 'none') S0.segMode = 'none'; else if (v === 'sd') { S0.segMode = 'days'; if (!(S0.segStarts || []).length) S0.segStarts = [((S0.cycleStart - 1 + 15) % 30) + 1]; }
+      else { S0.segMode = 'every'; if (v !== 'se') S0.segEvery = { s15: 15, s10e: 10, s7: 7 }[v]; }
+      save(); tick._n = null; renderSettings(); return; }
+    case 'segAdd': { const d = +($('#segAddDay') || {}).value; if (!(d >= 1 && d <= 31)) return toast('Type a day 1–31'); st().segStarts = [...new Set([...(st().segStarts || []), d])]; save(); tick._n = null; return renderSettings(); }
+    case 'segDel': { st().segStarts = (st().segStarts || []).filter(x => +x !== +el.dataset.v); save(); tick._n = null; return renderSettings(); }
     case 'addClassManual': { editMode.classes = true; if (tab !== 'classes') go('classes'); else render(); return classForm(null); }
     case 'addDutyManual': { if (!S.invig) S.invig = { duties: [], meta: {}, faculty: {}, file: 'Added manually', at: Date.now() }; editMode.duty = true; save(); await renderDuty(); return dutyForm(null); }
     case 'editClass': return classForm(S.classes.find(c => c.id === el.dataset.id));
