@@ -214,3 +214,21 @@ input[data-upper] { text-transform: uppercase; }
 .topbar > div:first-child { min-width: 0; flex: 1; }
 .tb-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .helpbtn { white-space: nowrap; flex-shrink: 0; }
+/* ---------- animations (Settings → Animations) ---------- */
+#view.enter > * { animation: fdIn .38s cubic-bezier(.2,.7,.2,1) both; }
+#view.enter > *:nth-child(2) { animation-delay: .05s; } #view.enter > *:nth-child(3) { animation-delay: .1s; }
+#view.enter > *:nth-child(4) { animation-delay: .15s; } #view.enter > *:nth-child(5) { animation-delay: .2s; }
+#view.enter > *:nth-child(n+6) { animation-delay: .24s; }
+@keyframes fdIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.btn, .chip, .call, .li, .cal .d, #tabs button, .icon-btn, .helpbtn { transition: transform .12s ease, background-color .2s ease, color .2s ease, box-shadow .2s ease; }
+.btn:active, .chip:active, .call:active, .cal .d:active, .icon-btn:active, .helpbtn:active { transform: scale(.96); }
+#tabs button.active svg { animation: tabPop .35s cubic-bezier(.3,1.6,.5,1); }
+@keyframes tabPop { 0% { transform: scale(.7); } 100% { transform: scale(1); } }
+.modal:not(.hidden) { animation: fadeBg .2s ease; }
+@keyframes fadeBg { from { background: rgba(2,6,23,0); } }
+.sheet { animation: up .28s cubic-bezier(.2,.8,.2,1); }
+.punch-btn { transition: transform .12s ease, background-color .35s ease, box-shadow .35s ease; }
+.ring-fg { transition: stroke-dashoffset .8s cubic-bezier(.2,.8,.2,1), stroke .4s ease; }
+.bar > i { transition: width .7s cubic-bezier(.2,.8,.2,1); }
+.toast { transition: all .3s cubic-bezier(.2,.8,.2,1); }
+.noanim *, .noanim *::before, .noanim *::after { animation: none !important; transition: none !important; }

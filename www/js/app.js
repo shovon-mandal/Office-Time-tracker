@@ -70,7 +70,7 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 const DEFAULT_SCHEDULE = { 0: ['08:30', '14:30'], 1: ['08:30', '14:30'], 2: ['08:30', '14:30'], 3: ['08:30', '14:30'], 4: ['08:30', '14:30'], 5: ['08:30', '14:30'], 6: ['08:30', '14:30'] };
 const DEFAULTS = {
   settings: {
-    name: '', initial: '', weekend: [1], weeklyHours: 36, cycleStart: 26, cycleEnd: 25, showManFlag: true, showHelp: true, timerNotif: true, payMode: 'month', payDays: 15, payAnchor: '', segMode: 'default', segEvery: 10, segStarts: [],
+    name: '', initial: '', weekend: [1], weeklyHours: 36, cycleStart: 26, cycleEnd: 25, showManFlag: true, showHelp: true, animations: true, timerNotif: true, payMode: 'month', payDays: 15, payAnchor: '', segMode: 'default', segEvery: 10, segStarts: [],
     weekStartMode: 'auto', weekStart: 2, schedule: DEFAULT_SCHEDULE, theme: 'auto', countAll: false, countWeekend: false, countLeave: false, countHoliday: false, leaveCL: 15, leaveML: 10, leaveStart: '12-26',
     notifyClass: true, notifyMins: [5, 2], notifyPunch: true, remMins: 5, invigOn: true, invigNotify: true, classesOn: true, showPct: false, balKind: 'month', targetFromSchedule: false, needHint: true, hintKind: 'seg', nightSummary: true, nightTime: '21:00', dayTargets: {}, progressShow: { today: true, week: true, seg: true, month: true }, contactGroup: 'NUBTK', semester: '', semesterEnd: '',
     autoBackup: true, backupTime: '23:00',
@@ -362,6 +362,7 @@ function applyTheme() {
   const t = st().theme;
   const dark = t === 'dark' || (t === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.documentElement.classList.toggle('noanim', st().animations === false);
   $('#themeBtn').textContent = t === 'auto' ? '🌗' : dark ? '🌙' : '☀️';
 }
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);
@@ -423,8 +424,10 @@ const view = $('#view');
 $$('#tabs button').forEach(b => b.onclick = () => go(b.dataset.tab));
 function go(t) {
   tab = t; $$('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
-  render(); window.scrollTo(0, 0);
+  render(); window.scrollTo(0, 0); animEnter();
 }
+// page-enter animation (cards slide in one after another); off when Settings → Animations is off
+function animEnter() { if (st().animations === false) return; const v = $('#view'); if (!v) return; v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter'); clearTimeout(animEnter._t); animEnter._t = setTimeout(() => v.classList.remove('enter'), 900); }
 function render() {
   applyTheme(); showUpdateBar(); updHelpBtn();
   $('#tabDuty').classList.toggle('hidden', !st().invigOn);
@@ -1110,6 +1113,9 @@ function renderSettings() {
     <div class="switch"><span>😊 Weekend</span><input type="checkbox" data-cnt="countWeekend" ${st().countWeekend ? 'checked' : ''}></div>
     <div class="switch"><span>🏖 Leave (CL / ML / Other)</span><input type="checkbox" data-cnt="countLeave" ${st().countLeave ? 'checked' : ''}></div>
     <div class="switch"><span>🎉 Holiday</span><input type="checkbox" data-cnt="countHoliday" ${st().countHoliday ? 'checked' : ''}></div>
+  </div>
+  <div class="card"><h3><span>✨ Animations</span></h3>
+    <div class="switch"><span><b>Smooth animations</b><br><span class="muted small">Pages slide in, buttons and pop-ups move gently. Turn off for a faster, still app.</span></span><input type="checkbox" data-cnt="animations" ${s.animations !== false ? 'checked' : ''}></div>
   </div>
   <div class="card"><h3><span>❓ Tutorial</span></h3>
     <div class="switch"><span><b>Show the ? Help button</b><br><span class="muted small">Top-right corner. Tap it on any tab to see step by step how that tab works.</span></span><input type="checkbox" data-cnt="showHelp" ${s.showHelp !== false ? 'checked' : ''}></div>
@@ -2110,6 +2116,8 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 19, date: '14 Dec 2026', items: [
+    '✨ Smooth animations: pages slide in, cards appear one by one, buttons and pop-ups move gently. Turn off in Settings → Animations.'] },
   { id: 18, date: '14 Dec 2026', items: [
     '🆕 New users: days before you started using the app are no longer counted as missing hours.',
     '⚠️ Forgot to punch out yesterday? The app now asks for that day\'s punch-out time instead of counting all night.',
@@ -2255,7 +2263,7 @@ document.addEventListener('click', async e => {
     case 'balKind': { st().balKind = el.dataset.v; save(); const b = $('#balCard'); if (b) b.innerHTML = balanceCardInner(); return; }
     case 'whatsNew': return showWhatsNew(true);
     case 'upToggle': upOpen = !upOpen; return renderHome();
-    case 'homeView': homeView = el.dataset.v; window.scrollTo(0, 0); return renderHome();
+    case 'homeView': setTimeout(animEnter, 0); homeView = el.dataset.v; window.scrollTo(0, 0); return renderHome();
     case 'toggleEdit': editMode[el.dataset.k] = !editMode[el.dataset.k]; return render();
     case 'editDuty': return dutyForm(el.dataset.id);
     case 'addDuty': return dutyForm(null);
