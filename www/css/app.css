@@ -215,20 +215,42 @@ input[data-upper] { text-transform: uppercase; }
 .tb-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .helpbtn { white-space: nowrap; flex-shrink: 0; }
 /* ---------- animations (Settings → Animations) ---------- */
-#view.enter > * { animation: fdIn .38s cubic-bezier(.2,.7,.2,1) both; }
-#view.enter > *:nth-child(2) { animation-delay: .05s; } #view.enter > *:nth-child(3) { animation-delay: .1s; }
-#view.enter > *:nth-child(4) { animation-delay: .15s; } #view.enter > *:nth-child(5) { animation-delay: .2s; }
-#view.enter > *:nth-child(n+6) { animation-delay: .24s; }
-@keyframes fdIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
-.btn, .chip, .call, .li, .cal .d, #tabs button, .icon-btn, .helpbtn { transition: transform .12s ease, background-color .2s ease, color .2s ease, box-shadow .2s ease; }
-.btn:active, .chip:active, .call:active, .cal .d:active, .icon-btn:active, .helpbtn:active { transform: scale(.96); }
-#tabs button.active svg { animation: tabPop .35s cubic-bezier(.3,1.6,.5,1); }
-@keyframes tabPop { 0% { transform: scale(.7); } 100% { transform: scale(1); } }
-.modal:not(.hidden) { animation: fadeBg .2s ease; }
+:root { --ease-out: cubic-bezier(.22,1,.36,1); --ease-spring: cubic-bezier(.34,1.56,.64,1); }
+/* page change: whole page slides a little in the direction you moved, header and tab bar stay still */
+#view.enter-r { animation: pgInR .32s var(--ease-out) both; }
+#view.enter-l { animation: pgInL .32s var(--ease-out) both; }
+#view.enter-u { animation: pgInU .3s var(--ease-out) both; }
+@keyframes pgInR { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes pgInL { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+@keyframes pgInU { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+/* tab bar: a soft pill grows behind the active icon */
+.tabs button { position: relative; transition: color .25s ease; }
+.tabs button svg { position: relative; z-index: 1; transition: transform .3s var(--ease-spring); }
+.tabs button::before { content: ""; position: absolute; top: 5px; left: 50%; width: 52px; height: 30px; margin-left: -26px; border-radius: 15px; background: var(--primary); opacity: 0; transform: scaleX(.3); transition: transform .35s var(--ease-spring), opacity .25s ease; }
+.tabs button.active::before { opacity: .16; transform: scaleX(1); }
+.tabs button.active svg { transform: translateY(-1px) scale(1.08); }
+/* touch ripple (Android style) */
+.rpl { position: relative; overflow: hidden; }
+.ripple { position: absolute; border-radius: 50%; pointer-events: none; background: currentColor; opacity: .18; transform: scale(0); animation: rpl .55s var(--ease-out) forwards; }
+@keyframes rpl { to { transform: scale(1); opacity: 0; } }
+.btn, .chip, .call, .cal .d, .icon-btn, .helpbtn, .li { transition: transform .18s var(--ease-out), background-color .25s ease, color .25s ease, box-shadow .25s ease, border-color .25s ease; }
+.btn:active, .chip:active, .call:active, .cal .d:active, .icon-btn:active { transform: scale(.97); }
+.chip.on { animation: chipOn .3s var(--ease-spring); }
+@keyframes chipOn { from { transform: scale(.92); } to { transform: none; } }
+/* pop-ups: spring up, fade the background; close slides down */
+.modal:not(.hidden) { animation: fadeBg .25s ease; }
 @keyframes fadeBg { from { background: rgba(2,6,23,0); } }
-.sheet { animation: up .28s cubic-bezier(.2,.8,.2,1); }
-.punch-btn { transition: transform .12s ease, background-color .35s ease, box-shadow .35s ease; }
-.ring-fg { transition: stroke-dashoffset .8s cubic-bezier(.2,.8,.2,1), stroke .4s ease; }
-.bar > i { transition: width .7s cubic-bezier(.2,.8,.2,1); }
-.toast { transition: all .3s cubic-bezier(.2,.8,.2,1); }
+.sheet { animation: sheetUp .38s var(--ease-out); }
+@keyframes sheetUp { from { transform: translateY(100%); } to { transform: none; } }
+.ghost-modal { position: fixed; inset: 0; z-index: 21; pointer-events: none; display: flex; align-items: flex-end; justify-content: center; animation: ghostBg .22s ease forwards; background: rgba(2,6,23,.55); }
+.ghost-modal .sheet { animation: sheetDown .22s ease-in forwards; }
+@keyframes ghostBg { to { background: rgba(2,6,23,0); } }
+@keyframes sheetDown { to { transform: translateY(100%); } }
+/* timer, rings, bars, toast */
+.ring-fg { transition: stroke-dashoffset .9s var(--ease-out), stroke .4s ease; }
+.bar > i { transition: width .9s var(--ease-out); }
+.punch-btn { transition: transform .18s var(--ease-out), background-color .4s ease, box-shadow .4s ease; }
+.punch-btn.just { animation: punchPop .5s var(--ease-spring); }
+@keyframes punchPop { 0% { transform: scale(.94); } 60% { transform: scale(1.03); } 100% { transform: none; } }
+.toast { transition: opacity .25s ease, transform .35s var(--ease-spring); }
 .noanim *, .noanim *::before, .noanim *::after { animation: none !important; transition: none !important; }

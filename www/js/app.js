@@ -342,7 +342,12 @@ let modalOnClose = null;
 function openModal(html, onClose) {
   $('#sheet').innerHTML = html; $('#modal').classList.remove('hidden'); modalOnClose = onClose || null;
 }
-function closeModal() { $('#modal').classList.add('hidden'); $('#sheet').innerHTML = ''; const f = modalOnClose; modalOnClose = null; if (f) f(); }
+function closeModal() {
+  if (st().animations !== false && !$('#modal').classList.contains('hidden') && $('#sheet').innerHTML) { // slide the closing sheet down (a copy, so the app is free at once)
+    const g = document.createElement('div'); g.className = 'ghost-modal'; const sh = $('#sheet').cloneNode(true); sh.removeAttribute('id'); sh.style.overflow = 'hidden'; sh.scrollTop = $('#sheet').scrollTop;
+    g.appendChild(sh); document.body.appendChild(g); setTimeout(() => g.remove(), 260);
+  }
+  $('#modal').classList.add('hidden'); $('#sheet').innerHTML = ''; const f = modalOnClose; modalOnClose = null; if (f) f(); }
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
 function confirmBox(title, text, okLabel = 'OK', danger = false) {
   return new Promise(res => {
@@ -423,11 +428,22 @@ let tab = 'home';
 const view = $('#view');
 $$('#tabs button').forEach(b => b.onclick = () => go(b.dataset.tab));
 function go(t) {
+  const dir = TAB_ORDER.indexOf(t) >= TAB_ORDER.indexOf(tab) ? 'r' : 'l'; const same = t === tab;
   tab = t; $$('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
-  render(); window.scrollTo(0, 0); animEnter();
+  render(); window.scrollTo(0, 0); if (!same) animEnter(dir);
 }
 // page-enter animation (cards slide in one after another); off when Settings → Animations is off
-function animEnter() { if (st().animations === false) return; const v = $('#view'); if (!v) return; v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter'); clearTimeout(animEnter._t); animEnter._t = setTimeout(() => v.classList.remove('enter'), 900); }
+const TAB_ORDER = ['home', 'history', 'report', 'classes', 'duty', 'reminders', 'settings'];
+function animEnter(dir = 'u') { if (st().animations === false) return; const v = $('#view'); if (!v) return; v.classList.remove('enter-r', 'enter-l', 'enter-u'); void v.offsetWidth; v.classList.add('enter-' + dir); clearTimeout(animEnter._t); animEnter._t = setTimeout(() => v.classList.remove('enter-r', 'enter-l', 'enter-u'), 450); }
+// Android-style touch ripple
+document.addEventListener('pointerdown', e => {
+  if (st().animations === false) return;
+  const el = e.target.closest && e.target.closest('.btn, .chip, .call, .li, .cal .d, #tabs button, .icon-btn');
+  if (!el || el.disabled) return;
+  const r = el.getBoundingClientRect(), d = Math.max(r.width, r.height) * 2.2, sp = document.createElement('span');
+  el.classList.add('rpl'); sp.className = 'ripple'; Object.assign(sp.style, { width: d + 'px', height: d + 'px', left: (e.clientX - r.left - d / 2) + 'px', top: (e.clientY - r.top - d / 2) + 'px' });
+  el.appendChild(sp); setTimeout(() => sp.remove(), 600);
+}, { passive: true });
 function render() {
   applyTheme(); showUpdateBar(); updHelpBtn();
   $('#tabDuty').classList.toggle('hidden', !st().invigOn);
@@ -613,7 +629,7 @@ async function punch() {
     S.active = { in: now }; r.in = now; delete r.out; r.outs = []; save();
     toast(`Punched in at ${ts12(now)}`);
   }
-  renderHome();
+  renderHome(); { const pb = $('#punchBtn'); if (pb) pb.classList.add('just'); }
   schedulePunchNotifications();
 }
 
@@ -2117,7 +2133,7 @@ async function permissionsScreen(first) {
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
   { id: 19, date: '14 Dec 2026', items: [
-    '✨ Smooth animations: pages slide in, cards appear one by one, buttons and pop-ups move gently. Turn off in Settings → Animations.'] },
+    '✨ Smooth animations: pages slide left/right as you change tabs, tap ripples, a soft pill on the active tab, pop-ups spring up and slide away. Turn off in Settings → Animations.'] },
   { id: 18, date: '14 Dec 2026', items: [
     '🆕 New users: days before you started using the app are no longer counted as missing hours.',
     '⚠️ Forgot to punch out yesterday? The app now asks for that day\'s punch-out time instead of counting all night.',
@@ -2263,7 +2279,7 @@ document.addEventListener('click', async e => {
     case 'balKind': { st().balKind = el.dataset.v; save(); const b = $('#balCard'); if (b) b.innerHTML = balanceCardInner(); return; }
     case 'whatsNew': return showWhatsNew(true);
     case 'upToggle': upOpen = !upOpen; return renderHome();
-    case 'homeView': setTimeout(animEnter, 0); homeView = el.dataset.v; window.scrollTo(0, 0); return renderHome();
+    case 'homeView': setTimeout(() => animEnter(el.dataset.v === 'next' ? 'r' : 'l'), 0); homeView = el.dataset.v; window.scrollTo(0, 0); return renderHome();
     case 'toggleEdit': editMode[el.dataset.k] = !editMode[el.dataset.k]; return render();
     case 'editDuty': return dutyForm(el.dataset.id);
     case 'addDuty': return dutyForm(null);
