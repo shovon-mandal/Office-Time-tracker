@@ -70,7 +70,7 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 const DEFAULT_SCHEDULE = { 0: ['08:30', '14:30'], 1: ['08:30', '14:30'], 2: ['08:30', '14:30'], 3: ['08:30', '14:30'], 4: ['08:30', '14:30'], 5: ['08:30', '14:30'], 6: ['08:30', '14:30'] };
 const DEFAULTS = {
   settings: {
-    name: '', initial: '', weekend: [1], weeklyHours: 36, cycleStart: 26, cycleEnd: 25, showManFlag: true, showHelp: true, animations: true, timerNotif: true, payMode: 'month', payDays: 15, payAnchor: '', segMode: 'default', segEvery: 10, segStarts: [],
+    name: '', initial: '', weekend: [1], weeklyHours: 36, cycleStart: 26, cycleEnd: 25, showManFlag: true, showHelp: true, animations: true, animStyle: 'slide', animSpeed: 'normal', swipeTabs: true, scrollReveal: true, splash: true, timerNotif: true, payMode: 'month', payDays: 15, payAnchor: '', segMode: 'default', segEvery: 10, segStarts: [],
     weekStartMode: 'auto', weekStart: 2, schedule: DEFAULT_SCHEDULE, theme: 'auto', countAll: false, countWeekend: false, countLeave: false, countHoliday: false, leaveCL: 15, leaveML: 10, leaveStart: '12-26',
     notifyClass: true, notifyMins: [5, 2], notifyPunch: true, remMins: 5, invigOn: true, invigNotify: true, classesOn: true, showPct: false, balKind: 'month', targetFromSchedule: false, needHint: true, hintKind: 'seg', nightSummary: true, nightTime: '21:00', dayTargets: {}, progressShow: { today: true, week: true, seg: true, month: true }, contactGroup: 'NUBTK', semester: '', semesterEnd: '',
     autoBackup: true, backupTime: '23:00',
@@ -368,6 +368,8 @@ function applyTheme() {
   const dark = t === 'dark' || (t === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   document.documentElement.classList.toggle('noanim', st().animations === false);
+  document.documentElement.dataset.anim = st().animStyle || 'slide';
+  document.documentElement.style.setProperty('--spd', { fast: .65, normal: 1, slow: 1.6 }[st().animSpeed] || 1);
   $('#themeBtn').textContent = t === 'auto' ? '🌗' : dark ? '🌙' : '☀️';
 }
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);
@@ -434,7 +436,31 @@ function go(t) {
 }
 // page-enter animation (cards slide in one after another); off when Settings → Animations is off
 const TAB_ORDER = ['home', 'history', 'report', 'classes', 'duty', 'reminders', 'settings'];
-function animEnter(dir = 'u') { if (st().animations === false) return; const v = $('#view'); if (!v) return; v.classList.remove('enter-r', 'enter-l', 'enter-u'); void v.offsetWidth; v.classList.add('enter-' + dir); clearTimeout(animEnter._t); animEnter._t = setTimeout(() => v.classList.remove('enter-r', 'enter-l', 'enter-u'), 450); }
+function animEnter(dir = 'u') { if (st().animations === false) return; const v = $('#view'); if (!v) return; v.classList.remove('enter'); v.dataset.dir = dir; void v.offsetWidth; v.classList.add('enter'); clearTimeout(animEnter._t); animEnter._t = setTimeout(() => v.classList.remove('enter'), 1100); }
+// cards below the screen fade up when you scroll to them
+let revealObs = null;
+function setupReveal() {
+  if (revealObs) revealObs.disconnect();
+  if (st().animations === false || st().scrollReveal === false || !('IntersectionObserver' in window)) return;
+  revealObs = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('rv-in'); revealObs.unobserve(e.target); } }), { rootMargin: '0px 0px -30px 0px' });
+  $$('#view > .card, #view > div > .card').forEach(c => { if (c.getBoundingClientRect().top > innerHeight - 20) { c.classList.add('rv'); revealObs.observe(c); } });
+}
+// swipe left / right on the page to change tab
+(() => { let x0 = null, y0 = 0, t0 = 0;
+  document.addEventListener('touchstart', e => { const t = e.target; if (st().swipeTabs === false || !$('#modal').classList.contains('hidden') || $('#tourOv') || (t.closest && t.closest('input, textarea, select, .chips, .seg, .cal, [data-noswipe]'))) { x0 = null; return; } x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now(); }, { passive: true });
+  document.addEventListener('touchend', e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null;
+    if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.6 || Date.now() - t0 > 700) return;
+    const tabs = TAB_ORDER.filter(t => { const b = $(`#tabs [data-tab=${t}]`); return b && !b.classList.contains('hidden'); }), i = tabs.indexOf(tab);
+    const n = tabs[i + (dx < 0 ? 1 : -1)]; if (n) go(n); }, { passive: true });
+})();
+// opening animation
+function splash() {
+  if (st().animations === false || st().splash === false) return;
+  const d = document.createElement('div'); d.id = 'splash';
+  d.innerHTML = `<svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="48" stroke="var(--line)" stroke-width="7" fill="none" opacity=".5"/><circle class="sp-ring" cx="60" cy="60" r="48"/><line class="sp-hand" x1="60" y1="60" x2="60" y2="30"/><line class="sp-hand" x1="60" y1="60" x2="80" y2="70"/><circle class="sp-dot" cx="60" cy="60" r="6"/></svg><div class="sp-name">FacultyDay</div><div class="sp-sub">Your office day, made easy</div>`;
+  document.body.appendChild(d); const end = () => { d.classList.add('out'); setTimeout(() => d.remove(), 500); };
+  d.onclick = end; setTimeout(end, 1500);
+}
 // Android-style touch ripple
 document.addEventListener('pointerdown', e => {
   if (st().animations === false) return;
@@ -445,7 +471,7 @@ document.addEventListener('pointerdown', e => {
   el.appendChild(sp); setTimeout(() => sp.remove(), 600);
 }, { passive: true });
 function render() {
-  applyTheme(); showUpdateBar(); updHelpBtn();
+  applyTheme(); showUpdateBar(); updHelpBtn(); setTimeout(setupReveal, 30);
   $('#tabDuty').classList.toggle('hidden', !st().invigOn);
   $('#tabs [data-tab=classes]').classList.toggle('hidden', st().classesOn === false);
   if ((tab === 'duty' && !st().invigOn) || (tab === 'classes' && st().classesOn === false)) tab = 'home';
@@ -1131,7 +1157,15 @@ function renderSettings() {
     <div class="switch"><span>🎉 Holiday</span><input type="checkbox" data-cnt="countHoliday" ${st().countHoliday ? 'checked' : ''}></div>
   </div>
   <div class="card"><h3><span>✨ Animations</span></h3>
-    <div class="switch"><span><b>Smooth animations</b><br><span class="muted small">Pages slide in, buttons and pop-ups move gently. Turn off for a faster, still app.</span></span><input type="checkbox" data-cnt="animations" ${s.animations !== false ? 'checked' : ''}></div>
+    <div class="switch"><span><b>Animations</b><br><span class="muted small">Turn off for a still app (no movement anywhere).</span></span><input type="checkbox" data-cnt="animations" ${s.animations !== false ? 'checked' : ''}></div>
+    ${s.animations === false ? '' : `<label class="lbl">Page change style — tap to try</label>
+    <div class="chips">${[['slide', '↔ Slide'], ['swap', '🃏 Card swap'], ['fade', '🌫 Fade'], ['zoom', '🔍 Zoom'], ['flip', '🔄 Flip'], ['up', '⬆ Rise'], ['bounce', '🎈 Bounce']].map(([v, l]) => `<button class="chip sm ${(s.animStyle || 'slide') === v ? 'on' : ''}" data-act="animStyle" data-v="${v}">${l}</button>`).join('')}</div>
+    <label class="lbl">Speed</label>
+    <div class="chips">${[['fast', 'Fast'], ['normal', 'Normal'], ['slow', 'Slow']].map(([v, l]) => `<button class="chip sm ${(s.animSpeed || 'normal') === v ? 'on' : ''}" data-act="animSpeed" data-v="${v}">${l}</button>`).join('')}</div>
+    <div class="switch" style="margin-top:8px"><span><b>👆 Swipe to change tab</b><br><span class="muted small">Swipe left / right on the page</span></span><input type="checkbox" data-cnt="swipeTabs" ${s.swipeTabs !== false ? 'checked' : ''}></div>
+    <div class="switch"><span><b>📜 Cards appear while scrolling</b></span><input type="checkbox" data-cnt="scrollReveal" ${s.scrollReveal !== false ? 'checked' : ''}></div>
+    <div class="switch"><span><b>🚀 Opening animation</b><br><span class="muted small">Logo animation when the app opens</span></span><input type="checkbox" data-cnt="splash" ${s.splash !== false ? 'checked' : ''}></div>
+    <button class="btn sm" data-act="splashTry" style="margin-top:6px">▶ Play opening animation</button>`}
   </div>
   <div class="card"><h3><span>❓ Tutorial</span></h3>
     <div class="switch"><span><b>Show the ? Help button</b><br><span class="muted small">Top-right corner. Tap it on any tab to see step by step how that tab works.</span></span><input type="checkbox" data-cnt="showHelp" ${s.showHelp !== false ? 'checked' : ''}></div>
@@ -2133,7 +2167,7 @@ async function permissionsScreen(first) {
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
   { id: 19, date: '14 Dec 2026', items: [
-    '✨ Smooth animations: pages slide left/right as you change tabs, tap ripples, a soft pill on the active tab, pop-ups spring up and slide away. Turn off in Settings → Animations.'] },
+    '✨ Animations: choose Slide, Card swap, Fade, Zoom, Flip, Rise or Bounce, and the speed. Swipe left/right to change tab, cards appear while scrolling, and a new opening animation. All in Settings → Animations.'] },
   { id: 18, date: '14 Dec 2026', items: [
     '🆕 New users: days before you started using the app are no longer counted as missing hours.',
     '⚠️ Forgot to punch out yesterday? The app now asks for that day\'s punch-out time instead of counting all night.',
@@ -2268,6 +2302,9 @@ document.addEventListener('click', async e => {
   const a = el.dataset.act;
   switch (a) {
     case 'tutorials': return tutorialMenu();
+    case 'animStyle': { st().animStyle = el.dataset.v; save(); applyTheme(); const y = scrollY; renderSettings(); window.scrollTo(0, y); return animEnter('r'); }
+    case 'animSpeed': { st().animSpeed = el.dataset.v; save(); applyTheme(); const y = scrollY; renderSettings(); window.scrollTo(0, y); return animEnter('r'); }
+    case 'splashTry': return splash();
     case 'pinWidget': { if (!isNative || !NT) return toast('Works in the Android app'); const r = await safe(() => NT.pinWidget()); return toast(r && r.ok ? 'Choose where to place the widget' : 'Long-press home screen → Widgets → FacultyDay', 3500); }
     case 'pinShortcut': { if (!isNative || !NT) return toast('Works in the Android app'); const r = await safe(() => NT.pinShortcut({ id: 'punch', label: 'Punch' })); return toast(r && r.ok ? 'Shortcut added' : 'Long-press the app icon to see shortcuts', 3500); }
     case 'noteEdit': noteOpen = true; return renderHome();
@@ -2437,6 +2474,7 @@ async function loadBundledRoutine() {
   } catch { }
 }
 async function boot() {
+  try { if (localStorage.getItem(KEY)) splash(); } catch { }
   await restoreFromMirror();
   const firstRun = !localStorage.getItem(KEY);
   await loadBundledRoutine();

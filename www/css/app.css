@@ -217,9 +217,42 @@ input[data-upper] { text-transform: uppercase; }
 /* ---------- animations (Settings → Animations) ---------- */
 :root { --ease-out: cubic-bezier(.22,1,.36,1); --ease-spring: cubic-bezier(.34,1.56,.64,1); }
 /* page change: whole page slides a little in the direction you moved, header and tab bar stay still */
-#view.enter-r { animation: pgInR .32s var(--ease-out) both; }
-#view.enter-l { animation: pgInL .32s var(--ease-out) both; }
-#view.enter-u { animation: pgInU .3s var(--ease-out) both; }
+/* page change style: Settings → Animations (data-anim on <html>), speed via --spd */
+:root { --spd: 1; }
+html[data-anim=slide] #view.enter[data-dir=r] { animation: pgInR calc(.32s * var(--spd)) var(--ease-out) both; }
+html[data-anim=slide] #view.enter[data-dir=l] { animation: pgInL calc(.32s * var(--spd)) var(--ease-out) both; }
+html[data-anim=slide] #view.enter[data-dir=u] { animation: pgInU calc(.3s * var(--spd)) var(--ease-out) both; }
+html[data-anim=fade] #view.enter { animation: fdOnly calc(.35s * var(--spd)) ease both; }
+html[data-anim=zoom] #view.enter { animation: zmIn calc(.36s * var(--spd)) var(--ease-out) both; }
+html[data-anim=up] #view.enter { animation: upIn calc(.42s * var(--spd)) var(--ease-out) both; }
+html[data-anim=swap] #view.enter[data-dir=r], html[data-anim=swap] #view.enter[data-dir=u] { animation: swapR calc(.46s * var(--spd)) var(--ease-out) both; }
+html[data-anim=swap] #view.enter[data-dir=l] { animation: swapL calc(.46s * var(--spd)) var(--ease-out) both; }
+html[data-anim=flip] #view.enter[data-dir=r], html[data-anim=flip] #view.enter[data-dir=u] { animation: flipR calc(.5s * var(--spd)) var(--ease-out) both; }
+html[data-anim=flip] #view.enter[data-dir=l] { animation: flipL calc(.5s * var(--spd)) var(--ease-out) both; }
+html[data-anim=bounce] #view.enter { animation: bncIn calc(.55s * var(--spd)) var(--ease-spring) both; }
+@keyframes fdOnly { from { opacity: 0; } to { opacity: 1; } }
+@keyframes zmIn { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+@keyframes upIn { from { opacity: 0; transform: translateY(48px); } to { opacity: 1; transform: none; } }
+@keyframes swapR { from { opacity: 0; transform: translateX(55%) scale(.88) rotate(2deg); } to { opacity: 1; transform: none; } }
+@keyframes swapL { from { opacity: 0; transform: translateX(-55%) scale(.88) rotate(-2deg); } to { opacity: 1; transform: none; } }
+@keyframes flipR { from { opacity: 0; transform: perspective(1200px) rotateY(-28deg) translateX(30px); } to { opacity: 1; transform: none; } }
+@keyframes flipL { from { opacity: 0; transform: perspective(1200px) rotateY(28deg) translateX(-30px); } to { opacity: 1; transform: none; } }
+@keyframes bncIn { from { opacity: 0; transform: scale(.86) translateY(20px); } to { opacity: 1; transform: none; } }
+/* cards fade up as you scroll to them */
+.rv { opacity: 0; transform: translateY(26px); }
+.rv.rv-in { opacity: 1; transform: none; transition: opacity calc(.5s * var(--spd)) ease, transform calc(.6s * var(--spd)) var(--ease-out); }
+/* opening animation */
+#splash { position: fixed; inset: 0; z-index: 10000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: var(--bg); transition: opacity .45s ease, transform .45s ease; }
+#splash.out { opacity: 0; transform: scale(1.06); pointer-events: none; }
+#splash svg { width: 118px; height: 118px; }
+#splash .sp-ring { fill: none; stroke: var(--primary); stroke-width: 7; stroke-linecap: round; stroke-dasharray: 302; stroke-dashoffset: 302; transform: rotate(-90deg); transform-origin: 60px 60px; animation: spRing .9s var(--ease-out) .1s forwards; }
+#splash .sp-hand { stroke: var(--text, #fff); stroke-width: 6; stroke-linecap: round; transform-origin: 60px 60px; animation: spHand .9s var(--ease-out) .25s both; }
+#splash .sp-dot { fill: var(--primary); }
+#splash .sp-name { font-size: 30px; font-weight: 800; letter-spacing: -.5px; opacity: 0; animation: spName .6s var(--ease-out) .45s forwards; }
+#splash .sp-sub { font-size: 14px; color: var(--muted); opacity: 0; animation: spName .6s var(--ease-out) .6s forwards; }
+@keyframes spRing { to { stroke-dashoffset: 0; } }
+@keyframes spHand { from { transform: rotate(-200deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes spName { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes pgInR { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
 @keyframes pgInL { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
 @keyframes pgInU { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
