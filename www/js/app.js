@@ -546,7 +546,7 @@ function tick(full) {
   }
   const ring = $('#ring'); const p = realT && tgt > 0 ? Math.min(1, w / tgt) : 1;
   ring.style.strokeDashoffset = (326.7 * (1 - p)).toFixed(1); ring.classList.toggle('over', diff >= 0);
-  $('#finishAt').textContent = !realT ? '' : S.active && diff < 0 ? `🎯 ${hm(tgt)} needed today — complete at ${ts12(now.getTime() + (-diff) * 60000)}` : '';
+  $('#finishAt').textContent = !realT ? '' : `${{ today: 'Today', week: 'Week', seg: segLabel(), month: payLabel() }[hk] || segLabel()} average · need ${hm(tgt)} · done ${hm(w)}${S.active && diff < 0 ? ` · complete at ${ts12(now.getTime() + (-diff) * 60000)}` : ''}`;
   // progress (refresh every 30s or on full render)
   if (full || !tick._p || Date.now() - tick._p > 30000) {
     tick._p = Date.now();
