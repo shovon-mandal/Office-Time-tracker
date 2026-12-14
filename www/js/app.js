@@ -4,14 +4,17 @@ import RoutineParser from './parser.js';
 const REPO = 'shovon-mandal/Office-Time-tracker';
 const APK_LINK = `https://github.com/${REPO}/releases/latest/download/FacultyDay.apk`;
 const SHARE_MSG = `📲 FacultyDay
+You can try this app to make your day easier.
 
 ✨ Features
-• Punch in/out with live balance at 6h/day (today, week, 10 days, month)
-• Class routine with reminders 5 & 2 min before
-• Exam duties with reminders
+• Punch in/out with live timer and balance at 6h/day (today, week, 10 days, month)
+• Class routine from the official PDF, reminders 5 & 2 min before class
+• Exam duty list with reminders (9 PM before, 1 hr, 15 min, 1 min)
+• 9 PM summary of tomorrow: office time, classes, duties, reminders
 • Leave tracker (CL / ML remaining), holidays and notes
-• Save CR/ACR & teacher contacts, add classes to calendar
-• Pay period and blocks can be set your way
+• Call or save CR/ACR & teacher contacts, add classes to calendar
+• Add or edit classes, duties, teachers and CR/ACR manually
+• Reports, own pay period / blocks, daily auto backup, dark mode
 
 ⬇️ Download: ${APK_LINK}
 Open the file → Install. If Android or Play Protect warns, tap "Install anyway".
