@@ -99,6 +99,7 @@ function normalize(d) {
   out.settings.dayTargets = out.settings.dayTargets || {};
   if (out.settings.payMode === 'days' && ![1, 7].includes(+out.settings.payDays)) out.settings.payMode = 'month';
   if (out.settings.segMode === 'every' && +out.settings.segEvery !== 7) out.settings.segMode = 'default';
+  if (out.settings.segMode === 'days' && !(out.settings.segStarts || []).length) out.settings.segMode = 'default';
   if (!out.settings.countSplit) { out.settings.countSplit = true; out.settings.countWeekend = out.settings.countLeave = out.settings.countHoliday = false; out.settings.countAll = false; } // separate switches, all off
   if (!out.settings.countAllOff2) { out.settings.countAllOff2 = true; out.settings.countAllDefault = true; out.settings.countAll = false; } // default: weekends not counted (option to turn on)
   if (!out.settings.target6fix) { out.settings.target6fix = true; out.settings.targetFromSchedule = false; out.settings.dayTargets = {}; } // targets back to weekly ÷ working days
@@ -270,6 +271,15 @@ function segsOf(c) { // blocks inside one pay period
   if (mode === 'none') starts = [c.start];
   else if (S0.payMode === 'days' && mode !== 'every') starts = [c.start];
   else if (mode === 'every') { const N = Math.max(1, +S0.segEvery || 10); for (let d = addDays(c.start, N); d <= c.end; d = addDays(d, N)) starts.push(d); }
+  else if (mode === 'custom' && (S0.segBlocks || []).length) {
+    const out = [];
+    S0.segBlocks.forEach(b => { const sd = +b.s, ed = +b.e; if (!(sd >= 1 && sd <= 31)) return;
+      let st1 = null; for (let d = new Date(c.start); d <= c.end; d = addDays(d, 1)) if (d.getDate() === sd) { st1 = new Date(d); break; }
+      if (!st1) return; let en = null; if (ed >= 1 && ed <= 31) for (let d = new Date(st1); d <= c.end; d = addDays(d, 1)) if (d.getDate() === ed) { en = new Date(d); break; }
+      out.push({ start: st1, end: en || c.end }); });
+    out.sort((a, b) => a.start - b.start);
+    if (out.length) return out;
+  }
   else if (mode === 'days' && (S0.segStarts || []).length) { let prev = c.start; const days = [...new Set(S0.segStarts.map(Number).filter(x => x >= 1 && x <= 31 && x !== c.start.getDate()))];
     const found = days.map(dd => nextWithDay(c.start, dd)).filter(Boolean).sort((a, b) => a - b); starts = [c.start, ...found]; }
   else { // default: 3 blocks of 10 days by calendar date (26–05, 06–15, 16–25)
@@ -1004,7 +1014,7 @@ function myCRs() {
 function periodSettingsHTML(s) {
   const pm = s.payMode === 'days' ? (+s.payDays === 1 ? 'p1' : 'p7') : (+s.cycleStart === 26 && +s.cycleEnd === 25 ? 'pm' : 'pmc');
   const half = ((s.cycleStart - 1 + 15) % 30) + 1;
-  const sm = s.segMode === 'none' ? 'none' : s.segMode === 'every' ? 's7' : s.segMode === 'days' ? ((s.segStarts || []).length === 1 && +s.segStarts[0] === half ? 's15' : 'sd') : 'def';
+  const sm = s.segMode === 'none' ? 'none' : s.segMode === 'every' ? 's7' : s.segMode === 'custom' ? 'sd' : s.segMode === 'days' ? ((s.segStarts || []).length === 1 && +s.segStarts[0] === half ? 's15' : 'sd') : 'def';
   const c = cycleOf(new Date()), g = segsOf(c);
   const chip = (act, v, cur, l) => `<button class="chip sm ${cur === v ? 'on' : ''}" data-act="${act}" data-v="${v}">${l}</button>`;
   return `<div class="stat" style="text-align:left;margin:10px 0">
@@ -1015,9 +1025,13 @@ function periodSettingsHTML(s) {
       : ''}
     <div class="muted small" style="margin-top:6px">Current pay period: <b>${rangeLabel(c)}</b> · ${daysTxt(c)}</div>
     <div class="k" style="margin:12px 0 6px">🧩 Blocks inside the pay period</div>
-    ${s.payMode === 'days' ? '<div class="muted small">Blocks are for monthly pay periods.</div>' : `<div class="chips">${chip('segPreset', 'def', sm, `3 blocks (${pad(s.cycleStart)}, ${pad(((s.cycleStart - 1 + 10) % 30) + 1)}, ${pad(((s.cycleStart - 1 + 20) % 30) + 1)})`)}${chip('segPreset', 's15', sm, `2 blocks (${pad(s.cycleStart)}, ${pad(half)})`)}${chip('segPreset', 's7', sm, 'Weekly blocks')}${chip('segPreset', 'sd', sm, 'Choose start dates')}${chip('segPreset', 'none', sm, 'No blocks')}</div>`}
-    ${sm === 'sd' ? `<label class="lbl">Blocks start on these days of the month</label><div class="chips" style="align-items:center">${[s.cycleStart, ...(s.segStarts || []).filter(x => +x !== +s.cycleStart)].map((d, i) => `<span class="chip sm on">${pad(d)}${i ? ` <b data-act="segDel" data-v="${d}" style="margin-left:4px;cursor:pointer">✕</b>` : ''}</span>`).join('')}
-      <input type="number" min="1" max="31" id="segAddDay" placeholder="Day" style="width:70px;padding:8px"><button class="chip sm" data-act="segAdd">＋ Add block</button></div>` : ''}
+    ${s.payMode === 'days' ? '<div class="muted small">Blocks are for monthly pay periods.</div>' : `<div class="chips">${chip('segPreset', 'def', sm, `3 blocks (${pad(s.cycleStart)}, ${pad(((s.cycleStart - 1 + 10) % 30) + 1)}, ${pad(((s.cycleStart - 1 + 20) % 30) + 1)})`)}${chip('segPreset', 's15', sm, `2 blocks (${pad(s.cycleStart)}, ${pad(half)})`)}${chip('segPreset', 's7', sm, 'Weekly blocks')}${chip('segPreset', 'sd', sm, '✏️ Set blocks manually')}${chip('segPreset', 'none', sm, 'No blocks')}</div>`}
+    ${sm === 'sd' ? `<div style="margin-top:8px">${(s.segBlocks || []).map((b, i) => `<div class="row" style="gap:6px;margin-bottom:6px;align-items:center"><b class="small" style="width:58px">Block ${i + 1}</b>
+        <input type="number" min="1" max="31" data-blk="${i}" data-f="s" value="${b.s}" style="width:70px;padding:8px" placeholder="Start"><span class="small muted">to</span>
+        <input type="number" min="1" max="31" data-blk="${i}" data-f="e" value="${b.e}" style="width:70px;padding:8px" placeholder="End">
+        <button class="call" data-act="blkDel" data-i="${i}" title="Delete">✕</button></div>`).join('')}
+      <div class="muted small" style="margin-bottom:6px">Day of the month: start day → end day (e.g. 26 → 5).</div>
+      <button class="btn sm" data-act="blkAdd">＋ Add block</button></div>` : ''}
     ${g.length > 1 ? `<div style="margin-top:6px">${g.map(x => `<div class="row between small" style="padding:2px 0"><span>${fmtD(x.start)} – ${fmtD(x.end)}</span><span class="muted">${daysTxt(x)}</span></div>`).join('')}</div>` : ''}
   </div>`;
 }
@@ -2125,6 +2139,11 @@ function showHelp(k) {
 }
 
 document.addEventListener('change', e => {
+  const el = e.target; if (!el.matches || !el.matches('input[data-blk]')) return;
+  const v = parseInt(el.value, 10), b = (st().segBlocks || [])[+el.dataset.blk]; if (!b || !(v >= 1 && v <= 31)) return toast('Type a day 1–31');
+  b[el.dataset.f] = v; save(); tick._n = null; renderSettings(); toast('Block saved');
+});
+document.addEventListener('change', e => {
   const el = e.target; if (!el.matches || !el.matches('input[data-ps]')) return;
   const f = el.dataset.ps;
   if (f === 'payAnchor') { if (!el.value) return; st().payAnchor = el.value; } else { const v = parseInt(el.value, 10); if (!(v >= 1)) return; st()[f] = v; }
@@ -2210,10 +2229,12 @@ document.addEventListener('click', async e => {
       else { S0.payMode = 'days'; S0.payDays = v === 'p1' ? 1 : 7; const t = new Date(); S0.payAnchor = dkey(addDays(t, -((t.getDay() - weekStartDay() + 7) % 7))); }
       save(); tick._n = null; renderSettings(); scheduleAll(); return toast('Pay period: ' + rangeLabel(cycleOf(new Date()))); }
     case 'segPreset': { const v = el.dataset.v, S0 = st();
-      if (v === 'def') S0.segMode = 'default'; else if (v === 'none') S0.segMode = 'none'; else if (v === 'sd') { S0.segMode = 'days'; if (!(S0.segStarts || []).length) S0.segStarts = [((S0.cycleStart - 1 + 15) % 30) + 1]; }
+      if (v === 'def') S0.segMode = 'default'; else if (v === 'none') S0.segMode = 'none'; else if (v === 'sd') { if (!(S0.segBlocks || []).length) S0.segBlocks = segsOf(cycleOf(new Date())).map(x => ({ s: x.start.getDate(), e: x.end.getDate() })); S0.segMode = 'custom'; }
       else if (v === 's15') { S0.segMode = 'days'; S0.segStarts = [((S0.cycleStart - 1 + 15) % 30) + 1]; }
       else { S0.segMode = 'every'; S0.segEvery = 7; }
       save(); tick._n = null; renderSettings(); return; }
+    case 'blkAdd': { const B = st().segBlocks = st().segBlocks || []; const last = B[B.length - 1]; const ns = last ? (+last.e % 31) + 1 : st().cycleStart; B.push({ s: ns, e: st().cycleEnd }); save(); tick._n = null; return renderSettings(); }
+    case 'blkDel': { const B = st().segBlocks || []; B.splice(+el.dataset.i, 1); if (!B.length) st().segMode = 'none'; save(); tick._n = null; return renderSettings(); }
     case 'segAdd': { const d = +($('#segAddDay') || {}).value; if (!(d >= 1 && d <= 31)) return toast('Type a day 1–31'); st().segStarts = [...new Set([...(st().segStarts || []), d])]; save(); tick._n = null; return renderSettings(); }
     case 'segDel': { st().segStarts = (st().segStarts || []).filter(x => +x !== +el.dataset.v); save(); tick._n = null; return renderSettings(); }
     case 'addClassManual': { editMode.classes = true; if (tab !== 'classes') go('classes'); else render(); return classForm(null); }
