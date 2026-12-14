@@ -199,3 +199,5 @@ input[data-upper] { text-transform: uppercase; }
 .chip.on.ol { background: var(--cl); }
 .cal .d.ol { background: var(--cl-soft); color: var(--cl); }
 .manflag { display: inline-block; font-size: 10.5px; font-weight: 600; padding: 1px 6px; border-radius: 8px; background: var(--primary-soft); color: var(--primary); margin-left: 4px; vertical-align: middle; }
+.notebtn { display: inline-flex; gap: 6px; align-items: center; max-width: 100%; padding: 6px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--card2, transparent); color: inherit; font: inherit; font-size: 13px; text-align: left; }
+.notebtn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 240px; }

@@ -411,6 +411,7 @@ function renderHome() {
       ${sch[0] ? `<span class="pill">🕘 Office ${m12(t2m(sch[0]))} – ${m12(t2m(sch[1]))}${schedMin(now.getDay()) ? ' · ' + hm(schedMin(now.getDay())) : ''}</span>` : ''}
 
     </div>
+    <div style="margin:4px 0 6px">${rec.note ? `<button class="notebtn" data-act="noteEdit">📝 <span>${esc(rec.note)}</span> ✎</button>` : '<button class="chip sm" data-act="noteEdit">📝 Add note</button>'}</div>
     <div class="ring-wrap">
       <svg viewBox="0 0 120 120"><circle class="ring-bg" cx="60" cy="60" r="52" fill="none" stroke-width="9"/>
       <circle id="ring" class="ring-fg" cx="60" cy="60" r="52" fill="none" stroke-width="9" stroke-dasharray="326.7" stroke-dashoffset="326.7"/></svg>
@@ -437,13 +438,8 @@ function renderHome() {
     <div class="chips">${[['today', 'Today'], ['week', 'Week'], ['seg', segLabel()], ['month', payLabel()]].map(([k2, l]) => `<button class="chip sm ${st().progressShow[k2] ? 'on' : ''}" data-act="togProg" data-p="${k2}">${l}</button>`).join('')}</div>
     <div id="progs"></div>
   </div>
-  <div class="card">
-    <h3><span>Note ${ib('note')}</span></h3>
-    <textarea id="note" placeholder="Write a note for today…">${esc(rec.note || '')}</textarea>
-  </div>`;
+`;
   const rs = $('#stReason'); if (rs) rs.oninput = () => { homePick.reason = rs.value; };
-  const deb = (fn) => { let t; return e => { clearTimeout(t); t = setTimeout(() => fn(e), 400); }; };
-  $('#note').oninput = deb(() => { dayRec(k).note = $('#note').value; save(); });
   tick(true);
 }
 let homePick = null; // pending status choice on Today (saved only on Submit)
@@ -462,6 +458,15 @@ function dayStatusPicker(k, status, rec) {
     ${changed ? `<button class="btn primary block" style="margin-top:8px" data-act="submitStatus">✓ Submit — mark today as ${TYPE_LABEL[p.s]}</button>` : ''}
     ${off && !changed ? `<div class="muted small" style="margin-top:6px;text-align:center">${countsAsDay(status) ? `Counted as ${hm(dailyMin())} (turned on in Settings)` : `No target today · only working days are counted`}</div>` : ''}
   </div>`;
+}
+function noteForm(k, offDay) {
+  const r = S.days[k] || {};
+  openModal(`<h2>📝 Note</h2>${offDay ? `<div class="banner" style="margin:0 0 8px">Today is ${TYPE_LABEL[dayType(k)]}. Write why you are working (optional).</div>` : ''}
+    <textarea id="nfTxt" placeholder="Write a note for today…" style="min-height:110px">${esc(r.note || '')}</textarea>
+    <div class="grid2" style="margin-top:12px"><button class="btn" id="nfNo">${offDay ? 'Skip' : 'Cancel'}</button><button class="btn primary" id="nfOk">Save</button></div>`);
+  setTimeout(() => { const t = $('#nfTxt'); if (t) t.focus(); }, 50);
+  $('#nfNo').onclick = closeModal;
+  $('#nfOk').onclick = () => { const v = $('#nfTxt').value.trim(), d = dayRec(k); if (v) d.note = v; else delete d.note; save(); closeModal(); if (tab === 'home') renderHome(); toast('Note saved'); };
 }
 function dayRec(k) { return (S.days[k] = S.days[k] || {}); }
 
@@ -482,7 +487,7 @@ function tick(full) {
   $('#clkSub').textContent = S.active ? `running since ${ts12(S.active.in)}` : 'worked today';
   const diff = realT ? w - tgt : w;
   const d = $('#dlt');
-  if (!realT) { d.textContent = w > 0 ? `+${hms(w * 60000)} extra` : `${TYPE_LABEL[dayType(k)]} · no target`; d.className = 'delta plus'; }
+  if (!realT) { d.textContent = w > 0 ? `+${hms(w * 60000)} extra` : TYPE_LABEL[dayType(k)]; d.className = 'delta plus'; }
   else { d.textContent = ''; d.className = 'delta'; }
   const dd = $('#dlDone'), dlL = $('#dlLeft'), dlLbl = $('#dlLeftLbl'), box = $('#dlLeftBox');
   if (dd) {
@@ -2028,6 +2033,8 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 14, date: '14 Dec 2026', items: [
+    '📝 Note is now at the top of Today — tap "Add note". On a weekend, holiday or leave day the note opens as soon as you punch in.'] },
   { id: 13, date: '14 Dec 2026', items: [
     '📅 Settings → Pay period: monthly (26 → 25, default), every 15 / 10 days, weekly, daily or your own.',
     '✏️ The "Added manually" / "Edited" tag can be hidden in Settings.',
@@ -2141,7 +2148,8 @@ document.addEventListener('click', async e => {
   const el = e.target.closest('[data-act]'); if (!el) return;
   const a = el.dataset.act;
   switch (a) {
-    case 'punch': return punch();
+    case 'noteEdit': return noteForm(todayKey(), false);
+    case 'punch': { const k0 = todayKey(), first = !S.active && !(S.days[k0] && S.days[k0].in); await punch(); if (first && S.active && dayType(k0) !== 'work' && !(S.days[k0] && S.days[k0].note)) noteForm(k0, true); return; }
     case 'setStatus': return setStatus(el.dataset.s);
     case 'perms': return permissionsScreen(false);
     case 'dutyUpload': return uploadDuty('duty');
@@ -2166,7 +2174,7 @@ document.addEventListener('click', async e => {
     case 'welcomeImport': closeModal(); go('settings'); return importOther();
     case 'useSchTotal': { st().weeklyHours = +(weekTotalMin() / 60).toFixed(2); save(); renderSettings(); return toast(`Weekly office hours = ${hm(weekTotalMin())}`); }
     case 'help': e.stopPropagation(); return showHelp(el.dataset.k);
-    case 'present': { dayRec(todayKey()).present = true; save(); renderHome(); return toast('Marked present — you can punch in'); }
+    case 'present': { dayRec(todayKey()).present = true; save(); renderHome(); toast('Marked present — you can punch in'); if (!dayRec(todayKey()).note) noteForm(todayKey(), true); return; }
     case 'notPresent': { delete dayRec(todayKey()).present; save(); return renderHome(); }
     case 'holidays': return holidayManager();
     case 'pickReason': { homePick.reason = el.dataset.v; return renderHome(); }
