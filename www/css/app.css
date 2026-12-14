@@ -230,6 +230,8 @@ html[data-anim=swap] #view.enter[data-dir=l] { animation: swapL calc(.46s * var(
 html[data-anim=flip] #view.enter[data-dir=r], html[data-anim=flip] #view.enter[data-dir=u] { animation: flipR calc(.5s * var(--spd)) var(--ease-out) both; }
 html[data-anim=flip] #view.enter[data-dir=l] { animation: flipL calc(.5s * var(--spd)) var(--ease-out) both; }
 html[data-anim=bounce] #view.enter { animation: bncIn calc(.55s * var(--spd)) var(--ease-spring) both; }
+html[data-anim=tab] #view.enter { transform-origin: var(--ox, 50%) var(--oy, 100%); animation: tabIn calc(.5s * var(--spd)) cubic-bezier(.2,1.15,.35,1) both; }
+@keyframes tabIn { 0% { opacity: 0; transform: scale(.08); border-radius: 40px; } 35% { opacity: 1; } 100% { opacity: 1; transform: none; } }
 @keyframes fdOnly { from { opacity: 0; } to { opacity: 1; } }
 @keyframes zmIn { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
 @keyframes upIn { from { opacity: 0; transform: translateY(48px); } to { opacity: 1; transform: none; } }

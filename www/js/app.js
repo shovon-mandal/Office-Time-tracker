@@ -70,7 +70,7 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 const DEFAULT_SCHEDULE = { 0: ['08:30', '14:30'], 1: ['08:30', '14:30'], 2: ['08:30', '14:30'], 3: ['08:30', '14:30'], 4: ['08:30', '14:30'], 5: ['08:30', '14:30'], 6: ['08:30', '14:30'] };
 const DEFAULTS = {
   settings: {
-    name: '', initial: '', weekend: [1], weeklyHours: 36, cycleStart: 26, cycleEnd: 25, showManFlag: true, showHelp: true, animations: true, animStyle: 'bounce', animSpeed: 'normal', swipeTabs: true, scrollReveal: true, splash: true, timerNotif: true, payMode: 'month', payDays: 15, payAnchor: '', segMode: 'default', segEvery: 10, segStarts: [],
+    name: '', initial: '', weekend: [1], weeklyHours: 36, cycleStart: 26, cycleEnd: 25, showManFlag: true, showHelp: true, animations: true, animStyle: 'tab', animSpeed: 'normal', swipeTabs: true, scrollReveal: true, splash: true, timerNotif: true, payMode: 'month', payDays: 15, payAnchor: '', segMode: 'default', segEvery: 10, segStarts: [],
     weekStartMode: 'auto', weekStart: 2, schedule: DEFAULT_SCHEDULE, theme: 'auto', countAll: false, countWeekend: false, countLeave: false, countHoliday: false, leaveCL: 15, leaveML: 10, leaveStart: '12-26',
     notifyClass: true, notifyMins: [5, 2], notifyPunch: true, remMins: 5, invigOn: true, invigNotify: true, classesOn: true, showPct: false, balKind: 'month', targetFromSchedule: false, needHint: true, hintKind: 'seg', nightSummary: true, nightTime: '21:00', dayTargets: {}, progressShow: { today: true, week: true, seg: true, month: true }, contactGroup: 'NUBTK', semester: '', semesterEnd: '',
     autoBackup: true, backupTime: '23:00',
@@ -109,7 +109,7 @@ function normalize(d) {
   if (!out.settings.target6fix) { out.settings.target6fix = true; out.settings.targetFromSchedule = false; out.settings.dayTargets = {}; } // targets back to weekly ÷ working days
   if (!out.settings.invigDefault2) { out.settings.invigOn = true; out.settings.invigDefault2 = true; } // duty tab is on by default (one-time switch-on)
   out.meta = { ...DEFAULTS.meta, ...(d.meta || {}) };
-  if (!out.meta.animBounce) { if (!out.settings.animStyle || out.settings.animStyle === 'slide') out.settings.animStyle = 'bounce'; out.meta.animBounce = true; }
+  if (!out.meta.animTab) { if (!out.settings.animStyle || ['slide', 'bounce'].includes(out.settings.animStyle)) out.settings.animStyle = 'tab'; out.meta.animTab = true; out.meta.animBounce = true; }
   if (!out.meta.leave26) { if (out.settings.leaveStart === '12-25') out.settings.leaveStart = '12-26'; out.meta.leave26 = true; }
   // tracking start: days before you started using the app (or your oldest imported data) are not counted as missing hours
   { const ks = Object.keys(out.days || {}).filter(k => { const r = out.days[k]; return r && (r.in || r.status); }).sort();
@@ -369,7 +369,7 @@ function applyTheme() {
   const dark = t === 'dark' || (t === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   document.documentElement.classList.toggle('noanim', st().animations === false);
-  document.documentElement.dataset.anim = st().animStyle || 'bounce';
+  document.documentElement.dataset.anim = st().animStyle || 'tab';
   document.documentElement.style.setProperty('--spd', { fast: .65, normal: 1, slow: 1.6 }[st().animSpeed] || 1);
   $('#themeBtn').textContent = t === 'auto' ? '🌗' : dark ? '🌙' : '☀️';
 }
@@ -432,8 +432,11 @@ const view = $('#view');
 $$('#tabs button').forEach(b => b.onclick = () => go(b.dataset.tab));
 function go(t) {
   const dir = TAB_ORDER.indexOf(t) >= TAB_ORDER.indexOf(tab) ? 'r' : 'l'; const same = t === tab;
+
   tab = t; $$('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
-  render(); window.scrollTo(0, 0); if (!same) animEnter(dir);
+  render(); window.scrollTo(0, 0);
+  { const b = $(`#tabs [data-tab=${t}]`), v = $('#view'); if (b && v) { const r = b.getBoundingClientRect(), vr = v.getBoundingClientRect(); v.style.setProperty('--ox', (r.left + r.width / 2 - vr.left) + 'px'); v.style.setProperty('--oy', (r.top + r.height / 2 - vr.top) + 'px'); } }
+  if (!same) animEnter(dir);
 }
 // page-enter animation (cards slide in one after another); off when Settings → Animations is off
 const TAB_ORDER = ['home', 'history', 'report', 'classes', 'duty', 'reminders', 'settings'];
@@ -1160,7 +1163,7 @@ function renderSettings() {
   <div class="card"><h3><span>✨ Animations</span></h3>
     <div class="switch"><span><b>Animations</b><br><span class="muted small">Turn off for a still app (no movement anywhere).</span></span><input type="checkbox" data-cnt="animations" ${s.animations !== false ? 'checked' : ''}></div>
     ${s.animations === false ? '' : `<label class="lbl">Page change style — tap to try</label>
-    <div class="chips">${[['bounce', '🎈 Bounce'], ['slide', '↔ Slide'], ['swap', '🃏 Card swap'], ['fade', '🌫 Fade'], ['zoom', '🔍 Zoom'], ['flip', '🔄 Flip'], ['up', '⬆ Rise']].map(([v, l]) => `<button class="chip sm ${(s.animStyle || 'bounce') === v ? 'on' : ''}" data-act="animStyle" data-v="${v}">${l}</button>`).join('')}</div>
+    <div class="chips">${[['tab', '📲 From tab'], ['bounce', '🎈 Bounce'], ['slide', '↔ Slide'], ['swap', '🃏 Card swap'], ['fade', '🌫 Fade'], ['zoom', '🔍 Zoom'], ['flip', '🔄 Flip'], ['up', '⬆ Rise']].map(([v, l]) => `<button class="chip sm ${(s.animStyle || 'tab') === v ? 'on' : ''}" data-act="animStyle" data-v="${v}">${l}</button>`).join('')}</div>
     <label class="lbl">Speed</label>
     <div class="chips">${[['fast', 'Fast'], ['normal', 'Normal'], ['slow', 'Slow']].map(([v, l]) => `<button class="chip sm ${(s.animSpeed || 'normal') === v ? 'on' : ''}" data-act="animSpeed" data-v="${v}">${l}</button>`).join('')}</div>
     <div class="switch" style="margin-top:8px"><span><b>👆 Swipe to change tab</b><br><span class="muted small">Swipe left / right on the page</span></span><input type="checkbox" data-cnt="swipeTabs" ${s.swipeTabs !== false ? 'checked' : ''}></div>
@@ -2168,6 +2171,7 @@ async function permissionsScreen(first) {
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
   { id: 19, date: '14 Dec 2026', items: [
+    '📲 New default animation: the page grows up out of the tab you tap. Change or turn off in Settings → Animations.',
     '✨ Animations: choose Slide, Card swap, Fade, Zoom, Flip, Rise or Bounce, and the speed. Swipe left/right to change tab, cards appear while scrolling, and a new opening animation. All in Settings → Animations.'] },
   { id: 18, date: '14 Dec 2026', items: [
     '🆕 New users: days before you started using the app are no longer counted as missing hours.',
