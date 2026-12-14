@@ -4,7 +4,6 @@ import RoutineParser from './parser.js';
 const REPO = 'shovon-mandal/Office-Time-tracker';
 const APK_LINK = `https://github.com/${REPO}/releases/latest/download/FacultyDay.apk`;
 const SHARE_MSG = `📲 FacultyDay
-A small app I made for my own office days. Feel free to try it — hope it helps.
 
 ✨ Features
 • Punch in/out with live balance at 6h/day (today, week, 10 days, month)
