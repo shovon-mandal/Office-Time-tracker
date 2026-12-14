@@ -22,7 +22,7 @@ import java.util.Locale;
 public class TimerStatus {
     static final String PREF = "fd_timer";
     static final int NID = 7801;
-    static final String CH = "punch_timer";
+    static final String CH = "punch_timer_live";
 
     static SharedPreferences p(Context c) { return c.getSharedPreferences(PREF, Context.MODE_PRIVATE); }
 
@@ -49,16 +49,25 @@ public class TimerStatus {
         long in = s.getLong("activeIn", 0);
         if (in <= 0 || !s.getBoolean("showNotif", true) || !NotificationManagerCompat.from(c).areNotificationsEnabled()) { nm.cancel(NID); return; }
         if (Build.VERSION.SDK_INT >= 26) {
-            NotificationChannel ch = new NotificationChannel(CH, "Punch timer", NotificationManager.IMPORTANCE_LOW);
-            ch.setShowBadge(false); nm.createNotificationChannel(ch);
+            try { nm.deleteNotificationChannel("punch_timer"); } catch (Exception ignored) {}
+            NotificationChannel ch = new NotificationChannel(CH, "Punch timer", NotificationManager.IMPORTANCE_DEFAULT);
+            ch.setSound(null, null); ch.enableVibration(false); ch.setShowBadge(false); nm.createNotificationChannel(ch);
         }
         long need = s.getLong("needMin", 0); String lbl = s.getString("label", "");
+        String title = "⏱ Punched in at " + t12(in);
+        String sub = need > 0 ? "Need today " + hm(need) + (lbl.isEmpty() ? "" : " · " + lbl) : "Timer is running";
+        long base = SystemClock.elapsedRealtime() - (System.currentTimeMillis() - in);
+        RemoteViews rv = new RemoteViews(c.getPackageName(), R.layout.notif_timer);
+        rv.setTextViewText(R.id.n_title, title); rv.setTextViewText(R.id.n_sub, sub);
+        rv.setChronometer(R.id.n_chrono, base, null, true);
         NotificationCompat.Builder b = new NotificationCompat.Builder(c, CH)
             .setSmallIcon(R.drawable.ic_stat_notify)
-            .setContentTitle("⏱ Punched in at " + t12(in))
-            .setContentText(need > 0 ? "Need today " + hm(need) + (lbl.isEmpty() ? "" : " (" + lbl + ")") : "Timer is running")
+            .setContentTitle(title).setContentText(sub)
+            .setCustomContentView(rv).setCustomBigContentView(rv)
+            .setStyle(new NotificationCompat.DecoratedCustomViewStyle())
             .setWhen(in).setShowWhen(true).setUsesChronometer(true)
             .setOngoing(true).setOnlyAlertOnce(true).setSilent(true)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setCategory("stopwatch")
             .setContentIntent(deep(c, "open", 7811))
             .addAction(0, "Punch out", deep(c, "punch", 7812));

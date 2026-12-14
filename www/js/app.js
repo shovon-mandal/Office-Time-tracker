@@ -1984,7 +1984,7 @@ async function schedulePunchNotifications() {
   await cancelRange(N_PUNCH_REMIND, N_PUNCH_REMIND + 20);
   if (S.active) {
     const k = dkey(new Date(S.active.in));
-    await safe(() => LN.schedule({ notifications: [{ id: N_PUNCH_ONGOING, title: '⏱ Office timer running', body: `Punched in at ${ts12(S.active.in)} — keeps counting even if the app is closed`, ongoing: true, autoCancel: false, channelId: 'timer', smallIcon: 'ic_stat_notify' }] }));
+    if (!(isNative && NT && st().timerNotif !== false)) await safe(() => LN.schedule({ notifications: [{ id: N_PUNCH_ONGOING, title: '⏱ Office timer running', body: `Punched in at ${ts12(S.active.in)} — keeps counting even if the app is closed`, ongoing: true, autoCancel: false, channelId: 'timer', smallIcon: 'ic_stat_notify' }] }));
     const left = needTodayMin().need - workedMin(k);
     if (st().notifyPunch && left > 0) await safe(() => LN.schedule({ notifications: [{ id: N_PUNCH_DONE, title: '🎉 Today\'s target complete', body: `${hm(targetMin(k))} done. Don't forget to punch out.`, schedule: { at: new Date(Date.now() + left * 60000), allowWhileIdle: true }, channelId: 'timer', smallIcon: 'ic_stat_notify' }] }));
   }
