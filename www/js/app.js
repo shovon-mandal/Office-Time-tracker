@@ -97,6 +97,8 @@ function normalize(d) {
   out.settings.schedule = { ...DEFAULT_SCHEDULE, ...(out.settings.schedule || {}) };
   out.settings.progressShow = { ...DEFAULTS.settings.progressShow, ...(out.settings.progressShow || {}) };
   out.settings.dayTargets = out.settings.dayTargets || {};
+  if (out.settings.payMode === 'days' && ![1, 7].includes(+out.settings.payDays)) out.settings.payMode = 'month';
+  if (out.settings.segMode === 'every' && +out.settings.segEvery !== 7) out.settings.segMode = 'default';
   if (!out.settings.countSplit) { out.settings.countSplit = true; out.settings.countWeekend = out.settings.countLeave = out.settings.countHoliday = false; out.settings.countAll = false; } // separate switches, all off
   if (!out.settings.countAllOff2) { out.settings.countAllOff2 = true; out.settings.countAllDefault = true; out.settings.countAll = false; } // default: weekends not counted (option to turn on)
   if (!out.settings.target6fix) { out.settings.target6fix = true; out.settings.targetFromSchedule = false; out.settings.dayTargets = {}; } // targets back to weekly ÷ working days
@@ -266,7 +268,8 @@ function segsOf(c) { // blocks inside one pay period
   const nextWithDay = (from, day) => { let d = addDays(from, 1); for (let i = 0; i < 40 && d <= c.end; i++, d = addDays(d, 1)) if (d.getDate() === day) return d; return null; };
   let starts = [c.start];
   if (mode === 'none') starts = [c.start];
-  else if (mode === 'every' || S0.payMode === 'days') { const N = Math.max(1, +S0.segEvery || 10); for (let d = addDays(c.start, N); d <= c.end; d = addDays(d, N)) starts.push(d); }
+  else if (S0.payMode === 'days' && mode !== 'every') starts = [c.start];
+  else if (mode === 'every') { const N = Math.max(1, +S0.segEvery || 10); for (let d = addDays(c.start, N); d <= c.end; d = addDays(d, N)) starts.push(d); }
   else if (mode === 'days' && (S0.segStarts || []).length) { let prev = c.start; const days = [...new Set(S0.segStarts.map(Number).filter(x => x >= 1 && x <= 31 && x !== c.start.getDate()))];
     const found = days.map(dd => nextWithDay(c.start, dd)).filter(Boolean).sort((a, b) => a - b); starts = [c.start, ...found]; }
   else { // default: 3 blocks of 10 days by calendar date (26–05, 06–15, 16–25)
@@ -281,6 +284,8 @@ function segOf(date, idx) {
   const i = segs.findIndex(s => k >= dkey(s.start) && k <= dkey(s.end));
   return { ...segs[Math.max(0, i)], idx: Math.max(0, i) };
 }
+function daysInfo(r) { let n = 0, wk = 0; for (let d = new Date(r.start); d <= r.end; d = addDays(d, 1)) { n++; if (dayType(dkey(d)) !== 'weekend') wk++; } return { n, wk }; }
+const daysTxt = r => { const x = daysInfo(r); return `${x.n} day${x.n === 1 ? '' : 's'} · ${x.wk} working`; };
 function segLabel() { const c = cycleOf(new Date()), g = segsOf(c); if (g.length <= 1) return payLabel(); const n = Math.round((Math.round((c.end - c.start) / 86400000) + 1) / g.length); return n === 7 ? 'Week block' : `${n} days`; }
 function payLabel() { if (st().payMode !== 'days') return 'Month'; const N = +st().payDays || 15; return N === 1 ? 'Day' : N === 7 ? 'Pay week' : `${N}-day pay`; }
 const rangeLabel = r => `${fmtD(r.start)} – ${fmtD(r.end)}`;
@@ -677,7 +682,7 @@ function renderReport() {
   const cy = cycleOf(rep.start);
   const segLabels = segsOf(cy).map((x, i) => { const s = { ...x, idx: i }; return { i, label: `${pad(s.start.getDate())}–${pad(s.end.getDate())}`, s }; });
   const curSeg = rep.kind === 'seg' ? segOf(rep.start).idx : -1;
-  header('Report', rangeLabel(rep));
+  header('Report', `${rangeLabel(rep)} · ${daysTxt(rep)}`);
   const bal = sum.credit - sum.target, balDue = sum.creditToDate - sum.targetToDate;
   const tk = todayKey(), ongoing = dkey(rep.start) <= tk && dkey(rep.end) > tk, future = dkey(rep.start) > tk;
   const asOf = fmtD(new Date());
@@ -687,7 +692,7 @@ function renderReport() {
     <div class="seg" style="align-items:center">
       ${ib('periods')}<button class="chip ${rep.kind === 'week' ? 'on' : ''}" data-act="repKind" data-k="week">Weekly</button>
       <button class="chip ${rep.kind === 'cycle' ? 'on' : ''}" data-act="repKind" data-k="cycle">${st().payMode === 'days' ? 'Pay period' : 'Monthly'}</button>
-      ${segLabels.length < 2 ? '' : segLabels.map(s => `<button class="chip ${curSeg === s.i ? 'on' : ''}" data-act="repSeg" data-i="${s.i}">${s.label}</button>`).join('')}
+      ${segLabels.length < 2 ? '' : segLabels.map(s => `<button class="chip ${curSeg === s.i ? 'on' : ''}" data-act="repSeg" data-i="${s.i}">${s.label} <span class="small" style="opacity:.75">${daysInfo(s.s).n}d</span></button>`).join('')}
       <button class="chip ${rep.kind === 'custom' ? 'on' : ''}" data-act="repCustom">Manual</button>
     </div>
     ${rep.kind === 'custom' ? `<div class="grid2" style="margin-top:8px"><input type="date" id="rcFrom" value="${dkey(rep.start)}"><input type="date" id="rcTo" value="${dkey(rep.end)}"></div>` : ''}
@@ -996,24 +1001,23 @@ function myCRs() {
 
 // ---- SETTINGS ----
 function periodSettingsHTML(s) {
-  const pm = s.payMode === 'days' ? (+s.payDays === 15 ? 'p15' : +s.payDays === 10 ? 'p10' : +s.payDays === 7 ? 'p7' : +s.payDays === 1 ? 'p1' : 'pc') : (+s.cycleStart === 26 && +s.cycleEnd === 25 ? 'pm' : 'pmc');
-  const sm = s.segMode === 'none' ? 'none' : s.segMode === 'every' ? (+s.segEvery === 15 ? 's15' : +s.segEvery === 7 ? 's7' : +s.segEvery === 10 ? 's10e' : 'se') : s.segMode === 'days' ? 'sd' : 'def';
+  const pm = s.payMode === 'days' ? (+s.payDays === 1 ? 'p1' : 'p7') : (+s.cycleStart === 26 && +s.cycleEnd === 25 ? 'pm' : 'pmc');
+  const half = ((s.cycleStart - 1 + 15) % 30) + 1;
+  const sm = s.segMode === 'none' ? 'none' : s.segMode === 'every' ? 's7' : s.segMode === 'days' ? ((s.segStarts || []).length === 1 && +s.segStarts[0] === half ? 's15' : 'sd') : 'def';
   const c = cycleOf(new Date()), g = segsOf(c);
   const chip = (act, v, cur, l) => `<button class="chip sm ${cur === v ? 'on' : ''}" data-act="${act}" data-v="${v}">${l}</button>`;
   return `<div class="stat" style="text-align:left;margin:10px 0">
     <div class="k" style="margin-bottom:6px">📅 Pay period</div>
-    <div class="chips">${chip('payPreset', 'pm', pm, 'Monthly 26 → 25')}${chip('payPreset', 'pmc', pm, 'Monthly (custom days)')}${chip('payPreset', 'p15', pm, 'Every 15 days')}${chip('payPreset', 'p10', pm, 'Every 10 days')}${chip('payPreset', 'p7', pm, 'Weekly')}${chip('payPreset', 'p1', pm, 'Daily')}${chip('payPreset', 'pc', pm, 'Custom days')}</div>
+    <div class="chips">${chip('payPreset', 'pm', pm, 'Monthly 26 → 25')}${chip('payPreset', 'pmc', pm, 'Choose start & end day')}${chip('payPreset', 'p7', pm, 'Weekly')}${chip('payPreset', 'p1', pm, 'Daily')}</div>
     ${s.payMode !== 'days' ? `<div class="grid2"><div><label class="lbl">Month starts on day</label><input type="number" id="sCS" min="1" max="31" value="${s.cycleStart}"></div>
       <div><label class="lbl">Month ends on day</label><input type="number" id="sCE" min="1" max="31" value="${s.cycleEnd}"></div></div>`
-      : `<div class="grid2"><div><label class="lbl">Days in each pay period</label><input type="number" min="1" max="62" data-ps="payDays" value="${+s.payDays || 15}"></div>
-      <div><label class="lbl">First period starts on</label><input type="date" data-ps="payAnchor" value="${s.payAnchor || dkey(c.start)}"></div></div>`}
-    <div class="muted small" style="margin-top:6px">Current pay period: <b>${rangeLabel(c)}</b></div>
+      : ''}
+    <div class="muted small" style="margin-top:6px">Current pay period: <b>${rangeLabel(c)}</b> · ${daysTxt(c)}</div>
     <div class="k" style="margin:12px 0 6px">🧩 Blocks inside the pay period</div>
-    <div class="chips">${s.payMode !== 'days' ? chip('segPreset', 'def', sm, '10 days (26–05, 06–15, 16–25)') : ''}${chip('segPreset', 's15', sm, '15-day blocks')}${chip('segPreset', 's10e', sm, '10-day blocks')}${chip('segPreset', 's7', sm, 'Weekly blocks')}${chip('segPreset', 'se', sm, 'Every N days')}${s.payMode !== 'days' ? chip('segPreset', 'sd', sm, 'Choose start dates') : ''}${chip('segPreset', 'none', sm, 'No blocks')}</div>
-    ${sm === 'se' || (s.payMode === 'days' && s.segMode !== 'none') ? `<label class="lbl">Each block is (days)</label><input type="number" min="1" max="62" data-ps="segEvery" value="${+s.segEvery || 10}">` : ''}
+    ${s.payMode === 'days' ? '<div class="muted small">Blocks are for monthly pay periods.</div>' : `<div class="chips">${chip('segPreset', 'def', sm, `3 blocks (${pad(s.cycleStart)}, ${pad(((s.cycleStart - 1 + 10) % 30) + 1)}, ${pad(((s.cycleStart - 1 + 20) % 30) + 1)})`)}${chip('segPreset', 's15', sm, `2 blocks (${pad(s.cycleStart)}, ${pad(half)})`)}${chip('segPreset', 's7', sm, 'Weekly blocks')}${chip('segPreset', 'sd', sm, 'Choose start dates')}${chip('segPreset', 'none', sm, 'No blocks')}</div>`}
     ${sm === 'sd' ? `<label class="lbl">Blocks start on these days of the month</label><div class="chips" style="align-items:center">${[s.cycleStart, ...(s.segStarts || []).filter(x => +x !== +s.cycleStart)].map((d, i) => `<span class="chip sm on">${pad(d)}${i ? ` <b data-act="segDel" data-v="${d}" style="margin-left:4px;cursor:pointer">✕</b>` : ''}</span>`).join('')}
       <input type="number" min="1" max="31" id="segAddDay" placeholder="Day" style="width:70px;padding:8px"><button class="chip sm" data-act="segAdd">＋ Add block</button></div>` : ''}
-    <div class="muted small" style="margin-top:6px">Now: ${g.map(x => `${fmtD(x.start)}–${fmtD(x.end)}`).join(' · ')}</div>
+    ${g.length > 1 ? `<div style="margin-top:6px">${g.map(x => `<div class="row between small" style="padding:2px 0"><span>${fmtD(x.start)} – ${fmtD(x.end)}</span><span class="muted">${daysTxt(x)}</span></div>`).join('')}</div>` : ''}
   </div>`;
 }
 function renderSettings() {
@@ -2202,11 +2206,12 @@ document.addEventListener('click', async e => {
     case 'payPreset': { const v = el.dataset.v, S0 = st();
       if (v === 'pm') { S0.payMode = 'month'; S0.cycleStart = 26; S0.cycleEnd = 25; }
       else if (v === 'pmc') S0.payMode = 'month';
-      else { S0.payMode = 'days'; if (v !== 'pc') S0.payDays = { p15: 15, p10: 10, p7: 7, p1: 1 }[v]; if (!S0.payAnchor) S0.payAnchor = dkey(addDays(new Date(), -((new Date().getDate() - 1) % (+S0.payDays || 15)))); if (S0.segMode === 'default' || S0.segMode === 'days') { S0.segMode = 'every'; } if (+S0.segEvery >= +S0.payDays) S0.segMode = 'none'; }
+      else { S0.payMode = 'days'; S0.payDays = v === 'p1' ? 1 : 7; const t = new Date(); S0.payAnchor = dkey(addDays(t, -((t.getDay() - weekStartDay() + 7) % 7))); }
       save(); tick._n = null; renderSettings(); scheduleAll(); return toast('Pay period: ' + rangeLabel(cycleOf(new Date()))); }
     case 'segPreset': { const v = el.dataset.v, S0 = st();
       if (v === 'def') S0.segMode = 'default'; else if (v === 'none') S0.segMode = 'none'; else if (v === 'sd') { S0.segMode = 'days'; if (!(S0.segStarts || []).length) S0.segStarts = [((S0.cycleStart - 1 + 15) % 30) + 1]; }
-      else { S0.segMode = 'every'; if (v !== 'se') S0.segEvery = { s15: 15, s10e: 10, s7: 7 }[v]; }
+      else if (v === 's15') { S0.segMode = 'days'; S0.segStarts = [((S0.cycleStart - 1 + 15) % 30) + 1]; }
+      else { S0.segMode = 'every'; S0.segEvery = 7; }
       save(); tick._n = null; renderSettings(); return; }
     case 'segAdd': { const d = +($('#segAddDay') || {}).value; if (!(d >= 1 && d <= 31)) return toast('Type a day 1–31'); st().segStarts = [...new Set([...(st().segStarts || []), d])]; save(); tick._n = null; return renderSettings(); }
     case 'segDel': { st().segStarts = (st().segStarts || []).filter(x => +x !== +el.dataset.v); save(); tick._n = null; return renderSettings(); }
