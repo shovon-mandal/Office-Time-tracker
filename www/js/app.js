@@ -70,7 +70,7 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 const DEFAULT_SCHEDULE = { 0: ['08:30', '14:30'], 1: ['08:30', '14:30'], 2: ['08:30', '14:30'], 3: ['08:30', '14:30'], 4: ['08:30', '14:30'], 5: ['08:30', '14:30'], 6: ['08:30', '14:30'] };
 const DEFAULTS = {
   settings: {
-    name: '', initial: '', weekend: [1], weeklyHours: 36, cycleStart: 26, cycleEnd: 25, showManFlag: true, payMode: 'month', payDays: 15, payAnchor: '', segMode: 'default', segEvery: 10, segStarts: [],
+    name: '', initial: '', weekend: [1], weeklyHours: 36, cycleStart: 26, cycleEnd: 25, showManFlag: true, timerNotif: true, payMode: 'month', payDays: 15, payAnchor: '', segMode: 'default', segEvery: 10, segStarts: [],
     weekStartMode: 'auto', weekStart: 2, schedule: DEFAULT_SCHEDULE, theme: 'auto', countAll: false, countWeekend: false, countLeave: false, countHoliday: false, leaveCL: 15, leaveML: 10, leaveStart: '12-25',
     notifyClass: true, notifyMins: [5, 2], notifyPunch: true, remMins: 5, invigOn: true, invigNotify: true, classesOn: true, showPct: false, balKind: 'month', targetFromSchedule: false, needHint: true, hintKind: 'seg', nightSummary: true, nightTime: '21:00', dayTargets: {}, progressShow: { today: true, week: true, seg: true, month: true }, contactGroup: 'NUBTK', semester: '', semesterEnd: '',
     autoBackup: true, backupTime: '23:00',
@@ -127,6 +127,26 @@ function save() {
   localStorage.setItem(KEY, JSON.stringify(S));
   clearTimeout(saveTimer);
   saveTimer = setTimeout(mirrorToFile, 1500);
+  clearTimeout(save._n); save._n = setTimeout(syncNative, 300);
+}
+// punch timer in the notification bar + home-screen widget
+function syncNative() {
+  if (!isNative || !NT) return;
+  try {
+    const k = todayKey(), act = S.active && S.active.in ? S.active.in : 0, hk = st().hintKind || 'seg';
+    const need = targetMin(k) > 0 ? Math.round(needTodayMin(hk).need) : 0;
+    const lbl = { today: 'Today', week: 'Week', seg: segLabel(), month: payLabel() }[hk] + ' avg';
+    NT.setTimerState({ activeIn: act, needMin: need, doneMin: act ? 0 : Math.round(workedMin(k)), label: lbl, day: k, showNotif: st().timerNotif !== false }).catch(() => { });
+  } catch { }
+}
+// links from widget / shortcuts / notification: facultyday://punch | note | next | open
+async function handleDeep(url) {
+  const w = String(url || '').replace(/^facultyday:\/\//, '').replace(/\/.*/, '');
+  if (!w) return;
+  closeModal(); homeView = w === 'next' ? 'next' : 'today';
+  if (tab !== 'home') go('home'); else renderHome();
+  if (w === 'punch') { await punch(); }
+  if (w === 'note') { noteOpen = true; renderHome(); }
 }
 // second copy inside the app's private storage (survives WebView cache clears)
 async function mirrorToFile() {
@@ -1098,6 +1118,11 @@ function renderSettings() {
   </div>
   <div class="card"><h3><span>Holiday list ${ib('holidays')}</span><span class="sub">${S.holidays.length} saved</span></h3><button class="btn block" data-act="holidays">📅 Manage holiday list</button></div>
   <div class="card"><h3><span>Permissions</span></h3><p class="muted small" style="margin-top:0">See which permissions are given and allow the missing ones.</p><button class="btn block" data-act="perms">🔐 Check app permissions</button></div>
+  <div class="card"><h3><span>📱 Widget & shortcuts</span></h3>
+    <div class="switch"><span><b>⏱ Timer in notification bar</b><br><span class="muted small">After Punch In, a running timer stays in the notification bar with a Punch out button</span></span><input type="checkbox" data-cnt="timerNotif" ${s.timerNotif !== false ? 'checked' : ''}></div>
+    <div class="grid2" style="margin-top:8px"><button class="btn" data-act="pinWidget">➕ Add widget</button><button class="btn" data-act="pinShortcut">➕ Punch shortcut</button></div>
+    <p class="muted small" style="margin:8px 0 0">Widget: timer + Punch In/Out on your home screen. Or long-press the empty home screen → Widgets → FacultyDay. Long-press the app icon for Punch, Add note and Tomorrow.</p>
+  </div>
   <div class="card"><h3><span>Notifications ${ib('notifications')}</span></h3>
     <div class="switch"><span><b>🌙 Night-before summary</b><br><span class="muted small">One notification with tomorrow's office time, classes, exam duties and reminders</span></span><input type="checkbox" id="sNight" ${s.nightSummary ? 'checked' : ''}></div>
     ${s.nightSummary ? `<div class="row" style="margin-bottom:8px"><span class="grow small"><b>Summary time</b></span><input type="time" id="sNightT" value="${esc(s.nightTime || '21:00')}" style="width:140px"></div>` : ''}
@@ -2056,6 +2081,10 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 15, date: '14 Dec 2026', items: [
+    '⏱ After Punch In, the timer runs in the notification bar (with a Punch out button).',
+    '📱 Home-screen widget: timer + Punch In/Out. Settings → Widget & shortcuts → Add widget.',
+    '👆 Long-press the app icon: Punch, Add note, Tomorrow.'] },
   { id: 14, date: '14 Dec 2026', items: [
     '📝 Note: tap "Add note" right under the Punch button and write — it saves by itself.'] },
   { id: 13, date: '14 Dec 2026', items: [
@@ -2161,7 +2190,7 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('change', e => {
   const el = e.target; if (!el.matches || !el.matches('input[data-cnt]')) return;
-  st()[el.dataset.cnt] = el.checked; save(); render(); scheduleAll();
+  st()[el.dataset.cnt] = el.checked; save(); render(); scheduleAll(); syncNative();
 });
 // initials / sections: always CAPITAL letters while typing
 document.addEventListener('input', e => {
@@ -2176,6 +2205,8 @@ document.addEventListener('click', async e => {
   const el = e.target.closest('[data-act]'); if (!el) return;
   const a = el.dataset.act;
   switch (a) {
+    case 'pinWidget': { if (!isNative || !NT) return toast('Works in the Android app'); const r = await safe(() => NT.pinWidget()); return toast(r && r.ok ? 'Choose where to place the widget' : 'Long-press home screen → Widgets → FacultyDay', 3500); }
+    case 'pinShortcut': { if (!isNative || !NT) return toast('Works in the Android app'); const r = await safe(() => NT.pinShortcut({ id: 'punch', label: 'Punch' })); return toast(r && r.ok ? 'Shortcut added' : 'Long-press the app icon to see shortcuts', 3500); }
     case 'noteEdit': noteOpen = true; return renderHome();
     case 'punch': return punch();
     case 'setStatus': return setStatus(el.dataset.s);
@@ -2354,14 +2385,16 @@ async function boot() {
     await setupChannels();
     if (!firstRun && !S.meta.permsShown) { const ps = await permState(); if (!(ps.notif && ps.exact && ps.battery)) setTimeout(() => { if ($('#modal').classList.contains('hidden')) permissionsScreen(true); }, 1500); else { S.meta.permsShown = true; save(); } }
     if (firstRun) { /* permissions asked after onboarding */ } else scheduleAll();
-    autoBackup(false);
+    autoBackup(false); syncNative();
     if (AppP) {
       AppP.addListener('appStateChange', async s => {
         if (!s.isActive) return;
-        render(); scheduleAll(); autoBackup(false); autoCheckUpdate(false);
+        render(); scheduleAll(); autoBackup(false); autoCheckUpdate(false); syncNative();
         if (waitingInstallPerm && NT) { const c = await safe(() => NT.canInstall()); if (c && c.allowed) { waitingInstallPerm = false; doUpdate(); } }
       });
       if (LN) LN.addListener('localNotificationActionPerformed', a => { if (a && a.notification && +a.notification.id === 40 && S.meta.update) doUpdate(); });
+      AppP.addListener('appUrlOpen', e => handleDeep(e && e.url));
+      safe(() => AppP.getLaunchUrl()).then(r => { if (r && r.url) setTimeout(() => handleDeep(r.url), 700); });
       AppP.addListener('backButton', () => {
         if (!$('#modal').classList.contains('hidden')) return closeModal();
         if (tab !== 'home') return go('home');

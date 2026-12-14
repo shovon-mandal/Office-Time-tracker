@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="punch" android:enabled="true" android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/sc_punch" android:shortcutLongLabel="@string/sc_punch_long">
+        <intent android:action="android.intent.action.VIEW" android:data="facultyday://punch"
+            android:targetPackage="com.shovon.officetracker" android:targetClass="com.shovon.officetracker.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="note" android:enabled="true" android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/sc_note" android:shortcutLongLabel="@string/sc_note">
+        <intent android:action="android.intent.action.VIEW" android:data="facultyday://note"
+            android:targetPackage="com.shovon.officetracker" android:targetClass="com.shovon.officetracker.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="next" android:enabled="true" android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/sc_next" android:shortcutLongLabel="@string/sc_next">
+        <intent android:action="android.intent.action.VIEW" android:data="facultyday://next"
+            android:targetPackage="com.shovon.officetracker" android:targetClass="com.shovon.officetracker.MainActivity" />
+    </shortcut>
+</shortcuts>

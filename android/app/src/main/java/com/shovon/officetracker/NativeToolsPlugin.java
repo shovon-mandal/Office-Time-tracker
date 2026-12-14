@@ -52,6 +52,57 @@ import androidx.core.content.FileProvider;
 )
 public class NativeToolsPlugin extends Plugin {
 
+    // ---------------- Punch timer: notification bar + widget ----------------
+    @PluginMethod
+    public void setTimerState(PluginCall call) {
+        android.content.Context c = getContext();
+        android.content.SharedPreferences.Editor e = TimerStatus.p(c).edit();
+        Long in = call.getLong("activeIn", 0L);
+        e.putLong("activeIn", in == null ? 0 : in);
+        e.putLong("needMin", call.getInt("needMin", 0));
+        e.putLong("doneMin", call.getInt("doneMin", 0));
+        e.putString("label", call.getString("label", ""));
+        e.putString("day", call.getString("day", ""));
+        e.putBoolean("showNotif", call.getBoolean("showNotif", true));
+        e.apply();
+        TimerStatus.refresh(c);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void pinWidget(PluginCall call) {
+        JSObject r = new JSObject();
+        try {
+            android.appwidget.AppWidgetManager am = android.appwidget.AppWidgetManager.getInstance(getContext());
+            if (Build.VERSION.SDK_INT >= 26 && am.isRequestPinAppWidgetSupported()) {
+                am.requestPinAppWidget(new android.content.ComponentName(getContext(), PunchWidget.class), null, null);
+                r.put("ok", true);
+            } else r.put("ok", false);
+        } catch (Exception ex) { r.put("ok", false); r.put("error", ex.getMessage()); }
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void pinShortcut(PluginCall call) {
+        JSObject r = new JSObject();
+        try {
+            String id = call.getString("id", "punch"), label = call.getString("label", "Punch");
+            if (Build.VERSION.SDK_INT >= 26) {
+                android.content.pm.ShortcutManager sm = getContext().getSystemService(android.content.pm.ShortcutManager.class);
+                if (sm != null && sm.isRequestPinShortcutSupported()) {
+                    Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("facultyday://" + id));
+                    i.setClassName(getContext(), "com.shovon.officetracker.MainActivity");
+                    android.content.pm.ShortcutInfo info = new android.content.pm.ShortcutInfo.Builder(getContext(), "pin_" + id)
+                        .setShortLabel(label).setIcon(android.graphics.drawable.Icon.createWithResource(getContext(), R.mipmap.ic_launcher)).setIntent(i).build();
+                    sm.requestPinShortcut(info, null);
+                    r.put("ok", true); call.resolve(r); return;
+                }
+            }
+            r.put("ok", false);
+        } catch (Exception ex) { r.put("ok", false); r.put("error", ex.getMessage()); }
+        call.resolve(r);
+    }
+
     // ---------------- Dialer ----------------
     @PluginMethod
     public void dial(PluginCall call) {

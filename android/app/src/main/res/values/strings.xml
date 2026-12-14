@@ -4,4 +4,9 @@
     <string name="title_activity_main">FacultyDay</string>
     <string name="package_name">com.shovon.officetracker</string>
     <string name="custom_url_scheme">com.shovon.officetracker</string>
+    <string name="widget_desc">Punch in / out and see your timer</string>
+    <string name="sc_punch">Punch</string>
+    <string name="sc_punch_long">Punch in / out</string>
+    <string name="sc_note">Add note</string>
+    <string name="sc_next">Tomorrow</string>
 </resources>
