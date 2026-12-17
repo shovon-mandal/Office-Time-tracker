@@ -365,3 +365,16 @@ html[data-fs=l] #app, html[data-fs=l] #modal { zoom: 1.12; }
 #balCard .stats .stat { padding: 10px 8px; }
 .nextbig .pill { font-size: 12px; padding: 4px 9px; max-width: 46%; white-space: normal !important; text-align: center; }
 .nextbig .grow { min-width: 0; }
+/* bigger, nicer timer ring */
+.punch .ring-wrap { width: min(78vw, 290px); height: min(78vw, 290px); margin: 10px auto 6px; }
+.punch .ring-wrap svg { overflow: visible; }
+.ring-disc { fill: color-mix(in srgb, var(--primary) 6%, transparent); }
+.ring-bg { stroke: color-mix(in srgb, var(--line) 85%, transparent); }
+.ring-fg { stroke: url(#rgGo); filter: drop-shadow(0 0 3px color-mix(in srgb, var(--primary) 55%, transparent)); }
+.ring-fg.over { stroke: url(#rgOk); filter: drop-shadow(0 0 3px color-mix(in srgb, var(--ok) 55%, transparent)); }
+.punch .clock { font-size: clamp(38px, 12vw, 48px); letter-spacing: -1px; line-height: 1.05; }
+.punch .clock-sub { font-size: 13.5px; margin-top: 2px; }
+.ring-pct { font-size: 12px; font-weight: 700; color: var(--muted); letter-spacing: .3px; text-transform: uppercase; margin-bottom: 4px; min-height: 14px; }
+.punch .ringleft { font-size: 14px; max-width: 230px; white-space: nowrap; margin-top: 8px; padding: 4px 12px; border-radius: 999px; background: color-mix(in srgb, currentColor 0%, var(--line)); }
+.punch .ringleft:has(#dlLeft:empty) { display: none; }
+.punch { background: radial-gradient(120% 70% at 50% 0%, color-mix(in srgb, var(--primary) 8%, var(--card)) 0%, var(--card) 60%); }

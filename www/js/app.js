@@ -611,9 +611,10 @@ function renderHome() {
   <div class="card punch" style="position:relative">
     <div class="topline"><span class="tl-st ${status}">${{ work: '🏢', cl: '🏖', ml: '🩺', ol: '📝', holiday: '🎉', weekend: '😊' }[status] || ''} <b>${TYPE_LABEL[status]}${reasonOf(k) ? ' · ' + esc(reasonOf(k)) : ''}${rec.present && status !== 'work' ? ' · Present' : ''}</b></span>${sch[0] ? `<span class="tl-dot">·</span><span>Office ${m12(t2m(sch[0]))} – ${m12(t2m(sch[1]))}${schedMin(now.getDay()) ? ' · ' + hm(schedMin(now.getDay())) : ''}</span>` : ''}<span class="tl-i">${ib('punch')}</span></div>
     <div class="ring-wrap">
-      <svg viewBox="0 0 120 120"><circle class="ring-bg" cx="60" cy="60" r="52" fill="none" stroke-width="9"/>
-      <circle id="ring" class="ring-fg" cx="60" cy="60" r="52" fill="none" stroke-width="9" stroke-dasharray="326.7" stroke-dashoffset="326.7"/></svg>
-      <div class="ring-center"><div class="clock" id="clk">00:00:00</div><div class="clock-sub" id="clkSub">today</div><div class="delta" id="dlt"></div>
+      <svg viewBox="0 0 120 120"><defs><linearGradient id="rgGo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#60a5fa"/><stop offset="1" stop-color="#a78bfa"/></linearGradient><linearGradient id="rgOk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#34d399"/><stop offset="1" stop-color="#22c55e"/></linearGradient></defs>
+      <circle class="ring-disc" cx="60" cy="60" r="46"/><circle class="ring-bg" cx="60" cy="60" r="52" fill="none" stroke-width="7"/>
+      <circle id="ring" class="ring-fg" cx="60" cy="60" r="52" fill="none" stroke-width="7" stroke-dasharray="326.7" stroke-dashoffset="326.7"/></svg>
+      <div class="ring-center"><div class="ring-pct" id="ringPct"></div><div class="clock" id="clk">00:00:00</div><div class="clock-sub" id="clkSub">today</div><div class="delta" id="dlt"></div>
         <div class="ringleft" id="dlLeftBox"><span id="dlLeftLbl"></span> <b id="dlLeft"></b></div></div>
     </div>
     <div class="muted small" id="finishAt" style="margin:-4px 0 10px"></div><div class="small" id="myTime"></div>
@@ -710,6 +711,7 @@ function tick(full) {
   }
   const ring = $('#ring'); const p = realT && tgt > 0 ? Math.min(1, w / tgt) : 1;
   ring.style.strokeDashoffset = (326.7 * (1 - p)).toFixed(1); ring.classList.toggle('over', diff >= 0);
+  const rp = $('#ringPct'); if (rp) rp.textContent = realT && tgt > 0 ? `${Math.min(999, Math.round((w / tgt) * 100))}% of today` : '';
   $('#finishAt').textContent = !realT ? '' : `Need ${hm(tgt)} today (${{ today: 'Today', week: 'Week', seg: segLabel(), month: payLabel() }[hk] || segLabel()} avg)${S.active && diff < 0 ? ` · complete at ${ts12(now.getTime() + (-diff) * 60000)}` : ''}`;
   // progress (refresh every 30s or on full render)
   if (full || !tick._p || Date.now() - tick._p > 30000) {
@@ -2556,7 +2558,8 @@ const CHANGELOG = [
     '✨ Calmer Today page — nothing removed: done and left are inside the timer ring; status, note and punch time are small buttons under Punch.',
     '📋 "Next up" shows your next class/duty; tap Today or Upcoming for the full lists.',
     '⚖️ "Hours" = Balance + Progress in one card with one Today / Week / 10 days / Month switch; "Show all periods" opens every bar.',
-    '🔝 "Next day →" moved to the top bar; Help is a small ? button.'] },
+    '🔝 "Next day →" moved to the top bar; Help is a small ? button.',
+    '⭕ Bigger, nicer timer ring with a colour glow and "% of today" on top.'] },
   { id: 24, ver: '1.1.11', date: '17 Dec 2026', items: [
     '🆕 What\'s new now shows exactly what changed since the version you had — if you skipped versions, you see all of them together.'] },
   { id: 23, ver: '1.1.0 – 1.1.10', date: '17 Dec 2026', items: [
