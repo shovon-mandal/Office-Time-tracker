@@ -528,7 +528,7 @@ const czSlug = t => String(t || '').replace(/[^a-zA-Z ]/g, '').trim().toLowerCas
 function applyCollapse() {
   const cz = st().cz || (st().cz = {}), base = tab === 'report' ? 'history' : tab;
   $$('#view > .card').forEach(c => {
-    const h = c.querySelector(':scope > h3'); if (!h) return;
+    const h = c.querySelector(':scope > h3'); if (!h || c.dataset.nocz) return;
     const sp = h.querySelector('span'), id = c.dataset.cz || (base + ':' + czSlug(sp ? sp.textContent : h.textContent)); c.dataset.cz = id;
     c.classList.add('cz'); const def = base === 'settings' ? false : true;
     c.classList.toggle('closed', !(id in cz ? cz[id] : def));
@@ -618,6 +618,7 @@ function renderHome() {
     ${S.active && dkey(new Date(S.active.in)) !== k ? `<div class="banner" style="margin:0 0 8px">⚠️ You did not punch out on <b>${fmtD(new Date(S.active.in))}</b>. Tap the button to set that day's punch-out time.</div>` : ''}
     ${rec.out && !S.active ? '' : `<button class="btn punch-btn ${S.active ? 'bad' : 'ok'}" data-act="punch" id="punchBtn">${S.active && dkey(new Date(S.active.in)) !== k ? '✎  Fix missed punch out' : S.active ? '■  Punch Out' : '▶  Punch In'}</button>`}
     ${status !== 'work' && rec.present && !rec.in && !S.active ? '<button class="btn sm ghost" data-act="notPresent" style="margin-top:6px">Undo — not working today</button>' : ''}`}
+    ${['cl', 'ml', 'ol'].includes(status) || (status !== 'work' && (rec.present || rec.in || S.active)) ? `<button class="btn sm block" data-act="photos" data-k="${k}" style="margin-top:8px">📎 ${['cl', 'ml', 'ol'].includes(status) ? 'Leave form' : 'Office notice'} photo${photosOf(k).length ? ` · ${photosOf(k).length} saved` : ' (optional)'}</button>` : ''}
     ${rec.in || S.active ? `<div class="row between" style="margin-top:10px;text-align:left">
       <div class="small">${rec.out && !S.active ? '<div class="ok-t">✅ Punched out</div>' : ''}<div>In: <b>${ts12(S.active ? S.active.in : rec.in)}</b></div><div>Out: <b>${rec.out && !S.active ? ts12(rec.out) : '—'}</b></div></div>
       <div class="row" style="gap:6px;flex:0 0 auto">${rec.out && !S.active ? '<button class="btn sm punch-mini" data-act="punch" id="punchBtn">↻ Punch Out</button>' : ''}<button class="btn sm" data-act="editDay" data-k="${k}">✎ Edit</button></div></div>${S.active ? '' : outHistoryHTML(rec)}` : ''}
@@ -805,7 +806,7 @@ function renderHistory() {
     const fut = d.key > tk;
     const cls = [d.type !== 'work' ? d.type : '', d.key === tk ? 'today' : '', fut ? 'future' : '', d.type === 'work' && !fut && d.key !== tk ? (d.worked >= d.target ? 'good' : 'short') : ''].join(' ');
     cells.push(`<button class="d ${cls}" data-act="editDay" data-k="${d.key}"><span class="n">${d.date.getDate()}</span>
-      <span class="h">${d.worked > 0 ? hmc(d.worked) : ''}</span><span class="t">${d.type === 'weekend' ? '<span style="font-size:15px;line-height:1">😊</span><br>Weekend' : d.type !== 'work' ? TYPE_SHORT[d.type] : (d.rec && d.rec.note ? '✎' : '')}</span></button>`);
+      <span class="h">${d.worked > 0 ? hmc(d.worked) : ''}</span><span class="t">${d.type === 'weekend' ? '<span style="font-size:15px;line-height:1">😊</span><br>Weekend' : d.type !== 'work' ? TYPE_SHORT[d.type] : (d.rec && d.rec.note ? '✎' : '')}${d.rec && d.rec.photos && d.rec.photos.length ? '📎' : ''}</span></button>`);
   }
   view.innerHTML = `
   <div class="card">
@@ -849,10 +850,12 @@ function editDay(k) {
     <label class="lbl">Target for this day (h:mm) — leave empty for default ${hm(weekdayTarget(d.getDay()))}</label><input ${DUR_ATTR} id="edTarget" value="${vTarget}" placeholder="${(weekdayTarget(d.getDay()) / 60).toFixed(2).replace(/\.?0+$/, '')}">
     ${vIn || vOut ? '<button class="btn sm" id="edClear" style="margin-top:8px">Clear time</button>' : ''}
     <label class="lbl">Note</label><textarea id="edNote">${esc(note)}</textarea>
+    <button class="btn sm block" id="edPhotos" style="margin-top:8px">📎 Leave form / notice photo${photosOf(k).length ? ` (${photosOf(k).length})` : ' — optional'}</button>
     <div class="grid2" style="margin-top:14px"><button class="btn" id="edCancel">Cancel</button><button class="btn primary" id="edSave">Save</button></div>`);
     $$('#sheet [data-st]').forEach(b => b.onclick = () => { collect(); status = b.dataset.st; draw(); });
     if ($('#edClear')) $('#edClear').onclick = () => { collect(); vIn = ''; vOut = ''; draw(); };
     $('#edCancel').onclick = closeModal;
+    $('#edPhotos').onclick = () => { collect(); photosModal(k, draw); };
     $('#edSave').onclick = async () => {
       collect();
       const base = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
@@ -880,7 +883,7 @@ function editDay(k) {
         if (nOut) rec.out = nOut; else { delete rec.out; rec.outs = []; }
         if (nIn && nIn !== origIn) rec.ins = [...(rec.ins || []), { at: nIn, type: 'edit', when: Date.now() }];
       }
-      if (!rec.in && !rec.out && rec.status === 'auto' && !rec.note && !rec.reason && rec.target == null) delete S.days[k];
+      if (!rec.in && !rec.out && rec.status === 'auto' && !rec.note && !rec.reason && rec.target == null && !(rec.photos && rec.photos.length)) delete S.days[k];
       save(); closeModal(); render(); scheduleAll(); toast('Saved ✓');
     };
   };
@@ -951,7 +954,7 @@ function reportHTML() {
     ${sum.days.map(d => {
     const ses = d.rec && d.rec.in ? `${ts12(d.rec.in)}–${d.rec.out ? ts12(d.rec.out) : (S.active && d.key === dkey(new Date(S.active.in)) ? 'running' : '?')}` : '';
     const tag = d.type !== 'work' ? `<span class="pill ${d.type}">${TYPE_LABEL[d.type]}</span> ` : '';
-    return `<tr data-act="editDay" data-k="${d.key}"><td><b>${DOW[d.date.getDay()]} ${fmtD(d.date)}</b>${reasonOf(d.key) || (d.rec && d.rec.note) ? `<div class="muted small">${esc(reasonOf(d.key))}${reasonOf(d.key) && d.rec && d.rec.note ? ' · ' : ''}${esc((d.rec && d.rec.note) || '')}</div>` : ''}</td>
+    return `<tr data-act="editDay" data-k="${d.key}"><td><b>${DOW[d.date.getDay()]} ${fmtD(d.date)}</b>${d.rec && d.rec.photos && d.rec.photos.length ? ' 📎' : ''}${reasonOf(d.key) || (d.rec && d.rec.note) ? `<div class="muted small">${esc(reasonOf(d.key))}${reasonOf(d.key) && d.rec && d.rec.note ? ' · ' : ''}${esc((d.rec && d.rec.note) || '')}</div>` : ''}</td>
       <td>${tag}${ses || (d.type === 'work' && d.key < todayKey() ? '<span class="muted">—</span>' : '')}</td><td class="r">${d.credit ? hm(d.credit) : ''}</td></tr>`;
   }).join('')}
     </tbody></table>
@@ -1365,7 +1368,7 @@ function renderSettings() {
     <p class="muted small" style="margin-top:0">Copies a short message with the download link, then opens share (WhatsApp, Messenger…).</p>
     <button class="btn primary block" data-act="shareApp">📤 Copy & share app link</button>
   </div>
-  <div class="card"><h3><span>App ${ib('app')}</span></h3>
+  <div class="card" data-nocz="1"><h3><span>App ${ib('app')}</span></h3>
     <div class="welcomebox" style="margin-bottom:10px"><div>📴 <b>Works fully offline, only on this phone.</b></div><div>🔒 Your data is stored only on this phone. Keep the backup file safe to move it to a new phone.</div></div>
     <p class="muted small">New versions are built automatically from the GitHub repo. Updating keeps your data.</p>
   </div>
@@ -2138,6 +2141,78 @@ async function dutyCalAdd() {
   catch (e) { toast(e.message || 'Calendar error', 4000); }
 }
 
+// ---------------- Evidence photos (leave form / office notice) ----------------
+// Photos live in one file on the phone (ott-photos.json in app storage) and go into every backup file,
+// so restoring the backup on a new phone brings them back.
+const PH_FILE = 'ott-photos.json', PH_WEB = 'ott_photos_v1';
+let PH = null;
+async function phLoad() {
+  if (PH) return PH;
+  try {
+    if (isNative && FS) { const r = await FS.readFile({ path: PH_FILE, directory: 'DATA', encoding: 'utf8' }); PH = JSON.parse(r.data || '{}'); }
+    else PH = JSON.parse(localStorage.getItem(PH_WEB) || '{}');
+  } catch { PH = {}; }
+  return PH;
+}
+async function phSave() {
+  const txt = JSON.stringify(PH || {});
+  if (isNative && FS) await FS.writeFile({ path: PH_FILE, data: txt, directory: 'DATA', encoding: 'utf8' });
+  else { try { localStorage.setItem(PH_WEB, txt); } catch { toast('Browser storage full — photo not kept'); } }
+}
+const photosOf = k => (S.days[k] && S.days[k].photos) || [];
+// shrink to max 1400 px JPEG (~100–250 KB) so backups stay small
+function shrinkImage(file) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => { const m = 1400, sc = Math.min(1, m / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', 0.72)); };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('Could not read this image')); };
+    img.src = url;
+  });
+}
+function pickImage(camera) {
+  return new Promise(res => {
+    const fp = document.createElement('input'); fp.type = 'file'; fp.accept = 'image/*'; if (camera) fp.setAttribute('capture', 'environment');
+    fp.style.display = 'none'; document.body.appendChild(fp);
+    fp.onchange = () => { res(fp.files[0] || null); fp.remove(); }; fp.click();
+  });
+}
+const phKindOf = k => { const t = dayType(k), r = S.days[k] || {}; return ['cl', 'ml', 'ol'].includes(t) ? 'Leave form' : (t !== 'work' && (r.present || r.in)) ? 'Office notice' : t === 'holiday' ? 'Holiday notice' : 'Photo'; };
+async function addPhoto(k, camera, back) {
+  const f = await pickImage(camera); if (!f) return photosModal(k, back);
+  let data; try { data = await shrinkImage(f); } catch (e) { toast(e.message); return photosModal(k, back); }
+  await phLoad(); const id = uid(); PH[id] = data; await phSave();
+  const r = dayRec(k); r.photos = [...(r.photos || []), { id, kind: phKindOf(k), at: Date.now() }]; save();
+  toast('📎 Photo saved'); photosModal(k, back);
+}
+async function photosModal(k, back) {
+  await phLoad();
+  const list = photosOf(k), kind = phKindOf(k), first = !S.meta.photoInfoSeen;
+  openModal(`<h2>📎 ${esc(kind)} photos</h2><div class="muted small">${fmtDL(pkey(k))} · optional</div>
+    ${first ? `<div class="banner" style="margin:10px 0;text-align:left"><b>Keep evidence (optional).</b> If you want to store your <b>leave form</b> or the <b>office notice</b> (for working on an off day), take a photo or pick one from the gallery.<br><span class="small">Android asks for <b>camera</b> / <b>photos</b> access only when you tap a button below. Photos stay on this phone and are saved inside your <b>backup file</b> — restore it on a new phone and they come back.</span></div>` : ''}
+    ${list.length ? `<div class="phgrid">${list.map(p => `<button class="phthumb" data-ph="${p.id}"><img src="${PH[p.id] || ''}" alt=""><span>${esc(p.kind || 'Photo')} · ${new Date(p.at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}</span></button>`).join('')}</div>` : '<div class="empty" style="padding:12px">No photo yet</div>'}
+    <div class="grid2" style="margin-top:10px"><button class="btn primary" id="phCam">📷 Take photo</button><button class="btn" id="phGal">🖼 From gallery</button></div>
+    <button class="btn ghost block" id="phBack" style="margin-top:8px">${back ? '← Back' : 'Close'}</button>`);
+  const seen = () => { if (!S.meta.photoInfoSeen) { S.meta.photoInfoSeen = true; save(); } };
+  $('#phCam').onclick = () => { seen(); addPhoto(k, true, back); };
+  $('#phGal').onclick = () => { seen(); addPhoto(k, false, back); };
+  $('#phBack').onclick = () => { if (back) return back(); closeModal(); render(); };
+  $$('#sheet [data-ph]').forEach(b => b.onclick = () => photoView(k, b.dataset.ph, back));
+}
+function photoView(k, id, back) {
+  const p = photosOf(k).find(x => x.id === id); if (!p) return photosModal(k, back);
+  openModal(`<h2>${esc(p.kind || 'Photo')}</h2><div class="muted small">${fmtDL(pkey(k))} · added ${new Date(p.at).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</div>
+    <img src="${PH[id] || ''}" style="width:100%;border-radius:12px;margin-top:10px" alt="">
+    <div class="grid2" style="margin-top:10px"><button class="btn" id="pvShare">📤 Share / save</button><button class="btn bad" id="pvDel">🗑 Delete</button></div>
+    <button class="btn ghost block" id="pvBack" style="margin-top:8px">← Back</button>`);
+  $('#pvBack').onclick = () => photosModal(k, back);
+  $('#pvShare').onclick = () => shareBinary(`${(p.kind || 'Photo').replace(/\s+/g, '-')}-${k}.jpg`, (PH[id] || '').split(',')[1] || '', 'image/jpeg');
+  $('#pvDel').onclick = async () => {
+    if (!(await confirmBox('Delete photo?', 'This photo will be removed from the app (and from future backups).', 'Delete', true))) return photoView(k, id, back);
+    const r = dayRec(k); r.photos = (r.photos || []).filter(x => x.id !== id); if (!r.photos.length) delete r.photos; save();
+    delete PH[id]; await phSave(); toast('Deleted'); photosModal(k, back);
+  };
+}
+
 // ---------------- Personal PDF (class routine / exam duties) ----------------
 let pdfLibs = null;
 async function loadPdfMaker() {
@@ -2219,8 +2294,36 @@ async function makePersonalPdf(which) {
   fit: for (const compact of [false, true]) for (let fs = compact ? 7 : 10; fs >= (compact ? 3 : 6); fs -= 0.5) { doc = build(fs, compact); if (doc.internal.getNumberOfPages() === 1) break fit; }
   while (doc.internal.getNumberOfPages() > 1) doc.deletePage(doc.internal.getNumberOfPages());
   const ini = (st().initial || 'my').replace(/[^A-Za-z0-9]/g, '');
-  const name = which === 'r' ? `Class-Routine-${ini}.pdf` : `Exam-Duties-${ini}.pdf`;
-  await shareBinary(name, doc.output('datauristring').split(',')[1], 'application/pdf');
+  const base = which === 'r' ? `Class-Routine-${ini}` : `Exam-Duties-${ini}`;
+  pdfViewer(doc.output('datauristring').split(',')[1], base, which === 'r' ? 'Class routine' : 'Exam duties');
+}
+// "Downloaded-17-Dec-2026-11-34-05-PM" — the moment Download is tapped
+function dlStamp(d = new Date()) { const h = d.getHours(), h12 = h % 12 || 12; return `Downloaded-${pad(d.getDate())}-${MON[d.getMonth()]}-${d.getFullYear()}-${pad(h12)}-${pad(d.getMinutes())}-${pad(d.getSeconds())}-${h < 12 ? 'AM' : 'PM'}`; }
+// show the PDF inside the app first; a big "Download now" saves it
+async function pdfViewer(b64, base, title) {
+  openModal(`<div class="row between" style="align-items:center"><h2 style="margin:0">📄 ${esc(title)}</h2><button class="btn sm ghost" id="pvX">✕</button></div>
+    <button class="btn primary block dlnow" id="pvDl">⬇ Download now</button>
+    <div id="pvPages" class="pdfview"><div class="muted small" style="padding:20px;text-align:center">Loading preview…</div></div>
+    <div class="grid2" style="margin-top:10px"><button class="btn" id="pvSh">📤 Share</button><button class="btn" id="pvClose">Close</button></div>`);
+  $('#pvX').onclick = $('#pvClose').onclick = closeModal;
+  const nameNow = () => `${base}-${dlStamp()}.pdf`;
+  $('#pvDl').onclick = async () => {
+    const name = nameNow();
+    if (isNative && NT && NT.saveToDownloads) {
+      try { const r = await NT.saveToDownloads({ name, data: b64, mime: 'application/pdf' }); toast(`⬇ Saved: ${r.where}`, 4500); return; } catch (e) { /* old Android: use share */ }
+    }
+    shareBinary(name, b64, 'application/pdf');
+  };
+  $('#pvSh').onclick = () => shareBinary(nameNow(), b64, 'application/pdf');
+  try {
+    const pj = await loadPdfJs(), bin = atob(b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const pdf = await pj.getDocument({ data: u8 }).promise, box = $('#pvPages'); if (!box) return; box.innerHTML = '';
+    for (let n = 1; n <= pdf.numPages; n++) {
+      const pg = await pdf.getPage(n), vp0 = pg.getViewport({ scale: 1 }), w = Math.max(320, box.clientWidth || 360), sc = (w / vp0.width) * Math.min(2.5, window.devicePixelRatio || 2), vp = pg.getViewport({ scale: sc });
+      const cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height; box.appendChild(cv);
+      await pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+    }
+  } catch (e) { const box = $('#pvPages'); if (box) box.innerHTML = `<div class="muted small" style="padding:16px">Preview not available — tap Download now.</div>`; }
 }
 async function shareBinary(name, b64, mime) {
   if (isNative && FS && ShareP) {
@@ -2235,7 +2338,7 @@ async function shareBinary(name, b64, mime) {
 }
 
 // ---------------- Backup ----------------
-function backupJSON() { return JSON.stringify({ app: 'office-time-tracker', format: 1, exportedAt: new Date().toISOString(), data: S }, null, 1); }
+async function backupJSON() { const ph = await phLoad(); return JSON.stringify({ app: 'office-time-tracker', format: 1, exportedAt: new Date().toISOString(), data: S, photos: Object.keys(ph).length ? ph : undefined }, null, 1); }
 async function shareFile(name, text, mime = 'application/json') {
   if (isNative && FS && ShareP) {
     try {
@@ -2249,7 +2352,7 @@ async function shareFile(name, text, mime = 'application/json') {
 async function backupNow() {
   const name = `FacultyDay-backup-${dkey(new Date())}.json`;
   if (isNative && NT) { await mirrorToFile(); const r = await safe(() => NT.backupToDocuments()); if (r) toast('Saved to ' + r.where, 3500); configureBackup(); }
-  await shareFile('FacultyDay-backup.json', backupJSON());
+  await shareFile('FacultyDay-backup.json', await backupJSON());
 }
 async function configureBackup() {
   if (!isNative || !NT) return null;
@@ -2273,7 +2376,9 @@ async function restore() {
   if (!data || !data.settings) return toast('This is not an FacultyDay backup');
   const nDays = Object.keys(data.days || {}).length;
   if (!(await confirmBox('Restore backup?', `${nDays} days, ${(data.classes || []).length} classes. Current data will be replaced.`, 'Restore', true))) return;
-  S = normalize(data); save(); applyTheme(); go('home'); scheduleAll(); toast('Restored ✓');
+  S = normalize(data); save();
+  if (obj && obj.photos && typeof obj.photos === 'object') { PH = obj.photos; await phSave(); }
+  applyTheme(); go('home'); scheduleAll(); toast(`Restored ✓${obj && obj.photos ? ` · ${Object.keys(obj.photos).length} photos` : ''}`);
 }
 
 // ---------------- Notifications ----------------
@@ -2415,6 +2520,9 @@ async function permissionsScreen(first) {
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
   { id: 23, date: '17 Dec 2026', items: [
+    '👀 PDF opens as a preview first; big "Download now" saves it to Download/FacultyDay with the date and time in the name (e.g. …-Downloaded-17-Dec-2026-11-34-05-PM.pdf).',
+    '📴 Settings → App (works offline, data only on this phone) is always shown, never folded.',
+    '📎 Optional photo of your leave form or the office notice (off-day work): take it with the camera or pick from the gallery. Saved on the phone and inside your backup file.',
     '⚖️ Balance: "Needed per day" now follows the chosen period (e.g. 5h 34m per day for the 10 days block, or per day this month).',
     '🛠 Fixed: Download PDF said "Could not load vendor/jspdf" in the app.',
     '🔄 "Check for update" is always open at the top of Settings, with version, last check and Auto update.',
@@ -2632,6 +2740,7 @@ document.addEventListener('click', async e => {
       return toast(`Today marked as ${TYPE_LABEL[dayType(k)]}`);
     }
     case 'editDay': return editDay(el.dataset.k);
+    case 'photos': return photosModal(el.dataset.k);
     case 'histPrev': histAnchor = addDays(cycleOf(histAnchor).start, -1); return renderHistory();
     case 'histNext': histAnchor = addDays(cycleOf(histAnchor).end, 1); return renderHistory();
     case 'repKind': rep = { kind: el.dataset.k, ...periodContaining(el.dataset.k, rep.start && rep.kind !== 'custom' ? rep.start : new Date()) }; return renderReport();

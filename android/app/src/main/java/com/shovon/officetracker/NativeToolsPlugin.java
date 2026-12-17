@@ -272,6 +272,46 @@ public class NativeToolsPlugin extends Plugin {
         }
     }
 
+    // Save a file (base64) into Downloads/FacultyDay — used for PDFs
+    @PluginMethod
+    public void saveToDownloads(final PluginCall call) {
+        final String name = call.getString("name", "file.pdf");
+        final String mime = call.getString("mime", "application/pdf");
+        final String b64 = call.getString("data", "");
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    byte[] bytes = android.util.Base64.decode(b64, android.util.Base64.DEFAULT);
+                    String where;
+                    if (Build.VERSION.SDK_INT >= 29) {
+                        ContentValues v = new ContentValues();
+                        v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name);
+                        v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mime);
+                        v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS + "/FacultyDay/");
+                        Uri uri = getContext().getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                        if (uri == null) throw new Exception("Could not create the file");
+                        java.io.OutputStream os = getContext().getContentResolver().openOutputStream(uri);
+                        os.write(bytes); os.close();
+                        where = "Download/FacultyDay/" + name;
+                    } else {
+                        java.io.File dir = new java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), "FacultyDay");
+                        if (!dir.exists()) dir.mkdirs();
+                        java.io.File f = new java.io.File(dir, name);
+                        java.io.FileOutputStream fo = new java.io.FileOutputStream(f);
+                        fo.write(bytes); fo.close();
+                        where = "Download/FacultyDay/" + name;
+                    }
+                    JSObject r = new JSObject();
+                    r.put("where", where);
+                    call.resolve(r);
+                } catch (Exception e) {
+                    call.reject(String.valueOf(e.getMessage()));
+                }
+            }
+        }).start();
+    }
+
     @PluginMethod
     public void setAutoUpdate(PluginCall call) {
         AutoUpdate.setEnabled(getContext().getApplicationContext(), call.getBoolean("on", true));

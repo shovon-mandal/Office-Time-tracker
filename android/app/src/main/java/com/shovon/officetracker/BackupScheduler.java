@@ -77,7 +77,18 @@ public class BackupScheduler {
         String data = bo.toString("UTF-8").trim();
         if (data.isEmpty()) throw new Exception("No data to back up yet");
         String now = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ", Locale.US).format(new Date());
-        String json = "{\"app\":\"office-time-tracker\",\"format\":1,\"exportedAt\":\"" + now + "\",\"auto\":true,\"data\":" + data + "}";
+        // evidence photos (leave form / notice) are kept in ott-photos.json — put them in the backup too
+        String photos = "";
+        File pf = new File(c.getFilesDir(), "ott-photos.json");
+        if (pf.exists() && pf.length() > 2) {
+            FileInputStream pin = new FileInputStream(pf);
+            ByteArrayOutputStream pbo = new ByteArrayOutputStream();
+            while ((n = pin.read(buf)) > 0) pbo.write(buf, 0, n);
+            pin.close();
+            String pj = pbo.toString("UTF-8").trim();
+            if (pj.startsWith("{") && pj.length() > 2) photos = ",\"photos\":" + pj;
+        }
+        String json = "{\"app\":\"office-time-tracker\",\"format\":1,\"exportedAt\":\"" + now + "\",\"auto\":true,\"data\":" + data + photos + "}";
         byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
         String name = "FacultyDay-backup.json"; // always the same file — overwritten every time
         String where;
