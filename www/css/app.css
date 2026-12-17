@@ -328,3 +328,40 @@ html[data-fs=l] #app, html[data-fs=l] #modal { zoom: 1.12; }
 .pdfview canvas { width: 100%; height: auto; display: block; background: #fff; border-radius: 4px; box-shadow: 0 1px 4px rgba(0,0,0,.2); }
 .pdfview canvas + canvas { margin-top: 6px; }
 .dlnow { margin-top: 10px; padding: 14px; font-size: 17px; }
+
+/* ---- Today: calmer layout (v1.1.12) ---- */
+.helpbtn { width: 38px; height: 38px; padding: 0; border-radius: 50%; font-size: 18px; display: inline-flex; align-items: center; justify-content: center; }
+#tbExtra { display: inline-flex; margin-right: 8px; }
+.tbnav { border: 1px solid var(--line); background: transparent; color: var(--text); font: inherit; font-size: 13px; font-weight: 600; border-radius: 999px; padding: 7px 12px; white-space: nowrap; }
+.topline { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 6px; font-size: 13px; color: var(--muted); padding: 0 24px; }
+.topline b { color: var(--text); }
+.topline .tl-i { position: absolute; right: 12px; top: 12px; }
+.ring-wrap { margin: 8px auto 6px; }
+.ringleft { font-size: 13px; margin-top: 4px; font-variant-numeric: tabular-nums; max-width: 150px; text-align: center; line-height: 1.3; }
+.ringleft b { font-weight: 800; }
+.ringleft.minus b { color: var(--warn); } .ringleft.plus b { color: var(--ok); }
+.ringleft:empty, .ringleft:has(#dlLeft:empty) { display: none; }
+.doneRow { margin-top: 2px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; }
+.actrow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; justify-content: center; }
+.pillbtn, .stsel.pillsel { flex: 0 0 auto; border: 1px solid var(--line); background: transparent; color: var(--text); font: inherit; font-size: 13.5px; font-weight: 600; border-radius: 999px; padding: 8px 12px; white-space: nowrap; }
+.stsel.pillsel { max-width: 62%; padding-right: 8px; }
+.pillbtn.on { border-color: var(--primary); color: var(--primary); }
+.leaveline { text-align: center; margin-top: 6px; }
+.nextbig { padding: 2px 0 8px; border-bottom: none; }
+.nextbig .avatar { width: 44px; height: 44px; font-size: 21px; }
+.nextbig .grow b { font-size: 15.5px; }
+.nu-links { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.linkbtn { border: 0; background: transparent; color: var(--primary); font: inherit; font-size: 13px; font-weight: 600; padding: 4px 0; }
+.nu-body { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 6px; }
+.seg4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 4px; background: var(--line); padding: 3px; border-radius: 12px; margin: 0 0 12px; }
+.seg4 button { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 13px; padding: 7px 0; border-radius: 9px; }
+.seg4 button.on { background: var(--card); color: var(--text); font-weight: 700; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+.stsel.pillsel { flex: 0 1 auto; width: auto; max-width: 48%; field-sizing: content; }
+.actrow { flex-wrap: wrap; justify-content: center; }
+.actrow > * { flex-shrink: 0; }
+.actrow .stsel.pillsel { max-width: 100%; }
+#balCard .stats .v { font-size: 18px; white-space: nowrap; }
+#balCard .stats .k { font-size: 11.5px; }
+#balCard .stats .stat { padding: 10px 8px; }
+.nextbig .pill { font-size: 12px; padding: 4px 9px; max-width: 46%; white-space: normal !important; text-align: center; }
+.nextbig .grow { min-width: 0; }

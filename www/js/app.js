@@ -558,8 +558,10 @@ function czPeek(id, c) {
   const statLine = el => el ? `${txt(el.querySelector('.k'))}: ${txt(el.querySelector('.v'))}` : '';
   const sch = s.schedule[new Date().getDay()] || [];
   switch (key) {
+    case 'home:next-up': { const nb = c.querySelector('.nextbig'); return nb ? cut(`${txt(nb.querySelector('.grow b'))} · ${txt(nb.querySelector('.pill'))}`) : ''; }
     case 'home:todays-tasks': { const all = c.querySelectorAll('.cls'); if (!all.length) return ''; const nx = c.querySelector('.cls:not(.done)'); return nx ? cut('Next: ' + txt(nx.querySelector('.l1')) + ' · Room ' + txt(nx.querySelector('.room b'))) : '✅ All done for today'; }
     case 'home:upcoming': { const f = c.querySelector('.li'); return f ? cut(`${txt(f.querySelector('.grow b'))} · ${txt(f.querySelector('.grow span'))} · ${txt(f.querySelector('.pill'))}`) : cut(txt(c.querySelector('.empty'))); }
+    case 'home:hours': { const st3 = c.querySelectorAll('.stats .stat'); return cut(statLine(st3[2])); }
     case 'home:balance-till-today': { const st3 = c.querySelectorAll('.stats .stat'); return cut(statLine(st3[st3.length - 1])); }
     case 'home:progress': case 'history:this-month': return cut(progLine());
     case 'history:report': return 'Choose week / month / manual range — totals are below';
@@ -580,7 +582,11 @@ document.addEventListener('click', e => {
   (st().cz || (st().cz = {}))[c.dataset.cz] = open; save();
 });
 new MutationObserver(() => applyCollapse()).observe(document.getElementById('view'), { childList: true });
-function header(title, sub) { $('#hdrTitle').textContent = title; $('#hdrSub').textContent = sub || ''; }
+function header(title, sub, extra) {
+  $('#hdrTitle').textContent = title; $('#hdrSub').textContent = sub || '';
+  let x = $('#tbExtra'); if (!x) { x = document.createElement('span'); x.id = 'tbExtra'; const hb = $('#helpBtn'); hb.parentNode.insertBefore(x, hb); }
+  x.innerHTML = extra || '';
+}
 
 // ---- HOME ----
 let homeView = 'today';
@@ -588,7 +594,7 @@ const daySwitch = () => `<div class="seg" style="margin-bottom:10px"><button cla
 function renderHome() {
   if (homeView === 'next') return renderNextDay();
   const now = new Date(), k = dkey(now), type = dayType(k), rec = S.days[k] || {};
-  header('Today', fmtDL(now));
+  header('Today', fmtDL(now), '<button class="tbnav" data-act="homeView" data-v="next">Next day →</button>');
   const sch = st().schedule[now.getDay()] || [];
   const tgt = targetMin(k) || dailyMin();
   const status = rec.status && rec.status !== 'auto' ? rec.status : type;
@@ -599,45 +605,39 @@ function renderHome() {
   const banner = !st().name ? `<div class="banner">👋 Set your name / initial in Settings — your classes will load from the routine automatically.</div>` : '';
   const upd = S.meta.update;
   const updBanner = '' && upd ? `<div class="banner" style="background:var(--primary-soft);color:var(--primary);display:flex;align-items:center;gap:8px"><span class="grow">🆕 New version <b>${esc(upd.tag)}</b> available</span><button class="btn sm primary" data-act="doUpdate">Update</button></div>` : '';
-  view.innerHTML = `${daySwitch()}${updBanner}${banner}
+  const isLeave = ['cl', 'ml', 'ol'].includes(status), showPhoto = isLeave || (status !== 'work' && (rec.present || rec.in || S.active));
+  const punchedOut = rec.out && !S.active;
+  view.innerHTML = `${updBanner}${banner}
   <div class="card punch" style="position:relative">
-    <div style="position:absolute;right:12px;top:12px">${ib('punch')}</div>
-    <div class="preset">
-      <span class="pill ${status}">${TYPE_LABEL[status]}${reasonOf(k) ? ' · ' + esc(reasonOf(k)) : ''}${rec.present && status !== 'work' ? ' · Present' : ''}</span>
-      ${sch[0] ? `<span class="pill">🕘 Office ${m12(t2m(sch[0]))} – ${m12(t2m(sch[1]))}${schedMin(now.getDay()) ? ' · ' + hm(schedMin(now.getDay())) : ''}</span>` : ''}
-
-    </div>
+    <div class="topline"><span class="tl-st ${status}">${{ work: '🏢', cl: '🏖', ml: '🩺', ol: '📝', holiday: '🎉', weekend: '😊' }[status] || ''} <b>${TYPE_LABEL[status]}${reasonOf(k) ? ' · ' + esc(reasonOf(k)) : ''}${rec.present && status !== 'work' ? ' · Present' : ''}</b></span>${sch[0] ? `<span class="tl-dot">·</span><span>Office ${m12(t2m(sch[0]))} – ${m12(t2m(sch[1]))}${schedMin(now.getDay()) ? ' · ' + hm(schedMin(now.getDay())) : ''}</span>` : ''}<span class="tl-i">${ib('punch')}</span></div>
     <div class="ring-wrap">
       <svg viewBox="0 0 120 120"><circle class="ring-bg" cx="60" cy="60" r="52" fill="none" stroke-width="9"/>
       <circle id="ring" class="ring-fg" cx="60" cy="60" r="52" fill="none" stroke-width="9" stroke-dasharray="326.7" stroke-dashoffset="326.7"/></svg>
-      <div class="ring-center"><div class="clock" id="clk">00:00:00</div><div class="clock-sub" id="clkSub">today</div><div class="delta" id="dlt"></div></div>
+      <div class="ring-center"><div class="clock" id="clk">00:00:00</div><div class="clock-sub" id="clkSub">today</div><div class="delta" id="dlt"></div>
+        <div class="ringleft" id="dlLeftBox"><span id="dlLeftLbl"></span> <b id="dlLeft"></b></div></div>
     </div>
+    <div class="muted small" id="finishAt" style="margin:-4px 0 10px"></div><div class="small" id="myTime"></div>
 
     ${status !== 'work' && !rec.present && !S.active && !rec.in ? `<div class="banner" style="text-align:center;margin:0">${{ holiday: '🎉', cl: '🏖', ml: '🩺', weekend: '😊' }[status] || ''} <b>${TYPE_LABEL[status]}${reasonOf(k) ? ' — ' + esc(reasonOf(k)) : ''}</b><br><span class="small">No punch needed today.</span></div>
       <button class="btn block" style="margin-top:8px" data-act="present">🏢 Present / office today anyway</button>` : `
     ${S.active && dkey(new Date(S.active.in)) !== k ? `<div class="banner" style="margin:0 0 8px">⚠️ You did not punch out on <b>${fmtD(new Date(S.active.in))}</b>. Tap the button to set that day's punch-out time.</div>` : ''}
-    ${rec.out && !S.active ? '' : `<button class="btn punch-btn ${S.active ? 'bad' : 'ok'}" data-act="punch" id="punchBtn">${S.active && dkey(new Date(S.active.in)) !== k ? '✎  Fix missed punch out' : S.active ? '■  Punch Out' : '▶  Punch In'}</button>`}
+    ${punchedOut ? '' : `<button class="btn punch-btn ${S.active ? 'bad' : 'ok'}" data-act="punch" id="punchBtn">${S.active && dkey(new Date(S.active.in)) !== k ? '✎  Fix missed punch out' : S.active ? '■  Punch Out' : '▶  Punch In'}</button>`}
     ${status !== 'work' && rec.present && !rec.in && !S.active ? '<button class="btn sm ghost" data-act="notPresent" style="margin-top:6px">Undo — not working today</button>' : ''}`}
-    ${['cl', 'ml', 'ol'].includes(status) || (status !== 'work' && (rec.present || rec.in || S.active)) ? `<button class="btn sm block" data-act="photos" data-k="${k}" style="margin-top:8px">📎 ${['cl', 'ml', 'ol'].includes(status) ? 'Leave form' : 'Office notice'} photo${photosOf(k).length ? ` · ${photosOf(k).length} saved` : ' (optional)'}</button>` : ''}
-    ${rec.in || S.active ? `<div class="row between" style="margin-top:10px;text-align:left">
-      <div class="small">${rec.out && !S.active ? '<div class="ok-t">✅ Punched out</div>' : ''}<div>In: <b>${ts12(S.active ? S.active.in : rec.in)}</b></div><div>Out: <b>${rec.out && !S.active ? ts12(rec.out) : '—'}</b></div></div>
-      <div class="row" style="gap:6px;flex:0 0 auto">${rec.out && !S.active ? '<button class="btn sm punch-mini" data-act="punch" id="punchBtn">↻ Punch Out</button>' : ''}<button class="btn sm" data-act="editDay" data-k="${k}">✎ Edit</button></div></div>${S.active ? '' : outHistoryHTML(rec)}` : ''}
-    <div style="margin-top:10px"></div>${dayStatusPicker(k, status, rec)}
-    <div style="margin-top:0;text-align:left">${noteOpen || rec.note ? `<textarea id="note" placeholder="Write a note for today…" style="min-height:60px">${esc(rec.note || '')}</textarea>` : '<button class="btn sm block" data-act="noteEdit">📝 Add note</button>'}</div>
-    <div style="margin-top:12px"></div>
-    <div class="dl2"><div class="dlbox"><span>✅ Done</span><b id="dlDone">00:00:00</b></div><div class="dlbox" id="dlLeftBox"><span id="dlLeftLbl">⏳ Left</span><b id="dlLeft">00:00:00</b></div></div>
-    <div class="small" id="myTime" style="text-align:center;margin:-2px 0 4px"></div><div class="muted small" id="finishAt" style="margin-bottom:10px"></div>
-    <div id="needHint"></div>
+    ${punchedOut ? `<div class="row between doneRow"><span class="ok-t">✅ Punched out</span><button class="btn sm punch-mini" data-act="punch" id="punchBtn">↻ Punch Out</button></div>` : ''}
+    <div class="actrow">
+      ${dayStatusPicker(k, status, rec, 'sel')}
+      <button class="pillbtn ${rec.note ? 'on' : ''}" data-act="noteEdit">📝 Note${rec.note ? ' ✓' : ''}</button>
+      ${rec.in || S.active ? `<button class="pillbtn" data-act="editDay" data-k="${k}">✎ In ${ts12(S.active ? S.active.in : rec.in)}${punchedOut ? ' · Out ' + ts12(rec.out) : ''}</button>` : ''}
+      ${showPhoto ? `<button class="pillbtn" data-act="photos" data-k="${k}">📎${photosOf(k).length ? ' ' + photosOf(k).length : ''} ${isLeave ? 'Leave form' : 'Notice'}</button>` : ''}
+    </div>
+    ${dayStatusPicker(k, status, rec, 'rest')}
+    ${punchedOut ? outHistoryHTML(rec) : ''}
+    ${noteOpen || rec.note ? `<div style="margin-top:8px;text-align:left"><textarea id="note" placeholder="Write a note for today…" style="min-height:56px">${esc(rec.note || '')}</textarea></div>` : ''}
+    <div id="needHint" style="margin-top:10px"></div>
   </div>
 
-  ${todayTasksCard(now, todays, nextIdx, nx, k)}
-  ${upcomingCard()}
+  ${nextUpCard(now, todays, nextIdx, nx, k)}
   <div class="card" id="balCard">${balanceCardInner()}</div>
-  <div class="card">
-    <h3><span>Progress ${ib('progress')}</span><span class="sub">${anyCounted() ? 'Counting ' + [st().countWeekend && 'weekend', st().countLeave && 'leave', st().countHoliday && 'holiday'].filter(Boolean).join(' + ') + ' as 6h' : 'Working days only'}</span></h3>
-    <div class="chips">${kindChips().map(([k2, l]) => `<button class="chip sm ${st().progressShow[k2] ? 'on' : ''}" data-act="togProg" data-p="${k2}">${l}</button>`).join('')}</div>
-    <div id="progs"></div>
-  </div>
 `;
   const rs = $('#stReason'); if (rs) rs.oninput = () => { homePick.reason = rs.value; };
   const ss = $('#stSel'); if (ss) ss.onchange = () => { const r2 = $('#stReason'); if (r2) homePick.reason = r2.value; homePick.s = ss.value; renderHome(); };
@@ -645,16 +645,16 @@ function renderHome() {
   tick(true);
 }
 let homePick = null, noteOpen = false; // pending status choice on Today (saved only on Submit)
-function dayStatusPicker(k, status, rec) {
+function dayStatusPicker(k, status, rec, part) {
   if (!homePick || homePick.k !== k || homePick.base !== status + '|' + reasonOf(k)) homePick = { k, s: status, reason: reasonOf(k) || '', base: status + '|' + reasonOf(k) };
   const p = homePick, changed = p.s !== status || (p.reason || '') !== (reasonOf(k) || '');
   const needReason = ['cl', 'ml', 'ol', 'holiday'].includes(p.s);
   const LI = leaveInfo();
   const off = status !== 'work';
-  return `<div style="text-align:left;margin:0 0 12px">
-    <div class="row" style="gap:8px;align-items:center"><span class="small muted" style="white-space:nowrap">Today is</span>
-      <select id="stSel" class="stsel ${p.s}">${['work', 'cl', 'ml', 'ol', 'holiday', 'weekend'].map(s => `<option value="${s}" ${p.s === s ? 'selected' : ''}>${{ work: '🏢 Working', cl: '🏖 Casual Leave', ml: '🩺 Medical Leave', ol: '📝 Other Leave', holiday: '🎉 Holiday', weekend: '😊 Weekend' }[s]}${LI[s] && LI[s].rem != null ? ` (${LI[s].rem < 0 ? `over by ${-LI[s].rem}` : `${LI[s].rem} left`})` : ''}</option>`).join('')}</select>${ib('status')}</div>
-    <div class="muted small" style="text-align:center;margin-top:6px">This month leave: CL ${LI.cl.month} · ML ${LI.ml.month} · Other ${LI.ol.month} &nbsp;|&nbsp; Year left: CL ${LI.cl.rem < 0 ? `over by ${-LI.cl.rem}` : `${LI.cl.rem}/${+st().leaveCL || 0}`} · ML ${LI.ml.rem < 0 ? `over by ${-LI.ml.rem}` : `${LI.ml.rem}/${+st().leaveML || 0}`}</div>
+  const selHTML = `<select id="stSel" class="stsel pillsel ${p.s}" aria-label="Today is">${['work', 'cl', 'ml', 'ol', 'holiday', 'weekend'].map(s => `<option value="${s}" ${p.s === s ? 'selected' : ''}>${{ work: '🏢 Working', cl: '🏖 Casual Leave', ml: '🩺 Medical Leave', ol: '📝 Other Leave', holiday: '🎉 Holiday', weekend: '😊 Weekend' }[s]}${LI[s] && LI[s].rem != null ? ` (${LI[s].rem < 0 ? `over by ${-LI[s].rem}` : `${LI[s].rem} left`})` : ''}</option>`).join('')}</select>`;
+  if (part === 'sel') return selHTML;
+  return `<div style="text-align:left;margin:0">
+    <div class="muted small leaveline">${ib('status')} Leave this month: CL ${LI.cl.month} · ML ${LI.ml.month} · Other ${LI.ol.month} &nbsp;|&nbsp; Year left: CL ${LI.cl.rem < 0 ? `over by ${-LI.cl.rem}` : `${LI.cl.rem}/${+st().leaveCL || 0}`} · ML ${LI.ml.rem < 0 ? `over by ${-LI.ml.rem}` : `${LI.ml.rem}/${+st().leaveML || 0}`}</div>
     ${needReason ? `<input id="stReason" style="margin-top:8px" placeholder="${p.s === 'holiday' ? 'Reason (e.g. Semester break, Govt holiday)' : p.s === 'ol' ? 'Write the leave (e.g. Adjustment)' : 'Reason (optional)'}" value="${esc(p.reason || '')}">
     ${p.s === 'ol' ? `<div class="chips" style="margin-top:6px">${['Adjustment', 'Duty leave', 'Earned leave'].map(x => `<button class="chip sm" data-act="pickReason" data-v="${x}">${x}</button>`).join('')}</div>` : ''}
     ${p.s === 'holiday' ? `<div class="chips" style="margin-top:6px">${['Semester break', 'Govt holiday', 'University holiday'].map(x => `<button class="chip sm" data-act="pickReason" data-v="${x}">${x}</button>`).join('')}</div>` : ''}` : ''}
@@ -693,24 +693,24 @@ function tick(full) {
   if (!realT) { d.textContent = w > 0 ? `+${hms(w * 60000)} extra` : TYPE_LABEL[dayType(k)]; d.className = 'delta plus'; }
   else { d.textContent = ''; d.className = 'delta'; }
   const dd = $('#dlDone'), dlL = $('#dlLeft'), dlLbl = $('#dlLeftLbl'), box = $('#dlLeftBox');
-  if (dd) {
-    dd.textContent = hms(w * 60000);
+  if (dlL) {
+    if (dd) dd.textContent = hms(w * 60000);
     const over = realT ? diff >= 0 : true;
     const KN = { today: 'Today', week: 'Week', seg: segLabel(), month: payLabel() }[hk] || segLabel();
     const outNow = !S.active && !!recOf(k).out;
     if (((realT && (over || outNow)) || (!realT && !w)) && tick._pn != null) {
       const pl = Math.max(0, tick._pn - (w - tick._pw));
-      dlLbl.textContent = `📅 ${KN} left`; dlL.textContent = pl > 0 ? hm(pl) : 'Complete';
-      box.className = 'dlbox ' + (pl > 0 ? 'minus' : 'plus');
+      dlLbl.textContent = '📅'; dlL.textContent = pl > 0 ? `${hm(pl)} left · ${KN}` : `${KN} complete`;
+      box.className = 'ringleft ' + (pl > 0 ? 'minus' : 'plus');
     } else {
-      dlLbl.textContent = !realT ? (w ? '➕ Extra (off day)' : `🏖 ${TYPE_LABEL[dayType(k)]}`) : (over ? '➕ Extra' : '⏳ Left') + ` (${KN} avg)`;
-      dlL.textContent = realT ? hms(Math.abs(diff) * 60000) : w ? hms(w * 60000) : 'No office';
-      box.className = 'dlbox ' + (over ? 'plus' : 'minus');
+      dlLbl.textContent = !realT ? '' : (over ? '➕' : '⏳');
+      dlL.textContent = realT ? hms(Math.abs(diff) * 60000) + (over ? ' extra' : ' left') : '';
+      box.className = 'ringleft ' + (over ? 'plus' : 'minus');
     }
   }
   const ring = $('#ring'); const p = realT && tgt > 0 ? Math.min(1, w / tgt) : 1;
   ring.style.strokeDashoffset = (326.7 * (1 - p)).toFixed(1); ring.classList.toggle('over', diff >= 0);
-  $('#finishAt').textContent = !realT ? '' : `${{ today: 'Today', week: 'Week', seg: segLabel(), month: payLabel() }[hk] || segLabel()} average · need ${hm(tgt)} · done ${hm(w)}${S.active && diff < 0 ? ` · complete at ${ts12(now.getTime() + (-diff) * 60000)}` : ''}`;
+  $('#finishAt').textContent = !realT ? '' : `Need ${hm(tgt)} today (${{ today: 'Today', week: 'Week', seg: segLabel(), month: payLabel() }[hk] || segLabel()} avg)${S.active && diff < 0 ? ` · complete at ${ts12(now.getTime() + (-diff) * 60000)}` : ''}`;
   // progress (refresh every 30s or on full render)
   if (full || !tick._p || Date.now() - tick._p > 30000) {
     tick._p = Date.now();
@@ -738,7 +738,7 @@ function tick(full) {
     }
     const bc = $('#balCard'); if (bc) bc.innerHTML = balanceCardInner();
     const ps = st().progressShow;
-    $('#progs').innerHTML =
+    if ($('#progs')) $('#progs').innerHTML =
       (ps.today ? progressHTML('Today', `need by ${{ today: 'Today', week: 'Week', seg: segLabel(), month: payLabel() }[hk] || ''} average`, creditMin(k), tgt) : '') +
       (ps.week ? progressHTML('This week', rangeLabel(wk), sw.credit, sw.target, { toDate: sw.targetToDate, plan: aheadPlan(wk) }) : '') +
       (ps.seg && hasBlocks() ? progressHTML(segLabel(), rangeLabel(sg), ssg.credit, ssg.target, { toDate: ssg.targetToDate, plan: aheadPlan(sg) }) : '') +
@@ -1989,16 +1989,49 @@ function balanceCardInner() {
   const sum = summarize(r.start, r.end), tk = todayKey();
   const bal = sum.creditToDate - sum.targetToDate;
   const pl = aheadPlan(r), needAll = pl.need;
-  return `<h3><span>⚖️ Balance till today ${ib('balToday')}</span><span class="sub">${rangeLabel(r)}</span></h3>
-    <div class="chips" style="margin-bottom:10px">${kindChips().map(([k2, l]) => `<button class="chip sm ${kind === k2 ? 'on' : ''}" data-act="balKind" data-v="${k2}">${l}</button>`).join('')}</div>
+  return `<h3><span>⚖️ Hours ${ib('balToday')}</span><span class="sub">${rangeLabel(r)}</span></h3>
+    <div class="seg4">${kindChips().map(([k2, l]) => `<button class="${kind === k2 ? 'on' : ''}" data-act="balKind" data-v="${k2}">${l}</button>`).join('')}</div>
+    ${progressHTML({ today: 'Today', week: 'This week', seg: segLabel(), month: st().payMode === 'days' ? 'This pay period' : 'This month' }[kind], kind === 'today' ? '' : rangeLabel(r), sum.credit, sum.target, kind === 'today' ? {} : { toDate: sum.targetToDate })}
     <div class="stats" style="margin-bottom:8px">
       <div class="stat"><div class="v">${hm(sum.creditToDate)}</div><div class="k">Done up to ${fmtD(now)}</div></div>
-      <div class="stat"><div class="v">${hm(sum.targetToDate)}</div><div class="k">${sum.todayOpen ? 'Needed so far (today counts as you work)' : `Needed up to ${fmtD(now)}`}</div></div>
+      <div class="stat"><div class="v">${hm(sum.targetToDate)}</div><div class="k">${sum.todayOpen ? 'Needed so far' : `Needed up to ${fmtD(now)}`}</div></div>
       <div class="stat"><div class="v ${bal >= 0 ? 'plus' : 'minus'}">${bal >= 0 ? '+' : '−'}${hm(Math.abs(bal))}</div><div class="k">${bal >= 0 ? 'Extra so far' : 'Behind so far'}</div></div>
     </div>
     ${(() => { const tDone = !(S.active && dkey(new Date(S.active.in)) === tk) && recOf(tk).out, past = sum.days.filter(d => (d.key < tk || (d.key === tk && tDone)) && d.target > 0); if (!past.length) return ''; const avg = past.reduce((a, d) => a + d.credit, 0) / past.length, per = dailyMin(), dv = avg - per;
       return `<div class="stat" style="margin-bottom:8px;display:flex;justify-content:space-between;align-items:center"><div><div class="k">Your average per day (${past.length} day${past.length === 1 ? '' : 's'})</div><div class="v ${dv >= 0 ? 'plus' : 'minus'}">${hm(avg)}</div><div class="k" style="color:var(${dv >= 0 ? '--ok' : '--warn'})">${dv >= 0 ? '+' : '−'}${hm(Math.abs(dv))}/day vs office ${hm(per)}</div></div><div style="text-align:right"><div class="k">Needed per day · ${{ today: 'today', week: 'this week', seg: `${segLabel()} avg`, month: st().payMode === 'days' ? 'this pay period' : 'this month' }[kind]}</div><div class="v">${kind === 'today' ? hm(targetMin(tk)) : pl.days ? hm(pl.avg) : needAll > 0 ? '—' : '0h 00m'}</div><div class="k">${kind === 'today' ? 'office day' : pl.days ? `for ${pl.days} working day${pl.days === 1 ? '' : 's'} left` : needAll > 0 ? 'no working day left' : 'complete ✓'}</div></div></div>`; })()}
-    <div class="muted small">${kind === 'today' && !targetMin(tk) ? `No office today (${TYPE_LABEL[dayType(tk)]}).` : needAll > 0 ? `To finish ${periodWord(kind)}: <b>${hm(needAll)}</b> more${kind === 'today' ? '' : perDayText(pl, true)}.` : `✅ ${kind === 'today' ? 'Today' : kind === 'week' ? 'Week' : kind === 'seg' ? segLabel() + ' block' : payLabel()} complete (+${hm(sum.credit - sum.target)}).`}</div>`;
+    <div class="muted small">${kind === 'today' && !targetMin(tk) ? `No office today (${TYPE_LABEL[dayType(tk)]}).` : needAll > 0 ? `To finish ${periodWord(kind)}: <b>${hm(needAll)}</b> more${kind === 'today' ? '' : perDayText(pl, true)}.` : `✅ ${kind === 'today' ? 'Today' : kind === 'week' ? 'Week' : kind === 'seg' ? segLabel() + ' block' : payLabel()} complete (+${hm(sum.credit - sum.target)}).`}</div>
+    <button class="linkbtn" data-act="allProg" style="margin-top:8px">${st().allProg ? 'Hide all periods ▴' : 'Show all periods (Today · Week · 10 days · Month) ▾'}</button>
+    ${st().allProg ? `<div class="nu-body"><div class="muted small" style="margin-bottom:6px">${anyCounted() ? 'Counting ' + [st().countWeekend && 'weekend', st().countLeave && 'leave', st().countHoliday && 'holiday'].filter(Boolean).join(' + ') + ' as 6h' : 'Working days only'} ${ib('progress')}</div><div class="chips">${kindChips().map(([k2, l]) => `<button class="chip sm ${st().progressShow[k2] ? 'on' : ''}" data-act="togProg" data-p="${k2}">${l}</button>`).join('')}</div><div id="progs"></div></div>` : ''}`;
+}
+let homeOpen = { today: false };
+function nextUpCard(now, todays, nextIdx, nx, k) {
+  const t = todayTasksParts(now, todays, nextIdx, nx, k), items = upcomingItems(), first = items[0];
+  const showCls = st().classesOn !== false;
+  const big = first ? `<div class="li nextbig"><div class="avatar">${first.icon}</div><div class="grow"><b>${esc(first.title)}</b><span>${esc(first.sub)}</span></div><span class="pill ${first.at - Date.now() < 3600000 ? 'ok' : ''}" style="white-space:nowrap">${whenLabel(first.at, first.end)}</span></div>`
+    : `<div class="empty" style="padding:8px">Nothing coming up in the next 2 weeks 🎉</div>`;
+  const cnt = [showCls && t.cls ? `${t.cls} class${t.cls === 1 ? '' : 'es'}` : '', t.duties ? `${t.duties} dut${t.duties === 1 ? 'y' : 'ies'}` : '', t.rems ? `${t.rems} reminder${t.rems === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ') || 'nothing';
+  const more = items.slice(1, 11);
+  return `<div class="card todaycard">
+    <h3><span>📋 Next up ${ib('todayClasses')}</span><span class="sub">${items.length > 10 ? '10+' : items.length} upcoming</span></h3>
+    ${big}
+    <div class="nu-links"><button class="linkbtn" data-act="homeOpen" data-v="today">Today: ${cnt} ${homeOpen.today ? '▴' : '▾'}</button>${more.length ? `<button class="linkbtn" data-act="upToggle">Upcoming: ${more.length} more ${upOpen ? '▴' : '▾'}</button>` : ''}</div>
+    ${homeOpen.today ? `<div class="nu-body">${showCls && S.classes.length ? `<div style="text-align:right;margin-bottom:4px">${routineDateHTML(true)}</div>` : ''}${t.html}</div>` : ''}
+    ${upOpen && more.length ? `<div class="nu-body"><div class="daytitle">⏭ Upcoming</div>${more.map(x => `<div class="li"><div class="avatar" style="font-size:18px">${x.icon}</div><div class="grow"><b>${esc(x.title)}</b><span>${esc(x.sub)}</span></div><span class="pill" style="white-space:nowrap">${whenLabel(x.at, x.end)}</span></div>`).join('')}</div>` : ''}
+  </div>`;
+}
+function todayTasksParts(now, todays, nextIdx, nx, k) {
+  const showCls = st().classesOn !== false;
+  if (st().invigOn && S.invig && !window.Parser) loadInvigParser().then(() => { if (tab === 'home' && homeView === 'today') renderHome(); });
+  const duties = st().invigOn && S.invig && window.Parser ? myDuties().filter(d => d.date === k) : [];
+  const rems = S.reminders.filter(x => !x.done && x.date === k).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+  const n = (showCls ? todays.length : 0) + duties.length + rems.length;
+  let html = '';
+  if (showCls && todays.length) html += `<div class="daytitle">📚 Classes (${todays.length})</div>` + todays.map((c, i) => classCard(c, { today: true, next: i === nextIdx })).join('');
+  if (duties.length) html += `<div class="daytitle">📝 Exam duty (${duties.length})</div>` + duties.map(d => dutyCard(d)).join('') + '<div class="srcnote" style="border-color:var(--warn);color:var(--warn);margin-top:4px">⚠️ Match with the main sheet — the officially shared invigilator list.</div>';
+  if (rems.length) html += `<div class="daytitle">🔔 Reminders (${rems.length})</div>` + rems.map(reminderRow).join('');
+  if (!n) html = showCls && !S.classes.length ? needRoutine('classes') : '<div class="empty">Nothing scheduled for today 🎉</div>';
+  if (showCls && nx && dkey(nx.date) !== k) html += `<div class="daytitle">Next class · ${DOWL[nx.date.getDay()]} ${fmtD(nx.date)}</div>${classCard(nx.c)}`;
+  return { html, n, cls: showCls ? todays.length : 0, duties: duties.length, rems: rems.length };
 }
 function todayTasksCard(now, todays, nextIdx, nx, k) {
   const showCls = st().classesOn !== false;
@@ -2519,6 +2552,11 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 25, ver: '1.1.12', date: '18 Dec 2026', items: [
+    '✨ Calmer Today page — nothing removed: done and left are inside the timer ring; status, note and punch time are small buttons under Punch.',
+    '📋 "Next up" shows your next class/duty; tap Today or Upcoming for the full lists.',
+    '⚖️ "Hours" = Balance + Progress in one card with one Today / Week / 10 days / Month switch; "Show all periods" opens every bar.',
+    '🔝 "Next day →" moved to the top bar; Help is a small ? button.'] },
   { id: 24, ver: '1.1.11', date: '17 Dec 2026', items: [
     '🆕 What\'s new now shows exactly what changed since the version you had — if you skipped versions, you see all of them together.'] },
   { id: 23, ver: '1.1.0 – 1.1.10', date: '17 Dec 2026', items: [
@@ -2715,9 +2753,11 @@ document.addEventListener('click', async e => {
     case 'dutyUpload': return uploadDuty('duty');
     case 'togHint': { st().hintOpen = !st().hintOpen; save(); tick._p = 0; return tick(true); }
     case 'hintKind': { st().hintKind = el.dataset.v; save(); tick._p = 0; tick._n = null; return tick(true); }
-    case 'balKind': { st().balKind = el.dataset.v; save(); const b = $('#balCard'); if (b) b.innerHTML = balanceCardInner(); return; }
+    case 'balKind': { st().balKind = el.dataset.v; save(); const b = $('#balCard'); if (b) b.innerHTML = balanceCardInner(); tick._p = 0; return tick(true); }
     case 'whatsNew': return showWhatsNew(true);
     case 'upToggle': upOpen = !upOpen; return renderHome();
+    case 'homeOpen': homeOpen[el.dataset.v] = !homeOpen[el.dataset.v]; return renderHome();
+    case 'allProg': st().allProg = !st().allProg; save(); { const b = $('#balCard'); if (b) b.innerHTML = balanceCardInner(); } tick._p = 0; return tick(true);
     case 'homeView': setTimeout(() => animEnter(el.dataset.v === 'next' ? 'r' : 'l'), 0); homeView = el.dataset.v; window.scrollTo(0, 0); return renderHome();
     case 'toggleEdit': editMode[el.dataset.k] = !editMode[el.dataset.k]; return render();
     case 'editDuty': return dutyForm(el.dataset.id);
@@ -2909,11 +2949,13 @@ const TOURS = [
   { id: 'home', icon: '⏱', title: 'Today', steps: [
     { sel: '#punchBtn', text: 'Tap <b>Punch In</b> when you reach office. Tap again to <b>Punch Out</b> when you leave.' },
     { sel: '.ring-wrap', text: 'The timer shows how long you worked today. It keeps running even if the app is closed — also in the notification bar.' },
-    { sel: '.dl2', text: '<b>Done</b> = time worked today. <b>Left</b> = how much more you need. <b>Extra</b> = more than needed.' },
+    { sel: '#dlLeftBox', text: 'Inside the ring: the big number is time <b>done</b> today; <b>left</b> = how much more you need, <b>extra</b> = more than needed. The line below says when you will be complete.' },
     { sel: '#needHint', text: 'One line shows what is left for the period. Tap it to open and choose <b>Today, Week, 10 days or Month</b> — office counts 6h per working day; the timer follows the average you choose.' },
-    { sel: '#stSel', text: 'On leave or holiday? Choose <b>Casual / Medical / Other Leave or Holiday</b> here, then <b>Submit</b>. The number shows how many leaves are left this year.' },
-    { sel: () => $('[data-act=noteEdit]') || $('#note'), text: 'Tap <b>Add note</b> to write something about the day.' },
-    { sel: '[data-act=homeView][data-v=next]', text: 'Tap <b>Next day</b> to see tomorrow: office time, classes and duties. You also get one summary at 9 PM.' }] },
+    { sel: '#stSel', text: 'On leave or holiday? Tap <b>🏢 Working ▾</b> and choose <b>Casual / Medical / Other Leave or Holiday</b>, then <b>Submit</b>. The number shows how many leaves are left this year.' },
+    { sel: '.todaycard', text: '<b>Next up</b> shows your next class, duty or reminder. Tap <b>Today</b> for all of today (CR/ACR call buttons too) and <b>Upcoming</b> for the next 2 weeks.' },
+    { sel: '#balCard', text: '<b>Hours</b>: choose Today / Week / 10 days / Month once — you see the progress bar, done vs needed so far, your average and what you need per day. <b>Show all periods</b> opens every bar together.' },
+    { sel: () => $('[data-act=noteEdit]') || $('#note'), text: 'Tap <b>📝 Note</b> to write something about the day. <b>✎ In</b> next to it edits your punch times.' },
+    { sel: '#tbExtra [data-act=homeView]', text: 'Tap <b>Next day</b> to see tomorrow: office time, classes and duties. You also get one summary at 9 PM.' }] },
   { id: 'history', icon: '📆', title: 'Days & Report', steps: [
     { sel: '.cal', text: 'Your month at a glance. Each day shows the hours worked, leave, holiday or weekend.' },
     { sel: () => $('.cal .d:not(.out)'), text: 'Tap any day to <b>edit</b> punch times, mark leave/holiday or write a note.' },
