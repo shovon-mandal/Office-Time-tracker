@@ -578,12 +578,12 @@ function renderHome() {
     ${rec.in || S.active ? `<div class="row between" style="margin-top:10px;text-align:left">
       <div class="small"><div>In: <b>${ts12(S.active ? S.active.in : rec.in)}</b></div><div>Out: <b>${rec.out && !S.active ? ts12(rec.out) : '—'}</b></div></div>
       <button class="btn sm" data-act="editDay" data-k="${k}">✎ Edit time</button></div>${S.active ? '' : outHistoryHTML(rec)}` : ''}
-    <div style="margin-top:10px;text-align:left">${noteOpen || rec.note ? `<textarea id="note" placeholder="Write a note for today…" style="min-height:60px">${esc(rec.note || '')}</textarea>` : '<button class="btn sm block" data-act="noteEdit">📝 Add note</button>'}</div>
+    <div style="margin-top:10px"></div>${dayStatusPicker(k, status, rec)}
+    <div style="margin-top:0;text-align:left">${noteOpen || rec.note ? `<textarea id="note" placeholder="Write a note for today…" style="min-height:60px">${esc(rec.note || '')}</textarea>` : '<button class="btn sm block" data-act="noteEdit">📝 Add note</button>'}</div>
     <div style="margin-top:12px"></div>
     <div class="dl2"><div class="dlbox"><span>✅ Done</span><b id="dlDone">00:00:00</b></div><div class="dlbox" id="dlLeftBox"><span id="dlLeftLbl">⏳ Left</span><b id="dlLeft">00:00:00</b></div></div>
     <div class="small" id="myTime" style="text-align:center;margin:-2px 0 4px"></div><div class="muted small" id="finishAt" style="margin-bottom:10px"></div>
     <div id="needHint"></div>
-    ${dayStatusPicker(k, status, rec)}
   </div>
 
   ${todayTasksCard(now, todays, nextIdx, nx, k)}
@@ -2245,6 +2245,7 @@ async function permissionsScreen(first) {
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
   { id: 23, date: '17 Dec 2026', items: [
+    '📌 "Today is Working / Leave…" now sits right under the Punch button.',
     '👆 The summary line under Punch now says "Details" and "Tap to see how it is counted", so it is clear it opens.'
   ]},
   { id: 22, date: '17 Dec 2026', items: [
