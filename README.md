@@ -47,4 +47,4 @@ cd android && ./gradlew assembleRelease
 - `android/` – Capacitor Android project; `NativeToolsPlugin.java` = calendar, contacts group, dialer.
 - `.github/workflows/build-apk.yml` – CI build + release.
 
-The Fall 2026 routine (teacher list + CR/ACR list, already public from the department) is bundled in `www/data/routine.json`, so a fresh install only needs your name. Uploading a newer routine PDF replaces it. Personal punch data is never stored in the repo.
+No routine or other data is bundled: a fresh install asks your name and initial, then you upload the officially shared routine PDF and invigilator list (or add things manually). Personal data is never stored in the repo.

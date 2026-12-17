@@ -915,6 +915,7 @@ function renderClasses() {
   visible.cr = visCR.map(c => c.id);
   const fac = ((R && R.faculty) || []).filter(f => !facQuery || `${f.name} ${f.initial} ${f.designation} ${f.subject}`.toLowerCase().includes(facQuery.toLowerCase()));
   view.innerHTML = `${S.classes.length || (R && R.classes && R.classes.length) ? CLASS_CHECK() : ''}
+  ${(R && R.classes && R.classes.length) && st().invigOn && !(S.invig && S.invig.duties && S.invig.duties.length) ? `<div class="card" style="display:flex;gap:10px;align-items:center"><div class="grow"><b>📝 Exam duty</b><div class="muted small">Upload the officially shared invigilator list (PDF or Excel) to get your exam duties.</div></div><button class="btn sm primary" data-act="dutyUpload">Upload</button></div>` : ''}
   <div class="card">
     <div class="grid2">
       <button class="btn primary" data-act="uploadPdf">📄 Upload PDF</button>
@@ -1818,7 +1819,7 @@ async function uploadDuty(kind) {
       if (isPdfBuf(f.name, buf)) fac = P.pdfItemsToFaculty(await pdfItemsAll(buf)); else (await sheetGrids(buf)).forEach(g => Object.assign(fac, P.parseFacultyGrid(g)));
       if (!Object.keys(fac).length) return toast('No faculty list found in this file', 3500);
       const n = setSharedFaculty(fac, f.name);
-      S.invig = S.invig || { duties: [], meta: {}, faculty: {} }; S.invig.faculty = {}; S.invig.facFile = f.name; save(); renderDuty();
+      S.invig = S.invig || { duties: [], meta: {}, faculty: {} }; S.invig.faculty = {}; S.invig.facFile = f.name; save(); tab === 'duty' ? renderDuty() : render();
       return toast(`✓ ${n} teachers loaded — shared with Classes`);
     }
     let sched = null, fac = {};
@@ -1828,7 +1829,7 @@ async function uploadDuty(kind) {
     const nFac = Object.keys(fac).length ? setSharedFaculty(fac, f.name) : 0;
     sched.duties.forEach(d => { d.id = uid(); });
     S.invig = { duties: sched.duties, meta: sched.meta || {}, faculty: {}, file: f.name, at: Date.now(), facFile: nFac ? f.name : (S.invig && S.invig.facFile) || '' };
-    save(); dutyView = 'mine'; renderDuty(); scheduleDutyNotifications();
+    save(); dutyView = 'mine'; tab === 'duty' ? renderDuty() : render(); scheduleDutyNotifications();
     const mine = S.invig.duties.filter(d => d.fac === st().initial).length;
     toast(`✓ ${sched.duties.length} duties loaded${st().initial ? ` · ${mine} for ${st().initial}` : ''}`, 3500);
   } catch (e) { console.error(e); toast('Could not read: ' + (e.message || e), 4000); }
@@ -2133,7 +2134,8 @@ function needRoutine(part) {
   const fake = [1, 2, 3].map(i => `<div class="cls" style="margin-bottom:6px"><div class="room"><b>${200 + i * 3}</b><span>Room</span></div><div class="info"><div class="l1">Sec ${i}A · ${8 + i}:30 AM</div><div class="l2">CSE 21${i}0 · ${8 + i}:30–${9 + i}:30</div></div></div>`).join('');
   return `<div class="needbox"><div class="needghost">${fake}</div><div class="needover"><div style="font-size:26px">📄</div><b>${title}</b>
     <span class="small muted">${noInitial ? 'Settings → Profile → Select teacher from routine' : UPLOAD_NOTE + ' Works offline — the PDF is read on your phone.'}</span>${btn}
-    ${part === 'classes' && !noInitial ? `<span class="small muted">No PDF? You can type your weekly classes yourself.</span><button class="btn sm" data-act="addClassManual">✏️ Add classes manually</button>` : ''}</div></div>`;
+    ${part === 'classes' && !noInitial ? `${st().invigOn && !(S.invig && S.invig.duties && S.invig.duties.length) ? `<span class="small muted" style="margin-top:6px">Also upload the <b>exam invigilator list</b> (PDF or Excel) to get your exam duties.</span><button class="btn sm primary" data-act="dutyUpload">📝 Upload invigilator list</button>` : ''}
+      <span class="small muted" style="margin-top:6px">No PDF? You can type your weekly classes yourself.</span><button class="btn sm" data-act="addClassManual">✏️ Add classes manually</button>` : ''}</div></div>`;
 }
 
 async function copyText(t) {
@@ -2199,6 +2201,9 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 21, date: '17 Dec 2026', items: [
+    '👋 New users: the app starts empty and asks your name, then your initial.',
+    '📄 Classes asks for the officially shared routine PDF and the invigilator list together.'] },
   { id: 20, date: '15 Dec 2026', items: [
     '🧮 One shared calculation for "still needed" and "per day" — Today, Balance, Report and Next day now always show the same numbers and the same days count.',
     '🏖 On weekend, holiday or leave days the box shows how much is left for the period instead of 00:00:00.',
@@ -2482,8 +2487,9 @@ async function dial(num) {
 // ---------------- Onboarding ----------------
 function onboarding() {
   openModal(`<h2>👋 Welcome to FacultyDay</h2><div class="welcomebox" style="margin:6px 0 4px"><div>📴 <b>Works fully offline, only on this phone.</b></div><div>🔒 No login. All your data stays on this phone — nothing is uploaded. Internet is only used to check for updates.</div></div>
-    <label class="lbl">Your name</label><input id="obName" placeholder="e.g. Shovon Mandal">
-    <label class="lbl">Initial in routine (optional)</label><input id="obIni" data-upper autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="e.g. SM">
+    <label class="lbl">1. Your name</label><input id="obName" placeholder="e.g. Shovon Mandal" autocomplete="name">
+    <label class="lbl">2. Your initial</label><input id="obIni" data-upper autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="e.g. SM" maxlength="6">
+    <div class="muted small" style="margin-top:4px">Same as in the class routine and the invigilator list — used to find your classes and exam duties.</div>
     <label class="lbl">Office hours per week</label><input type="number" id="obW" value="36">
     <label class="lbl">Weekend 😊</label>
     <div class="chips" id="obWk">${[6, 0, 1, 2, 3, 4, 5].map(d => `<button class="chip ${d === 1 ? 'on weekend' : ''}" data-d="${d}">${DOW[d]}</button>`).join('')}</div>
@@ -2491,8 +2497,12 @@ function onboarding() {
     <button class="btn block" id="obRestore" style="margin-top:8px">⇧ Restore from backup file</button>`);
   const wk = new Set([1]);
   $$('#obWk .chip').forEach(b => b.onclick = () => { const d = +b.dataset.d; wk.has(d) ? wk.delete(d) : wk.add(d); b.classList.toggle('on'); b.classList.toggle('weekend'); });
+  setTimeout(() => { const n = $('#obName'); if (n) n.focus(); }, 300);
   $('#obGo').onclick = () => {
-    st().name = $('#obName').value.trim(); st().initial = $('#obIni').value.trim().toUpperCase();
+    const nm = $('#obName').value.trim(), ini = $('#obIni').value.trim().toUpperCase();
+    if (!nm) { toast('Please write your name'); return $('#obName').focus(); }
+    if (!ini) { toast('Please write your initial (e.g. SM)'); return $('#obIni').focus(); }
+    st().name = nm; st().initial = ini;
     if (!st().initial && S.routine) { const f = S.routine.faculty.find(x => x.initial && x.name.toLowerCase().replace(/\W/g, '') === st().name.toLowerCase().replace(/\W/g, '')); if (f) st().initial = f.initial; }
     if (st().initial) reapplyInitial();
     st().weeklyHours = parseFloat($('#obW').value) || 36; st().weekend = [...wk].sort();
@@ -2503,21 +2513,10 @@ function onboarding() {
 }
 
 // ---------------- Boot ----------------
-async function loadBundledRoutine() {
-  if (S.routine) return;
-  try {
-    const r = await (await fetch('data/routine.json', { cache: 'no-store' })).json();
-    S.routine = { ...r, importedAt: Date.now(), bundled: true };
-    if (!st().semester) st().semester = r.semester || '';
-    if (st().initial && !S.classes.some(c => c.source === 'pdf')) reapplyInitial();
-    save();
-  } catch { }
-}
 async function boot() {
   try { if (localStorage.getItem(KEY)) splash(); } catch { }
   await restoreFromMirror();
   const firstRun = !localStorage.getItem(KEY);
-  await loadBundledRoutine();
   applyTheme(); render();
   if (firstRun) { S.meta.seenChangelog = CHANGELOG[CHANGELOG.length - 1].id; save(); onboarding(); }
   else setTimeout(() => { if ($('#modal').classList.contains('hidden')) showWhatsNew(); }, 900);
