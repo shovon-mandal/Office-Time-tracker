@@ -70,7 +70,7 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 const DEFAULT_SCHEDULE = { 0: ['08:30', '14:30'], 1: ['08:30', '14:30'], 2: ['08:30', '14:30'], 3: ['08:30', '14:30'], 4: ['08:30', '14:30'], 5: ['08:30', '14:30'], 6: ['08:30', '14:30'] };
 const DEFAULTS = {
   settings: {
-    name: '', initial: '', weekend: [1], weeklyHours: 36, cycleStart: 26, cycleEnd: 25, showManFlag: true, showHelp: true, animations: true, animStyle: 'tab', animSpeed: 'normal', swipeTabs: true, scrollReveal: true, splash: true, timerNotif: true, payMode: 'month', payDays: 15, payAnchor: '', segMode: 'default', segEvery: 10, segStarts: [],
+    name: '', initial: '', weekend: [1], weeklyHours: 36, cycleStart: 26, cycleEnd: 25, showManFlag: true, showHelp: true, fontSize: 'n', cz: {}, hintOpen: false, animations: true, animStyle: 'tab', animSpeed: 'normal', swipeTabs: true, scrollReveal: true, splash: true, timerNotif: true, payMode: 'month', payDays: 15, payAnchor: '', segMode: 'default', segEvery: 10, segStarts: [],
     weekStartMode: 'auto', weekStart: 2, schedule: DEFAULT_SCHEDULE, theme: 'auto', countAll: false, countWeekend: false, countLeave: false, countHoliday: false, leaveCL: 15, leaveML: 10, leaveStart: '12-26',
     notifyClass: true, notifyMins: [5, 2], notifyPunch: true, remMins: 5, invigOn: true, invigNotify: true, classesOn: true, showPct: false, balKind: 'month', targetFromSchedule: false, needHint: true, hintKind: 'seg', nightSummary: true, nightTime: '21:00', dayTargets: {}, progressShow: { today: true, week: true, seg: true, month: true }, contactGroup: 'NUBTK', semester: '', semesterEnd: '',
     autoBackup: true, backupTime: '23:00',
@@ -401,6 +401,7 @@ function applyTheme() {
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   document.documentElement.classList.toggle('noanim', st().animations === false);
   document.documentElement.dataset.anim = st().animStyle || 'tab';
+  document.documentElement.dataset.fs = st().fontSize || 'n';
   document.documentElement.style.setProperty('--spd', { fast: .65, normal: 1, slow: 1.6 }[st().animSpeed] || 1);
   $('#themeBtn').textContent = t === 'auto' ? '🌗' : dark ? '🌙' : '☀️';
 }
@@ -413,9 +414,14 @@ $('#themeBtn').onclick = () => {
 function progressHTML(label, sub, done, need, opts = {}) {
   const pct = need > 0 ? Math.min(100, (done / need) * 100) : (done > 0 ? 100 : 0);
   const left = need - done;
+  // instead of repeating "done", show where you should be by today and what the average needs from now
+  let info = st().showPct ? pct.toFixed(0) + '% done' : '';
+  if (opts.toDate != null && opts.toDate > 0 && opts.toDate < need) { const d = done - opts.toDate; info = `By today ${hm(opts.toDate)} · <span class="${d >= 0 ? 'plus' : 'minus'}">${d >= 0 ? '+' : '−'}${hm(Math.abs(d))} ${d >= 0 ? 'ahead' : 'behind'}</span>`; }
+  if (opts.extra) info += (info ? ' · ' : '') + opts.extra;
+  const pl = opts.plan, perDay = pl && pl.need > 0 ? (pl.days ? `Average needed: <b>${hm(pl.avg)}</b>/day for ${pl.days} working day${pl.days === 1 ? '' : 's'}${pl.inc ? (pl.fut ? ' (today + ' + pl.fut + ')' : ' (today)') : ''}` : 'No working day left') : '';
   return `<div class="prog"><div class="prog-top"><span><b>${esc(label)}</b> <span class="muted small">${esc(sub || '')}</span></span><span><b>${hm(done)}</b> <span class="muted">/ ${hm(need)}</span></span></div>
     <div class="bar"><i class="${left <= 0 && need > 0 ? 'over' : ''}" style="width:${pct.toFixed(1)}%"></i></div>
-    <div class="prog-bot"><span>${st().showPct ? pct.toFixed(0) + '% done' : hm(Math.min(done, need || done)) + ' done'}${opts.extra ? ' · ' + opts.extra : ''}</span>${left > 0 ? `<span class="minus">${hm(left)} left</span>` : `<span class="plus">+${hm(-left)} extra</span>`}</div></div>`;
+    <div class="prog-bot"><span>${info}</span>${left > 0 ? `<span class="minus">${hm(left)} left</span>` : `<span class="plus">+${hm(-left)} extra</span>`}</div>${perDay ? `<div class="prog-bot" style="margin-top:2px"><span class="muted">${perDay}</span></div>` : ''}</div>`;
 }
 
 // ---------------- Classes helpers ----------------
@@ -470,7 +476,7 @@ function go(t) {
   if (!same) animEnter(dir);
 }
 // page-enter animation (cards slide in one after another); off when Settings → Animations is off
-const TAB_ORDER = ['home', 'history', 'report', 'classes', 'duty', 'reminders', 'settings'];
+const TAB_ORDER = ['home', 'history', 'classes', 'duty', 'reminders', 'settings'];
 function animEnter(dir = 'u') { if (st().animations === false) return; const v = $('#view'); if (!v) return; v.classList.remove('enter'); v.dataset.dir = dir; void v.offsetWidth; v.classList.add('enter'); clearTimeout(animEnter._t); animEnter._t = setTimeout(() => v.classList.remove('enter'), 1100); }
 // cards below the screen fade up when you scroll to them
 let revealObs = null;
@@ -510,8 +516,27 @@ function render() {
   $('#tabDuty').classList.toggle('hidden', !st().invigOn);
   $('#tabs [data-tab=classes]').classList.toggle('hidden', st().classesOn === false);
   if ((tab === 'duty' && !st().invigOn) || (tab === 'classes' && st().classesOn === false)) tab = 'home';
-  ({ home: renderHome, history: renderHistory, report: renderReport, classes: renderClasses, reminders: renderReminders, settings: renderSettings, duty: renderDuty })[tab]();
+  if (tab === 'report') tab = 'history';
+  ({ home: renderHome, history: renderHistory, report: renderHistory, classes: renderClasses, reminders: renderReminders, settings: renderSettings, duty: renderDuty })[tab]();
 }
+// ---- collapsible cards: tap a card's title to fold it; the choice is remembered. Settings start folded.
+const czSlug = t => String(t || '').replace(/[^a-zA-Z ]/g, '').trim().toLowerCase().replace(/\s+/g, '-').slice(0, 40);
+function applyCollapse() {
+  const cz = st().cz || (st().cz = {}), base = tab === 'report' ? 'history' : tab;
+  $$('#view > .card').forEach(c => {
+    const h = c.querySelector(':scope > h3'); if (!h) return;
+    const sp = h.querySelector('span'), id = c.dataset.cz || (base + ':' + czSlug(sp ? sp.textContent : h.textContent)); c.dataset.cz = id;
+    c.classList.add('cz'); const def = base === 'settings' ? false : true;
+    c.classList.toggle('closed', !(id in cz ? cz[id] : def));
+  });
+}
+document.addEventListener('click', e => {
+  const h = e.target.closest && e.target.closest('#view > .card.cz > h3'); if (!h) return;
+  if (e.target.closest('button, a, input, select, textarea, label, .info-i, [data-act]')) return;
+  const c = h.parentElement, open = c.classList.contains('closed'); c.classList.toggle('closed', !open);
+  (st().cz || (st().cz = {}))[c.dataset.cz] = open; save();
+});
+new MutationObserver(() => applyCollapse()).observe(document.getElementById('view'), { childList: true });
 function header(title, sub) { $('#hdrTitle').textContent = title; $('#hdrSub').textContent = sub || ''; }
 
 // ---- HOME ----
@@ -544,10 +569,7 @@ function renderHome() {
       <circle id="ring" class="ring-fg" cx="60" cy="60" r="52" fill="none" stroke-width="9" stroke-dasharray="326.7" stroke-dashoffset="326.7"/></svg>
       <div class="ring-center"><div class="clock" id="clk">00:00:00</div><div class="clock-sub" id="clkSub">today</div><div class="delta" id="dlt"></div></div>
     </div>
-    <div class="dl2"><div class="dlbox"><span>✅ Done</span><b id="dlDone">00:00:00</b></div><div class="dlbox" id="dlLeftBox"><span id="dlLeftLbl">⏳ Left</span><b id="dlLeft">00:00:00</b></div></div>
-    <div class="small" id="myTime" style="text-align:center;margin:-2px 0 4px"></div><div class="muted small" id="finishAt" style="margin-bottom:10px"></div>
-    <div id="needHint"></div>
-    ${dayStatusPicker(k, status, rec)}
+
     ${status !== 'work' && !rec.present && !S.active && !rec.in ? `<div class="banner" style="text-align:center;margin:0">${{ holiday: '🎉', cl: '🏖', ml: '🩺', weekend: '😊' }[status] || ''} <b>${TYPE_LABEL[status]}${reasonOf(k) ? ' — ' + esc(reasonOf(k)) : ''}</b><br><span class="small">No punch needed today.</span></div>
       <button class="btn block" style="margin-top:8px" data-act="present">🏢 Present / office today anyway</button>` : `
     ${S.active && dkey(new Date(S.active.in)) !== k ? `<div class="banner" style="margin:0 0 8px">⚠️ You did not punch out on <b>${fmtD(new Date(S.active.in))}</b>. Tap the button to set that day's punch-out time.</div>` : ''}
@@ -557,6 +579,11 @@ function renderHome() {
       <div class="small"><div>In: <b>${ts12(S.active ? S.active.in : rec.in)}</b></div><div>Out: <b>${rec.out && !S.active ? ts12(rec.out) : '—'}</b></div></div>
       <button class="btn sm" data-act="editDay" data-k="${k}">✎ Edit time</button></div>${S.active ? '' : outHistoryHTML(rec)}` : ''}
     <div style="margin-top:10px;text-align:left">${noteOpen || rec.note ? `<textarea id="note" placeholder="Write a note for today…" style="min-height:60px">${esc(rec.note || '')}</textarea>` : '<button class="btn sm block" data-act="noteEdit">📝 Add note</button>'}</div>
+    <div style="margin-top:12px"></div>
+    <div class="dl2"><div class="dlbox"><span>✅ Done</span><b id="dlDone">00:00:00</b></div><div class="dlbox" id="dlLeftBox"><span id="dlLeftLbl">⏳ Left</span><b id="dlLeft">00:00:00</b></div></div>
+    <div class="small" id="myTime" style="text-align:center;margin:-2px 0 4px"></div><div class="muted small" id="finishAt" style="margin-bottom:10px"></div>
+    <div id="needHint"></div>
+    ${dayStatusPicker(k, status, rec)}
   </div>
 
   ${todayTasksCard(now, todays, nextIdx, nx, k)}
@@ -569,6 +596,7 @@ function renderHome() {
   </div>
 `;
   const rs = $('#stReason'); if (rs) rs.oninput = () => { homePick.reason = rs.value; };
+  const ss = $('#stSel'); if (ss) ss.onchange = () => { const r2 = $('#stReason'); if (r2) homePick.reason = r2.value; homePick.s = ss.value; renderHome(); };
   const nt = $('#note'); if (nt) { let t0; nt.oninput = () => { clearTimeout(t0); t0 = setTimeout(() => { const v = nt.value.trim(), d = dayRec(k); if (v) d.note = v; else delete d.note; save(); }, 400); }; if (noteOpen && !rec.note) { nt.focus(); } }
   tick(true);
 }
@@ -580,7 +608,8 @@ function dayStatusPicker(k, status, rec) {
   const LI = leaveInfo();
   const off = status !== 'work';
   return `<div style="text-align:left;margin:0 0 12px">
-    <div class="chips" style="justify-content:center;align-items:center">${ib('status')}${['work', 'cl', 'ml', 'ol', 'holiday', 'weekend'].map(s => `<button class="chip ${s} ${p.s === s ? 'on' : ''}" data-act="pickStatus" data-s="${s}">${{ work: 'Working', cl: 'Casual Leave', ml: 'Medical Leave', ol: 'Other Leave', holiday: 'Holiday', weekend: 'Weekend 😊' }[s]}${LI[s] && LI[s].rem != null ? ` <span class="small" style="opacity:.8">· ${LI[s].rem < 0 ? `over by ${-LI[s].rem}` : `rem ${LI[s].rem}`}</span>` : ''}</button>`).join('')}</div>
+    <div class="row" style="gap:8px;align-items:center"><span class="small muted" style="white-space:nowrap">Today is</span>
+      <select id="stSel" class="stsel ${p.s}">${['work', 'cl', 'ml', 'ol', 'holiday', 'weekend'].map(s => `<option value="${s}" ${p.s === s ? 'selected' : ''}>${{ work: '🏢 Working', cl: '🏖 Casual Leave', ml: '🩺 Medical Leave', ol: '📝 Other Leave', holiday: '🎉 Holiday', weekend: '😊 Weekend' }[s]}${LI[s] && LI[s].rem != null ? ` (${LI[s].rem < 0 ? `over by ${-LI[s].rem}` : `${LI[s].rem} left`})` : ''}</option>`).join('')}</select>${ib('status')}</div>
     <div class="muted small" style="text-align:center;margin-top:6px">This month leave: CL ${LI.cl.month} · ML ${LI.ml.month} · Other ${LI.ol.month} &nbsp;|&nbsp; Year left: CL ${LI.cl.rem < 0 ? `over by ${-LI.cl.rem}` : `${LI.cl.rem}/${+st().leaveCL || 0}`} · ML ${LI.ml.rem < 0 ? `over by ${-LI.ml.rem}` : `${LI.ml.rem}/${+st().leaveML || 0}`}</div>
     ${needReason ? `<input id="stReason" style="margin-top:8px" placeholder="${p.s === 'holiday' ? 'Reason (e.g. Semester break, Govt holiday)' : p.s === 'ol' ? 'Write the leave (e.g. Adjustment)' : 'Reason (optional)'}" value="${esc(p.reason || '')}">
     ${p.s === 'ol' ? `<div class="chips" style="margin-top:6px">${['Adjustment', 'Duty leave', 'Earned leave'].map(x => `<button class="chip sm" data-act="pickReason" data-v="${x}">${x}</button>`).join('')}</div>` : ''}
@@ -658,15 +687,18 @@ function tick(full) {
         ? (!my ? `<div style="padding:2px 0">No office today (${TYPE_LABEL[dayType(k)]}).</div>` : pl.need > 0 ? `<div style="padding:2px 0">Still needed today: <b style="color:var(--warn)">${hm(pl.need)}</b></div>` : `<div style="padding:2px 0">✅ <b>Today complete.</b></div>`)
         : pl.need <= 0 ? `<div style="padding:2px 0">✅ <b>${KL[hk]} complete.</b> Nothing more needed for ${periodWord(hk)}.</div>`
         : `<div style="padding:2px 0">Still needed for ${periodWord(hk)}: <b style="color:var(--warn)">${hm(pl.need)}</b></div>${perDayText(pl)}`;
-      nh.innerHTML = st().needHint === false ? '' : `<div class="stat" style="margin:0 0 10px;text-align:left">${sel}${body}</div>`;
+      const sumLine = hk === 'today' ? (!my ? 'No office today' : pl.need > 0 ? `<b>${hm(pl.need)}</b> left today` : 'Today complete ✅')
+        : pl.need <= 0 ? `${KL[hk]} complete ✅` : `${KL[hk]}: <b>${hm(pl.need)}</b> left${pl.days && pl.avg > 0 ? ` · <b>${hm(pl.avg)}</b>/day` : ''}`;
+      const open = !!st().hintOpen;
+      nh.innerHTML = st().needHint === false ? '' : `<div class="stat hintbox ${open ? 'open' : ''}" style="margin:0 0 10px;text-align:left"><div class="row between hint-sum" data-act="togHint"><span>📅 ${sumLine}</span><span class="chev">${open ? '▴' : '▾'}</span></div>${open ? `<div style="margin-top:8px">${sel}${body}</div>` : ''}</div>`;
     }
     const bc = $('#balCard'); if (bc) bc.innerHTML = balanceCardInner();
     const ps = st().progressShow;
     $('#progs').innerHTML =
-      (ps.today ? progressHTML('Today', `needed today`, creditMin(k), tgt, { extra: todayNeed > 0 ? `${hm(todayNeed)} more today` : '' }) : '') +
-      (ps.week ? progressHTML('This week', rangeLabel(wk), sw.credit, sw.target, { extra: `required up to ${fmtD(now)}: ${hm(sw.targetToDate)}` }) : '') +
-      (ps.seg && hasBlocks() ? progressHTML(segLabel(), rangeLabel(sg), ssg.credit, ssg.target) : '') +
-      (ps.month ? progressHTML('This month', rangeLabel(cy), sc.credit, sc.target, { extra: `${sc.counts.work} working days` }) : '') ||
+      (ps.today ? progressHTML('Today', `need by ${{ today: 'Today', week: 'Week', seg: segLabel(), month: payLabel() }[hk] || ''} average`, creditMin(k), tgt) : '') +
+      (ps.week ? progressHTML('This week', rangeLabel(wk), sw.credit, sw.target, { toDate: sw.targetToDate, plan: aheadPlan(wk) }) : '') +
+      (ps.seg && hasBlocks() ? progressHTML(segLabel(), rangeLabel(sg), ssg.credit, ssg.target, { toDate: ssg.targetToDate, plan: aheadPlan(sg) }) : '') +
+      (ps.month ? progressHTML('This month', rangeLabel(cy), sc.credit, sc.target, { toDate: sc.targetToDate, plan: aheadPlan(cy), extra: `${sc.counts.work} working days` }) : '') ||
       '<div class="empty">Select which progress bars to show using the buttons above</div>';
   }
 }
@@ -719,7 +751,8 @@ async function setStatus(s) {
 let histAnchor = new Date();
 function renderHistory() {
   const cy = cycleOf(histAnchor); const sum = summarize(cy.start, cy.end);
-  header('Days', `Month ${rangeLabel(cy)}`);
+  header('Days & Report', `Month ${rangeLabel(cy)}`);
+  if (!rep.start) Object.assign(rep, periodContaining(rep.kind, new Date()));
   const ws = weekStartDay();
   const cells = [];
   const lead = (cy.start.getDay() - ws + 7) % 7;
@@ -733,6 +766,7 @@ function renderHistory() {
   }
   view.innerHTML = `
   <div class="card">
+    <h3><span>📆 Calendar</span><span class="sub">${rangeLabel(cy)}</span></h3>
     <div class="row between" style="margin-bottom:10px">
       <button class="btn sm" data-act="histPrev">‹ Prev</button><b>${rangeLabel(cy)}</b><button class="btn sm" data-act="histNext">Next ›</button>
     </div>
@@ -744,12 +778,13 @@ function renderHistory() {
     ${(() => { const up = S.holidays.filter(h => (h.to || h.from) >= todayKey()).sort((a, b) => a.from.localeCompare(b.from)).slice(0, 4); return up.length ? up.map(h => `<div class="li"><div class="avatar">${pkey(h.from).getDate()}<br>${MON[pkey(h.from).getMonth()]}</div><div class="grow"><b>${esc(h.name)}</b><span>${hRange(h)}</span></div></div>`).join('') : '<div class="muted small">No upcoming holidays. Add your academic calendar holiday list once — those days become holidays automatically.</div>'; })()}
     <button class="btn block" style="margin-top:8px" data-act="holidays">📅 Manage holiday list</button>
   </div>
-  <div class="card">
-    ${progressHTML('This month', rangeLabel(cy), sum.credit, sum.target)}
+  <div class="card"><h3><span>📈 This month</span><span class="sub">${rangeLabel(cy)}</span></h3>
+    ${(() => { const cur = dkey(cy.start) <= todayKey() && todayKey() <= dkey(cy.end); return progressHTML('This month', rangeLabel(cy), sum.credit, sum.target, cur ? { toDate: sum.targetToDate, plan: aheadPlan(cy) } : {}); })()}
     <div class="stats"><div class="stat"><div class="v">${sum.counts.work}</div><div class="k">Working days</div></div>
     <div class="stat"><div class="v">${sum.counts.cl + sum.counts.ml + sum.counts.ol}</div><div class="k">Leave (CL ${sum.counts.cl} · ML ${sum.counts.ml} · Other ${sum.counts.ol})</div></div>
     <div class="stat"><div class="v">${sum.counts.holiday}</div><div class="k">Holidays</div></div></div>
-  </div>`;
+  </div>${reportHTML()}`;
+  attachReport();
 }
 
 function editDay(k) {
@@ -816,19 +851,18 @@ function periodContaining(kind, date) {
   if (kind === 'seg') return segOf(date);
   return cycleOf(date);
 }
-function renderReport() {
+function reportHTML() {
   if (!rep.start) Object.assign(rep, periodContaining(rep.kind, new Date()));
   const sum = summarize(rep.start, rep.end);
   const cy = cycleOf(rep.start);
   const segLabels = segsOf(cy).map((x, i) => { const s = { ...x, idx: i }; return { i, label: `${pad(s.start.getDate())}–${pad(s.end.getDate())}`, s }; });
   const curSeg = rep.kind === 'seg' ? segOf(rep.start).idx : -1;
-  header('Report', `${rangeLabel(rep)} · ${daysTxt(rep)}`);
   const bal = sum.credit - sum.target, balDue = sum.creditToDate - sum.targetToDate;
   const tk = todayKey(), ongoing = dkey(rep.start) <= tk && dkey(rep.end) > tk, future = dkey(rep.start) > tk;
   const asOf = fmtD(new Date());
   const avg = sum.counts.work ? sum.worked / Math.max(1, sum.days.filter(d => d.type === 'work' && d.key <= tk && d.worked > 0).length) : 0;
-  view.innerHTML = `
-  <div class="card">
+  const html = `
+  <div class="card"><h3><span>📊 Report</span><span class="sub">${rangeLabel(rep)} · ${daysTxt(rep)}</span></h3>
     <div class="seg" style="align-items:center;flex-wrap:wrap;overflow:visible">
       ${ib('periods')}<button class="chip ${rep.kind === 'week' ? 'on' : ''}" data-act="repKind" data-k="week">Weekly</button>
       <button class="chip ${rep.kind === 'cycle' ? 'on' : ''}" data-act="repKind" data-k="cycle">${st().payMode === 'days' ? 'Pay period' : 'Monthly'}</button>
@@ -859,17 +893,12 @@ function renderReport() {
     ${(() => { if (!ongoing) return ''; const pl = aheadPlan(rep), needAll = pl.need;
       return needAll <= 0 ? `<div class="stat" style="margin-bottom:8px">✅ This range is already complete (+${hm(sum.credit - sum.target)}).</div>`
         : `<div class="stat" style="margin-bottom:8px;text-align:left"><div class="k">Still to do in this range</div><div style="font-size:15px;margin-top:4px">${pl.days ? `${daysWord(pl)} left · ` : ''}<b>${hm(needAll)}</b> needed</div>${pl.days ? `<div style="font-size:15px">➜ Average <b>${hm(pl.avg)}</b> per day${pl.avg > 14 * 60 ? ' (more than one day can hold)' : ''}</div>` : '<div class="small muted">No working day left in this range.</div>'}<div class="small muted" style="margin-top:2px">Office counts ${hm(dailyMin())}/day</div></div>`; })()}
-    ${(() => { const rows = sum.days.filter(d => d.key <= tk && (d.worked > 0 || (d.type === 'work' && schedMin(pkey(d.key).getDay())))).map(d => { const g = schedMin(pkey(d.key).getDay()), df = d.worked - (g || 0);
-        return `<div class="row between small" style="padding:3px 0;border-bottom:1px solid var(--line)"><span>${DOW[pkey(d.key).getDay()]} ${fmtD(pkey(d.key))}</span><span>${g ? `your time ${hm(g)} · ` : ''}worked <b>${hm(d.worked)}</b>${g ? ` <span style="color:var(${df >= 0 ? '--ok' : '--warn'})">(${df >= 0 ? '+' : '−'}${hm(Math.abs(df))})</span>` : ''}</span></div>`; }).join('');
-      const ds = sum.days.filter(d => d.key <= tk), gT = ds.reduce((a, d) => a + (d.type === 'work' ? (schedMin(pkey(d.key).getDay()) || 0) : 0), 0), wT = ds.reduce((a, d) => a + d.worked, 0), dT = wT - gT;
-      return rows ? `<div class="stat" style="margin-bottom:8px;text-align:left"><div class="k">By your office hours (up to ${asOf})</div><div style="font-size:15px;margin-top:4px">Your time <b>${hm(gT)}</b> · worked <b>${hm(wT)}</b> · <b style="color:var(${dT >= 0 ? '--ok' : '--warn'})">${dT >= 0 ? '+' : '−'}${hm(Math.abs(dT))}</b></div>
-        <details open style="margin-top:6px"><summary class="small">Per day</summary><div style="margin-top:6px">${rows}</div></details></div>` : ''; })()}
     <div class="muted small" style="margin:-4px 0 8px">${ib('balance')} How balance is calculated</div>
     ${future ? '<div class="muted small" style="margin-bottom:6px">This range is in the future.</div>' : ''}
-    ${progressHTML('Progress', '', sum.credit, sum.target)}
+    ${progressHTML('Progress', '', sum.credit, sum.target, ongoing ? { toDate: sum.targetToDate, plan: aheadPlan(rep) } : {})}
   </div>
   <div class="card">
-    <h3><span>Day by day ${ib('dayByDay')}</span><button class="btn sm" data-act="exportCsv">⇩ CSV</button></h3>
+    <h3><span>📋 Day by day ${ib('dayByDay')}</span><button class="btn sm" data-act="exportCsv">⇩ CSV</button></h3>
     <table class="t"><thead><tr><th>Date</th><th>Time</th><th class="r">Hours</th></tr></thead><tbody>
     ${sum.days.map(d => {
     const ses = d.rec && d.rec.in ? `${ts12(d.rec.in)}–${d.rec.out ? ts12(d.rec.out) : (S.active && d.key === dkey(new Date(S.active.in)) ? 'running' : '?')}` : '';
@@ -878,11 +907,21 @@ function renderReport() {
       <td>${tag}${ses || (d.type === 'work' && d.key < todayKey() ? '<span class="muted">—</span>' : '')}</td><td class="r">${d.credit ? hm(d.credit) : ''}</td></tr>`;
   }).join('')}
     </tbody></table>
-  </div>`;
+  </div>
+    ${(() => { const rows = sum.days.filter(d => d.key <= tk && (d.worked > 0 || (d.type === 'work' && schedMin(pkey(d.key).getDay())))).map(d => { const g = schedMin(pkey(d.key).getDay()), df = d.worked - (g || 0);
+        return `<div class="row between small" style="padding:3px 0;border-bottom:1px solid var(--line)"><span>${DOW[pkey(d.key).getDay()]} ${fmtD(pkey(d.key))}</span><span>${g ? `your time ${hm(g)} · ` : ''}worked <b>${hm(d.worked)}</b>${g ? ` <span style="color:var(${df >= 0 ? '--ok' : '--warn'})">(${df >= 0 ? '+' : '−'}${hm(Math.abs(df))})</span>` : ''}</span></div>`; }).join('');
+      const ds = sum.days.filter(d => d.key <= tk), gT = ds.reduce((a, d) => a + (d.type === 'work' ? (schedMin(pkey(d.key).getDay()) || 0) : 0), 0), wT = ds.reduce((a, d) => a + d.worked, 0), dT = wT - gT;
+      return rows ? `<div class="card"><h3><span>🕘 By your office hours</span><span class="sub">up to ${asOf}</span></h3><div style="text-align:left"><div style="font-size:15px;margin-top:4px">Your time <b>${hm(gT)}</b> · worked <b>${hm(wT)}</b> · <b style="color:var(${dT >= 0 ? '--ok' : '--warn'})">${dT >= 0 ? '+' : '−'}${hm(Math.abs(dT))}</b></div>
+        <details open style="margin-top:6px"><summary class="small">Per day</summary><div style="margin-top:6px">${rows}</div></details></div></div>` : ''; })()}
+`;
+  return html;
+}
+function attachReport() {
 
   const f = $('#rcFrom'), t = $('#rcTo');
   if (f) { const upd = () => { if (f.value && t.value && f.value <= t.value) { rep.start = pkey(f.value); rep.end = pkey(t.value); renderReport(); } }; f.onchange = upd; t.onchange = upd; }
 }
+function renderReport() { const y = scrollY; renderHistory(); window.scrollTo(0, y); }
 function exportCsv() {
   const sum = summarize(rep.start, rep.end);
   const rows = [['Date', 'Day', 'Type', 'Reason', 'In-Out', 'Worked (h:mm)', 'Counted (h:mm)', 'Target (h:mm)', 'Note']];
@@ -1193,6 +1232,10 @@ function renderSettings() {
     <div class="switch"><span>🏖 Leave (CL / ML / Other)</span><input type="checkbox" data-cnt="countLeave" ${st().countLeave ? 'checked' : ''}></div>
     <div class="switch"><span>🎉 Holiday</span><input type="checkbox" data-cnt="countHoliday" ${st().countHoliday ? 'checked' : ''}></div>
   </div>
+  <div class="card"><h3><span>🔤 Text size</span></h3>
+    <div class="chips">${[['xs', 'Extra small'], ['s', 'Small'], ['n', 'Normal'], ['l', 'Large']].map(([v, l]) => `<button class="chip ${(s.fontSize || 'n') === v ? 'on' : ''}" data-act="fontSize" data-v="${v}">${l}</button>`).join('')}</div>
+    <div class="muted small" style="margin-top:6px">Changes the size of everything in the app. Normal is the default.</div>
+  </div>
   <div class="card"><h3><span>✨ Animations</span></h3>
     <div class="switch"><span><b>Animations</b><br><span class="muted small">Turn off for a still app (no movement anywhere).</span></span><input type="checkbox" data-cnt="animations" ${s.animations !== false ? 'checked' : ''}></div>
     ${s.animations === false ? '' : `<label class="lbl">Page change style — tap to try</label>
@@ -1364,7 +1407,7 @@ function showUpdateBar() {
   const u = S.meta.update; let bar = $('#updBar');
   if (!u) { if (bar) bar.remove(); return; }
   if (sessionStorage.getItem('updHidden') === String(u.code)) return;
-  if (!bar) { bar = document.createElement('div'); bar.id = 'updBar'; bar.className = 'updbar'; document.body.appendChild(bar); }
+  if (!bar) { bar = document.createElement('div'); bar.id = 'updBar'; bar.className = 'updbar'; const tb = $('.topbar'); tb ? tb.prepend(bar) : document.body.appendChild(bar); }
   bar.innerHTML = `<div class="grow"><b>🆕 New version ${esc(u.tag)} available</b><div class="small" id="updTxt">Tap Download — it installs over this one, your data stays.</div><div class="bar hidden" id="updProg" style="margin-top:6px"><i style="width:0%"></i></div></div>
     <button class="btn sm primary" data-act="doUpdate" id="updBtn">Download</button><button class="updx" data-act="hideUpd" aria-label="Close">✕</button>`;
 }
@@ -2201,6 +2244,13 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 22, date: '17 Dec 2026', items: [
+    '🏠 Simpler Today: Punch button right under the timer, day status as a dropdown, the period summary is one line — tap to open.',
+    '📊 Progress bars show where you should be by today and the average needed per day.',
+    '📆 Days and Report are now one tab: calendar first, then report and day by day; "By your office hours" at the bottom.',
+    '🗂 Tap any card title to fold or open it (remembered). Settings start folded.',
+    '🔤 Text size: Extra small / Small / Normal / Large (Settings).',
+    '🆕 The update card now sits at the very top.'] },
   { id: 21, date: '17 Dec 2026', items: [
     '👋 New users: the app starts empty and asks your name, then your initial.',
     '📄 Classes asks for the officially shared routine PDF and the invigilator list together.'] },
@@ -2327,7 +2377,7 @@ document.addEventListener('change', e => {
   const el = e.target; if (!el.matches || !el.matches('input[data-lv]')) return;
   const f = el.dataset.lv;
   if (f === 'leaveStart') { if (!el.value) return; st().leaveStart = el.value.slice(5); } else st()[f] = Math.max(0, parseInt(el.value, 10) || 0);
-  save(); toast('Leave settings saved');
+  save(); toast('Leave settings saved'); const y = scrollY; if (tab === 'settings') renderSettings(); window.scrollTo(0, y);
 });
 document.addEventListener('change', e => {
   const el = e.target; if (!el.matches || !el.matches('input[data-cnt]')) return;
@@ -2347,6 +2397,7 @@ document.addEventListener('click', async e => {
   const a = el.dataset.act;
   switch (a) {
     case 'tutorials': return tutorialMenu();
+    case 'fontSize': { st().fontSize = el.dataset.v; save(); applyTheme(); const y = scrollY; renderSettings(); return window.scrollTo(0, y); }
     case 'animStyle': { st().animStyle = el.dataset.v; save(); applyTheme(); const y = scrollY; renderSettings(); window.scrollTo(0, y); return animEnter('r'); }
     case 'animSpeed': { st().animSpeed = el.dataset.v; save(); applyTheme(); const y = scrollY; renderSettings(); window.scrollTo(0, y); return animEnter('r'); }
     case 'splashTry': return splash();
@@ -2357,6 +2408,7 @@ document.addEventListener('click', async e => {
     case 'setStatus': return setStatus(el.dataset.s);
     case 'perms': return permissionsScreen(false);
     case 'dutyUpload': return uploadDuty('duty');
+    case 'togHint': { st().hintOpen = !st().hintOpen; save(); tick._p = 0; return tick(true); }
     case 'hintKind': { st().hintKind = el.dataset.v; save(); tick._p = 0; tick._n = null; return tick(true); }
     case 'balKind': { st().balKind = el.dataset.v; save(); const b = $('#balCard'); if (b) b.innerHTML = balanceCardInner(); return; }
     case 'whatsNew': return showWhatsNew(true);
@@ -2551,16 +2603,15 @@ const TOURS = [
     { sel: '#punchBtn', text: 'Tap <b>Punch In</b> when you reach office. Tap again to <b>Punch Out</b> when you leave.' },
     { sel: '.ring-wrap', text: 'The timer shows how long you worked today. It keeps running even if the app is closed — also in the notification bar.' },
     { sel: '.dl2', text: '<b>Done</b> = time worked today. <b>Left</b> = how much more you need. <b>Extra</b> = more than needed.' },
-    { sel: '#needHint', text: 'Choose <b>Today, Week, 10 days or Month</b>. Office counts 6h per working day; the timer follows the average you choose.' },
-    { sel: parentOf('[data-act=pickStatus]'), text: 'On leave or holiday? Pick <b>Casual / Medical / Other Leave or Holiday</b>, then <b>Submit</b>. <b>rem</b> = leaves left this year.' },
+    { sel: '#needHint', text: 'One line shows what is left for the period. Tap it to open and choose <b>Today, Week, 10 days or Month</b> — office counts 6h per working day; the timer follows the average you choose.' },
+    { sel: '#stSel', text: 'On leave or holiday? Choose <b>Casual / Medical / Other Leave or Holiday</b> here, then <b>Submit</b>. The number shows how many leaves are left this year.' },
     { sel: () => $('[data-act=noteEdit]') || $('#note'), text: 'Tap <b>Add note</b> to write something about the day.' },
     { sel: '[data-act=homeView][data-v=next]', text: 'Tap <b>Next day</b> to see tomorrow: office time, classes and duties. You also get one summary at 9 PM.' }] },
-  { id: 'history', icon: '📆', title: 'Days', steps: [
+  { id: 'history', icon: '📆', title: 'Days & Report', steps: [
     { sel: '.cal', text: 'Your month at a glance. Each day shows the hours worked, leave, holiday or weekend.' },
     { sel: () => $('.cal .d:not(.out)'), text: 'Tap any day to <b>edit</b> punch times, mark leave/holiday or write a note.' },
     { sel: parentOf('[data-act=histPrev]'), text: 'Go to the <b>previous or next month</b> here.' },
-    { sel: '[data-act=holidays]', text: 'Add the <b>holiday list</b> from the academic calendar — those days need no punch.' }] },
-  { id: 'report', icon: '📊', title: 'Report', steps: [
+    { sel: '[data-act=holidays]', text: 'Add the <b>holiday list</b> from the academic calendar — those days need no punch.' },
     { sel: parentOf('[data-act=repKind]'), text: 'Choose <b>week, month, a block or your own range</b> to see worked hours and balance.' },
     { sel: () => $('.stat'), text: 'Worked hours, hours needed and your balance (+ ahead / − behind) for that range.' },
     { sel: '[data-act=exportCsv]', text: 'Export the report as a <b>CSV</b> file (opens in Excel).' }] },
@@ -2600,6 +2651,8 @@ function runTour(t) {
   const show = async () => {
     const s = t.steps[i];
     let el = typeof s.sel === 'function' ? s.sel() : $(s.sel);
+    if (el && el.closest) { const fc = el.closest('.card.cz.closed'); if (fc) fc.classList.remove('closed'); }   // open a folded card for the tour
+    if (el && el.closest && el.closest('#needHint') && !st().hintOpen) { st().hintOpen = true; tick._p = 0; tick(true); el = typeof s.sel === 'function' ? s.sel() : $(s.sel); }
     if (el && el.offsetParent === null) el = null;
     if (el) { el.scrollIntoView({ block: 'center' }); await new Promise(r => setTimeout(r, 300)); }
     const vw = innerWidth, vh = innerHeight;
