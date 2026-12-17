@@ -291,8 +291,9 @@ html[data-anim=tab] #view.enter { transform-origin: var(--ox, 50%) var(--oy, 100
 .noanim *, .noanim *::before, .noanim *::after { animation: none !important; transition: none !important; }
 /* collapsible cards */
 .card.cz > h3 { cursor: pointer; user-select: none; }
-.card.cz > h3::after { content: "▾"; margin-left: 8px; color: var(--muted); font-size: 14px; transition: transform .25s ease; }
-.card.cz.closed > h3::after { transform: rotate(-90deg); }
+.card.cz > h3::after { content: "Hide ▴"; margin-left: 8px; flex: 0 0 auto; white-space: nowrap; color: var(--muted); font-size: 11px; font-weight: 600; border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; align-self: center; }
+.card.cz.closed > h3::after { content: "Expand ▾"; color: var(--primary); border-color: currentColor; }
+.donetag { color: var(--ok); }
 .card.cz.closed > :not(h3) { display: none !important; }
 .card.cz.closed > h3 { margin-bottom: 0; }
 /* period summary line on Today */
@@ -310,3 +311,7 @@ html[data-fs=l] #app, html[data-fs=l] #modal { zoom: 1.12; }
 .topbar .updbar { position: static; order: -1; width: 100%; flex-basis: 100%; margin: 0 0 8px; left: auto; right: auto; top: auto; box-shadow: none; }
 .topbar .updbar { flex: 0 0 100% !important; min-width: 0; }
 .topbar .updbar > .grow { min-width: 0; flex: 1; }
+
+.punch-mini { white-space: nowrap; color: var(--bad); border-color: var(--bad); background: transparent; }
+.ok-t { color: var(--ok); font-weight: 600; }
+.punch-mini.just { animation: punchPop .5s var(--ease-spring); }

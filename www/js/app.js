@@ -439,8 +439,9 @@ function callBtns(c) {
 function classCard(c, opts = {}) {
   const now = new Date(), nm = now.getHours() * 60 + now.getMinutes();
   let cls = '', extra = '';
-  if (opts.today) {
-    if (nm >= c.end) cls = 'done';
+  const isToday = opts.today || (opts.dow != null && opts.dow === now.getDay() && dayType(todayKey()) === 'work');
+  if (isToday) {
+    if (nm >= c.end) { cls = 'done'; extra = '<span class="countdown donetag">✅ Completed</span>'; }
     else if (nm >= c.start) { cls = 'now'; extra = `<span class="countdown">● Running · ends in ${c.end - nm} min</span>`; }
     else if (opts.next) extra = `<span class="countdown">Starts in ${hm(c.start - nm)}</span>`;
   }
@@ -573,11 +574,11 @@ function renderHome() {
     ${status !== 'work' && !rec.present && !S.active && !rec.in ? `<div class="banner" style="text-align:center;margin:0">${{ holiday: '🎉', cl: '🏖', ml: '🩺', weekend: '😊' }[status] || ''} <b>${TYPE_LABEL[status]}${reasonOf(k) ? ' — ' + esc(reasonOf(k)) : ''}</b><br><span class="small">No punch needed today.</span></div>
       <button class="btn block" style="margin-top:8px" data-act="present">🏢 Present / office today anyway</button>` : `
     ${S.active && dkey(new Date(S.active.in)) !== k ? `<div class="banner" style="margin:0 0 8px">⚠️ You did not punch out on <b>${fmtD(new Date(S.active.in))}</b>. Tap the button to set that day's punch-out time.</div>` : ''}
-    <button class="btn punch-btn ${S.active || rec.out ? 'bad' : 'ok'}" data-act="punch" id="punchBtn">${S.active && dkey(new Date(S.active.in)) !== k ? '✎  Fix missed punch out' : S.active ? '■  Punch Out' : rec.out ? '↻  Punch Out' : '▶  Punch In'}</button>
+    ${rec.out && !S.active ? '' : `<button class="btn punch-btn ${S.active ? 'bad' : 'ok'}" data-act="punch" id="punchBtn">${S.active && dkey(new Date(S.active.in)) !== k ? '✎  Fix missed punch out' : S.active ? '■  Punch Out' : '▶  Punch In'}</button>`}
     ${status !== 'work' && rec.present && !rec.in && !S.active ? '<button class="btn sm ghost" data-act="notPresent" style="margin-top:6px">Undo — not working today</button>' : ''}`}
     ${rec.in || S.active ? `<div class="row between" style="margin-top:10px;text-align:left">
-      <div class="small"><div>In: <b>${ts12(S.active ? S.active.in : rec.in)}</b></div><div>Out: <b>${rec.out && !S.active ? ts12(rec.out) : '—'}</b></div></div>
-      <button class="btn sm" data-act="editDay" data-k="${k}">✎ Edit time</button></div>${S.active ? '' : outHistoryHTML(rec)}` : ''}
+      <div class="small">${rec.out && !S.active ? '<div class="ok-t">✅ Punched out</div>' : ''}<div>In: <b>${ts12(S.active ? S.active.in : rec.in)}</b></div><div>Out: <b>${rec.out && !S.active ? ts12(rec.out) : '—'}</b></div></div>
+      <div class="row" style="gap:6px;flex:0 0 auto">${rec.out && !S.active ? '<button class="btn sm punch-mini" data-act="punch" id="punchBtn">↻ Out again</button>' : ''}<button class="btn sm" data-act="editDay" data-k="${k}">✎ Edit</button></div></div>${S.active ? '' : outHistoryHTML(rec)}` : ''}
     <div style="margin-top:10px"></div>${dayStatusPicker(k, status, rec)}
     <div style="margin-top:0;text-align:left">${noteOpen || rec.note ? `<textarea id="note" placeholder="Write a note for today…" style="min-height:60px">${esc(rec.note || '')}</textarea>` : '<button class="btn sm block" data-act="noteEdit">📝 Add note</button>'}</div>
     <div style="margin-top:12px"></div>
@@ -819,7 +820,12 @@ function editDay(k) {
       const changes = [];
       if ((nIn || null) !== (origIn || null)) changes.push(`Punch in: ${origIn ? ts12(origIn) : '—'} → <b>${nIn ? ts12(nIn) : '—'}</b>`);
       if (!isActive && (nOut || null) !== (origOut || null)) changes.push(`Punch out: ${origOut ? ts12(origOut) : '—'} → <b>${nOut ? ts12(nOut) : '—'}</b>`);
-      if (changes.length && !(await confirmBox('Change time?', changes.join('<br>'), 'Yes, change'))) return draw();
+      if (status !== dayType(k)) changes.push(`Status: ${TYPE_LABEL[dayType(k)]} → <b>${TYPE_LABEL[status]}</b>`);
+      { const tm0 = parseDur(vTarget); if ((tm0 == null ? null : tm0) !== (r.target == null ? null : r.target)) changes.push(`Target: → <b>${tm0 == null ? 'default' : hm(tm0)}</b>`); }
+      if (reason.trim() !== (reasonOf(k) || '')) changes.push(`Reason: <b>${esc(reason.trim()) || '—'}</b>`);
+      if (note !== (r.note || '')) changes.push('Note updated');
+      if (!changes.length) { closeModal(); return toast('No changes'); }
+      if (!(await confirmBox('Save changes?', `${fmtDL(d)}<br><br>${changes.join('<br>')}`, 'Yes, save'))) return draw();
       const rec = dayRec(k);
       const auto = autoType(k);
       rec.status = status === auto ? 'auto' : status;
@@ -970,7 +976,7 @@ function renderClasses() {
     <h3><span>My weekly routine ${ib('routine')}</span><span class="sub">${S.classes.length} classes</span></h3>
     ${routineDateHTML()}
     ${editMode.classes ? '<button class="btn sm primary" data-act="addClass" style="margin-bottom:8px">＋ Add class</button>' : ''}
-    ${byDay.length ? byDay.map(x => `<div class="daytitle">${DOWL[x.d]}</div>${x.list.map(c => classCard(c, { edit: editMode.classes })).join('')}`).join('') + SRC_NOTE : needRoutine('classes')}
+    ${byDay.length ? byDay.map(x => `<div class="daytitle">${DOWL[x.d]}</div>${x.list.map(c => classCard(c, { edit: editMode.classes, dow: x.d })).join('')}`).join('') + SRC_NOTE : needRoutine('classes')}
   </div>
   <div class="card"><h3><span>CR / ACR ${ib('crs')}</span><span class="sub">${updTxt('crs')}</span></h3>
     <div class="chips" style="margin-bottom:6px"><button class="chip sm ${!crAll ? 'on' : ''}" data-act="crMode" data-v="0">My sections</button><button class="chip sm ${crAll ? 'on' : ''}" data-act="crMode" data-v="1">All sections (${crs.length})</button></div>
@@ -1780,7 +1786,7 @@ async function renderNextDay() {
     ${p.type !== 'work' ? `<div class="muted small">No office tomorrow.${nxtWork ? ` Next working day: <b>${DOWL[nxtWork.getDay()]}, ${fmtD(nxtWork)}</b>` : ''}</div>` : ''}
   </div>
   ${st().classesOn !== false ? `<div class="card"><h3><span>📚 Classes</span><span class="sub">${p.classes.length}</span></h3>${p.classes.length ? p.classes.map(c => classCard(c)).join('') : S.classes.length ? '<div class="empty">No classes 🎉</div>' : needRoutine('classes')}</div>` : ''}
-  ${st().invigOn ? `<div class="card"><h3><span>📝 Exam duty</span><span class="sub">${p.duties.length}</span></h3>${p.duties.length ? p.duties.map(x => dutyCard(x)).join('') + '<div class="srcnote" style="border-color:var(--warn);color:var(--warn)">⚠️ Match with the main officially shared invigilator list.</div>' : `<div class="empty">${S.invig ? 'No exam duty 🎉' : 'Invigilator list not uploaded'}</div>`}</div>` : ''}
+  ${st().invigOn ? `<div class="card"><h3><span>📝 Exam duty</span><span class="sub">${p.duties.length}</span></h3>${p.duties.length ? p.duties.map(x => dutyCard(x)).join('') + '<div class="srcnote" style="border-color:var(--warn);color:var(--warn)">⚠️ Match with the main sheet — the officially shared invigilator list.</div>' : `<div class="empty">${S.invig ? 'No exam duty 🎉' : 'Invigilator list not uploaded'}</div>`}</div>` : ''}
   <div class="card"><h3><span>🔔 Reminders</span><span class="sub">${p.rems.length}</span></h3>${p.rems.length ? p.rems.map(reminderRow).join('') : '<div class="empty">No reminders</div>'}<button class="btn sm" data-act="addRem" style="margin-top:6px">＋ Add reminder</button></div>
   ${st().nightSummary ? `<div class="muted small" style="text-align:center">🌙 You also get all of this in one notification at ${m12(t2m(st().nightTime || '21:00'))} tonight.</div>` : ''}`;
 }
@@ -1890,12 +1896,17 @@ function myDuties() {
   if (!S.invig || !window.Parser || !st().initial) return [];
   return window.Parser.facultyDuties({ duties: S.invig.duties, meta: S.invig.meta }, st().initial).sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start);
 }
+function dutyState(d) {
+  const t = todayKey(); if (d.date < t) return 'done'; if (d.date > t) return 'up';
+  const n = new Date(), nm = n.getHours() * 60 + n.getMinutes(), st0 = d.start != null && d.start < 9999 ? d.start : null, en = d.end != null && d.end < 9999 ? d.end : (st0 != null ? st0 + 90 : null);
+  if (en != null && nm >= en) return 'done'; if (st0 != null && nm >= st0) return 'now'; return 'up';
+}
 function dutyCard(d, opts = {}) {
-  const past = d.date < todayKey();
-  return `<div class="cls ${past ? 'done' : ''} ${opts.next ? 'now' : ''}" style="${d.ci ? 'border-left-color:var(--hol)' : ''}">
+  const ds = dutyState(d), past = ds === 'done';
+  return `<div class="cls ${past ? 'done' : ''} ${opts.next || ds === 'now' ? 'now' : ''}" style="${d.ci ? 'border-left-color:var(--hol)' : ''}">
     <div class="room"><b>${esc(d.room)}</b><span>Room</span></div>
     <div class="info"><div class="l1">${dutyDateLbl(d)} · ${esc(d.time || d.shiftDisplay || '')}</div>
-      <div class="l2">${d.ci ? '<b style="color:var(--hol)">⭐ Chief Invigilator</b>' : 'Invigilator'}${d.shift ? ' · ' + esc(d.shift) : ''}${opts.next ? ' · <b style="color:var(--ok)">Next duty</b>' : ''}${manFlag(d)}${d.clash && d.clash.length ? ` · <span style="color:var(--bad)">clash: ${esc(d.clash.join(', '))}</span>` : ''}</div>
+      <div class="l2">${d.ci ? '<b style="color:var(--hol)">⭐ Chief Invigilator</b>' : 'Invigilator'}${d.shift ? ' · ' + esc(d.shift) : ''}${past ? ' · <b class="donetag">✅ Completed</b>' : ds === 'now' ? ' · <b style="color:var(--ok)">● Running now</b>' : opts.next ? ' · <b style="color:var(--ok)">Next duty</b>' : ''}${manFlag(d)}${d.clash && d.clash.length ? ` · <span style="color:var(--bad)">clash: ${esc(d.clash.join(', '))}</span>` : ''}</div>
       ${d.with && d.with.length ? `<div class="small" style="margin-top:6px"><span class="muted">With:</span> ${d.with.map(facChip).join('')}</div>` : ''}
       ${!d.ci && d.ciList && d.ciList.length ? `<div class="small"><span class="muted">CI:</span> ${d.ciList.map(facChip).join('')}</div>` : ''}
       ${editMode.duty && d.id ? `<div class="acts"><button class="call" data-act="editDuty" data-id="${d.id}">✎ Edit</button></div>` : ''}
@@ -1931,7 +1942,7 @@ function todayTasksCard(now, todays, nextIdx, nx, k) {
   const n = (showCls ? todays.length : 0) + duties.length + rems.length;
   let html = '';
   if (showCls && todays.length) html += `<div class="daytitle">📚 Classes (${todays.length})</div>` + todays.map((c, i) => classCard(c, { today: true, next: i === nextIdx })).join('');
-  if (duties.length) html += `<div class="daytitle">📝 Exam duty (${duties.length})</div>` + duties.map(d => dutyCard(d)).join('') + '<div class="srcnote" style="border-color:var(--warn);color:var(--warn);margin-top:4px">⚠️ Match with the main officially shared invigilator list.</div>';
+  if (duties.length) html += `<div class="daytitle">📝 Exam duty (${duties.length})</div>` + duties.map(d => dutyCard(d)).join('') + '<div class="srcnote" style="border-color:var(--warn);color:var(--warn);margin-top:4px">⚠️ Match with the main sheet — the officially shared invigilator list.</div>';
   if (rems.length) html += `<div class="daytitle">🔔 Reminders (${rems.length})</div>` + rems.map(reminderRow).join('');
   if (!n) html = showCls && !S.classes.length ? needRoutine('classes') : '<div class="empty">Nothing scheduled for today 🎉</div>';
   if (showCls && nx && dkey(nx.date) !== k) html += `<div class="daytitle">Next class · ${DOWL[nx.date.getDay()]} ${fmtD(nx.date)}</div>${classCard(nx.c)}`;
@@ -1946,7 +1957,7 @@ function dutyTodayCard() {
   const t = todayKey(), tm = dkey(addDays(new Date(), 1));
   const ds = myDuties().filter(d => d.date === t || d.date === tm);
   if (!ds.length) return '';
-  return `<div class="card"><h3><span>📝 Exam duty</span><span class="sub">today & tomorrow</span></h3>${ds.map(d => dutyCard(d)).join('')}<div class="srcnote" style="border-color:var(--warn);color:var(--warn)">⚠️ Match with the main officially shared invigilator list.</div></div>`;
+  return `<div class="card"><h3><span>📝 Exam duty</span><span class="sub">today & tomorrow</span></h3>${ds.map(d => dutyCard(d)).join('')}<div class="srcnote" style="border-color:var(--warn);color:var(--warn)">⚠️ Match with the main sheet — the officially shared invigilator list.</div></div>`;
 }
 function dutyTimeFields(d) {
   const t = `${m12(d.start)}–${m12(d.end)}`; const x = pkey(d.date);
@@ -1986,12 +1997,12 @@ async function renderDuty() {
   const P = await loadInvigParser(); if (tab !== 'duty') return;
   let idFix = false; S.invig.duties.forEach(d => { if (!d.id) { d.id = uid(); idFix = true; } }); if (idFix) save();
   const sched = { duties: S.invig.duties, meta: S.invig.meta };
-  const mine = myDuties(); const t = todayKey(); const nextIdx = mine.findIndex(d => d.date >= t);
+  const mine = myDuties(); const t = todayKey(); const nextIdx = mine.findIndex(d => dutyState(d) !== 'done');
   const dates = P.allDates(sched);
   if (!dutyDate || !dates.find(d => d.date === dutyDate)) dutyDate = (dates.find(d => d.date >= t) || dates[dates.length - 1] || {}).date || '';
   let body = '';
   if (dutyView === 'mine') {
-    body = !st().initial ? needRoutine('classes') : mine.length ? `<div class="row wrap" style="gap:6px;margin-bottom:8px"><button class="btn sm primary" data-act="dutyCal">📅 Add my ${mine.filter(d => d.date >= t).length} duties to Calendar</button></div>` + mine.map((d, i) => dutyCard(d, { next: i === nextIdx })).join('') : `<div class="empty">No duties for ${esc(st().initial)} in this list 🎉</div>`;
+    body = !st().initial ? needRoutine('classes') : mine.length ? `<div class="row wrap" style="gap:6px;margin-bottom:8px"><button class="btn sm primary" data-act="dutyCal">📅 Add my ${mine.filter(d => dutyState(d) !== 'done').length} duties to Calendar</button></div><div class="srcnote" style="border-color:var(--warn);color:var(--warn);margin:0 0 8px">⚠️ Match with the main sheet — the officially shared invigilator list.</div>` + mine.map((d, i) => dutyCard(d, { next: i === nextIdx })).join('') : `<div class="empty">No duties for ${esc(st().initial)} in this list 🎉</div>`;
   } else if (dutyView === 'date') {
     body = `<div class="seg" style="margin-bottom:8px">${dates.map(d => `<button class="chip ${d.date === dutyDate ? 'on' : ''}" data-act="dutyDate" data-d="${d.date}">${dutyDateLbl(d)}</button>`).join('')}</div>` + P.dateDuties(sched, dutyDate).sort((a, b) => a.start - b.start || String(a.room).localeCompare(String(b.room), undefined, { numeric: true })).map(slotCard).join('');
   } else if (dutyView === 'search') {
@@ -2245,6 +2256,10 @@ async function permissionsScreen(first) {
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
   { id: 23, date: '17 Dec 2026', items: [
+    '✅ Exam duties and today\'s classes show "Completed" once their time is over; "Next duty" moves to the next one.',
+    '✎ Editing punch in/out time asks to confirm before saving.',
+    '▸ Folded cards say "Tap to expand" / "Hide".',
+    '🔘 After you punch out, the big button goes away; a small "↻ Out again" button sits beside the In/Out time.',
     '📌 "Today is Working / Leave…" now sits right under the Punch button.',
     '👆 The summary line under Punch now says "Details" and "Tap to see how it is counted", so it is clear it opens.'
   ]},
@@ -2333,7 +2348,7 @@ function showWhatsNew(force) {
 
 // ---------------- Help ("i" buttons) ----------------
 const HELP = {
-  punch: ['Punch In / Out', 'Tap <b>Punch In</b> when you reach the office and <b>Punch Out</b> when you leave. Time is counted from punch in to punch out — closing or killing the app does not stop it.<br><br>One in/out per day. Tapping <b>Punch Out again</b> asks first and replaces the out time; the history (1st, 2nd… last) is kept and the <b>last</b> one counts.<br><br><b>✎ Edit time</b> changes the in/out time (asks for confirmation). <b>🎯</b> changes today\'s target only.'],
+  punch: ['Punch In / Out', 'Tap <b>Punch In</b> when you reach the office and <b>Punch Out</b> when you leave. Time is counted from punch in to punch out — closing or killing the app does not stop it.<br><br>One in/out per day. After punch out the big button becomes a small <b>↻ Out again</b> beside the time. Tapping it asks first and replaces the out time; the history (1st, 2nd… last) is kept and the <b>last</b> one counts.<br><br><b>✎ Edit</b> changes the in/out time (asks for confirmation). <b>🎯</b> changes today\'s target only.'],
   status: ['Day status', 'Choose what today is: Working, Casual Leave, Medical Leave, Holiday or Weekend, then tap <b>Submit</b>.<br><br>On leave / holiday / weekend no punch is needed and the day has no target. If you still go to the office, tap <b>Present / office today anyway</b> to punch.<br><br>If <b>Count all days</b> is on, these days are counted as a full day (e.g. 6h).'],
   progress: ['Progress', 'Shows how many hours are done vs required for today, this week, the current 10-day block (26–05, 06–15, 16–25) and this month (26 → 25).<br><br>Use the buttons to choose which bars to show. Orange = hours still needed, green = extra.'],
   todayClasses: ['Today\'s tasks', 'Everything for today in one place: your classes (room, section, time, course — running class is green, finished ones are faded), exam duties and reminders.<br><br>📞 CR / ACR calls that section\'s class representative. Tomorrow and later things are in <b>Upcoming</b>.'],
