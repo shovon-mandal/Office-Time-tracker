@@ -289,7 +289,9 @@ function summarize(start, end, now = Date.now()) {
   for (let d = new Date(start); d <= end; d = addDays(d, 1)) {
     const k = dkey(d), type = dayType(k), w = workedMin(k, now), c = creditMin(k, now), t = targetMin(k);
     res.worked += w; res.credit += c; res.target += t; res.counts[type]++;
-    if (k <= tk) { res.targetToDate += t; res.creditToDate += c; }
+    // today still open (not punched out): count only what is done so far, so you are not "behind" before the day ends
+    if (k < tk) { res.targetToDate += t; res.creditToDate += c; }
+    else if (k === tk) { const open = t > 0 && (!recOf(k).out || (S.active && dkey(new Date(S.active.in)) === k)); res.todayOpen = open; res.targetToDate += open ? Math.min(t, c) : t; res.creditToDate += c; }
     res.days.push({ key: k, date: new Date(d), type, worked: w, credit: c, target: t, rec: S.days[k] });
   }
   return res;
@@ -1856,15 +1858,15 @@ function upcomingItems(days = 14) {
     const d = addDays(new Date(), i), k = dkey(d), p = dayPlan(d), base = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
     if (i > 0 && (p.type === 'holiday' || p.type === 'cl' || p.type === 'ml' || p.type === 'ol')) out.push({ at: base, icon: p.type === 'holiday' ? '🎉' : '🏖', title: `${TYPE_LABEL[p.type]}${p.reason ? ' — ' + p.reason : ''}`, sub: 'All day' });
     p.classes.forEach(c => out.push({ at: base + c.start * 60000, end: base + c.end * 60000, icon: '📚', title: `Room ${c.room} · Sec ${c.section}`, sub: `${m12(c.start)} · ${c.course}` }));
-    p.duties.forEach(x => out.push({ at: base + (x.start || 540) * 60000, end: base + (x.end || 600) * 60000, icon: '📝', title: `Exam duty · Room ${x.room}${x.ci ? ' (CI)' : ''}`, sub: `${x.time || ''}${x.with && x.with.length ? ' · with ' + x.with.join(', ') : ''}` }));
+    p.duties.forEach(x => out.push({ at: base + (x.start || 540) * 60000, end: base + (x.end || ((x.start || 540) + 90)) * 60000, icon: '📝', title: `Exam duty · Room ${x.room}${x.ci ? ' (CI)' : ''}`, sub: `${x.time || ''}${x.with && x.with.length ? ' · with ' + x.with.join(', ') : ''}` }));
     p.rems.forEach(x => out.push({ at: base + (t2m(x.time || '09:00')) * 60000, icon: '🔔', title: x.title, sub: `${x.time ? m12(t2m(x.time)) : ''}${x.note ? ' · ' + x.note : ''}` }));
   }
   return out.filter(x => (x.end || x.at + 60000) > now).sort((a, b) => a.at - b.at);
 }
-function whenLabel(at) {
+function whenLabel(at, end) {
   const d = new Date(at), k = dkey(d), t = todayKey(), tm = dkey(addDays(new Date(), 1));
   const left = at - Date.now();
-  if (left <= 0) return 'Now';
+  if (left <= 0) return end ? `● Running · ends in ${hm(Math.max(0, end - Date.now()) / 60000)}` : '● Now';
   if (k === t) return left < 3600000 ? `In ${Math.round(left / 60000)} min` : `Today, in ${hm(left / 60000)}`;
   if (k === tm) return 'Tomorrow';
   return `${DOW[d.getDay()]}, ${fmtD(d)}`;
@@ -1872,7 +1874,7 @@ function whenLabel(at) {
 function upcomingCard() {
   if (st().invigOn && S.invig && !window.Parser) { loadInvigParser().then(() => { if (tab === 'home' && homeView === 'today') renderHome(); }); }
   const items = upcomingItems();
-  const row = (x, big) => `<div class="li" style="${big ? 'padding:4px 0 8px' : ''}"><div class="avatar" style="${big ? 'width:46px;height:46px;font-size:22px' : 'font-size:18px'}">${x.icon}</div><div class="grow"><b style="${big ? 'font-size:16px' : ''}">${esc(x.title)}</b><span>${esc(x.sub)}</span></div><span class="pill ${x.at - Date.now() < 3600000 ? 'ok' : ''}" style="white-space:nowrap">${whenLabel(x.at)}</span></div>`;
+  const row = (x, big) => `<div class="li" style="${big ? 'padding:4px 0 8px' : ''}"><div class="avatar" style="${big ? 'width:46px;height:46px;font-size:22px' : 'font-size:18px'}">${x.icon}</div><div class="grow"><b style="${big ? 'font-size:16px' : ''}">${esc(x.title)}</b><span>${esc(x.sub)}</span></div><span class="pill ${x.at - Date.now() < 3600000 ? 'ok' : ''}" style="white-space:nowrap">${whenLabel(x.at, x.end)}</span></div>`;
   if (!items.length) return `<div class="card"><h3><span>⏭ Upcoming</span></h3><div class="empty">Nothing coming up in the next 2 weeks 🎉</div></div>`;
   const more = items.slice(1, 11);
   return `<div class="card"><h3><span>⏭ Upcoming</span><span class="sub">${items.length > 10 ? '10+' : items.length} item${items.length > 1 ? 's' : ''}</span></h3>
@@ -1985,7 +1987,7 @@ function balanceCardInner() {
     <div class="chips" style="margin-bottom:10px">${kindChips().map(([k2, l]) => `<button class="chip sm ${kind === k2 ? 'on' : ''}" data-act="balKind" data-v="${k2}">${l}</button>`).join('')}</div>
     <div class="stats" style="margin-bottom:8px">
       <div class="stat"><div class="v">${hm(sum.creditToDate)}</div><div class="k">Done up to ${fmtD(now)}</div></div>
-      <div class="stat"><div class="v">${hm(sum.targetToDate)}</div><div class="k">Needed up to ${fmtD(now)}</div></div>
+      <div class="stat"><div class="v">${hm(sum.targetToDate)}</div><div class="k">${sum.todayOpen ? 'Needed so far (today counts as you work)' : `Needed up to ${fmtD(now)}`}</div></div>
       <div class="stat"><div class="v ${bal >= 0 ? 'plus' : 'minus'}">${bal >= 0 ? '+' : '−'}${hm(Math.abs(bal))}</div><div class="k">${bal >= 0 ? 'Extra so far' : 'Behind so far'}</div></div>
     </div>
     ${(() => { const tDone = !(S.active && dkey(new Date(S.active.in)) === tk) && recOf(tk).out, past = sum.days.filter(d => (d.key < tk || (d.key === tk && tDone)) && d.target > 0); if (!past.length) return ''; const avg = past.reduce((a, d) => a + d.credit, 0) / past.length, per = dailyMin(), dv = avg - per;
@@ -2055,7 +2057,7 @@ async function renderDuty() {
   const P = await loadInvigParser(); if (tab !== 'duty') return;
   let idFix = false; S.invig.duties.forEach(d => { if (!d.id) { d.id = uid(); idFix = true; } }); if (idFix) save();
   const sched = { duties: S.invig.duties, meta: S.invig.meta };
-  const mine = myDuties(); const t = todayKey(); const nextIdx = mine.findIndex(d => dutyState(d) !== 'done');
+  const mine = myDuties(); const t = todayKey(); const nextIdx = mine.findIndex(d => dutyState(d) === 'up');
   const dates = P.allDates(sched);
   if (!dutyDate || !dates.find(d => d.date === dutyDate)) dutyDate = (dates.find(d => d.date >= t) || dates[dates.length - 1] || {}).date || '';
   let body = '';
@@ -2314,6 +2316,7 @@ async function permissionsScreen(first) {
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
   { id: 23, date: '17 Dec 2026', items: [
+    '⚖️ Balance before you finish today no longer counts today\'s full 6h as "behind" — today counts as you work, fully after punch out.',
     '🔄 Auto update (Settings → App, on by default): new versions download and install by themselves.',
     '👁 A folded card still shows its most important line under the title.',
     '🔢 New version numbers: after this, versions go 1.1.0, 1.1.1 … 1.1.99, then 1.2.0.',
