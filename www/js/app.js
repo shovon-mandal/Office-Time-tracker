@@ -578,7 +578,7 @@ function renderHome() {
     ${status !== 'work' && rec.present && !rec.in && !S.active ? '<button class="btn sm ghost" data-act="notPresent" style="margin-top:6px">Undo — not working today</button>' : ''}`}
     ${rec.in || S.active ? `<div class="row between" style="margin-top:10px;text-align:left">
       <div class="small">${rec.out && !S.active ? '<div class="ok-t">✅ Punched out</div>' : ''}<div>In: <b>${ts12(S.active ? S.active.in : rec.in)}</b></div><div>Out: <b>${rec.out && !S.active ? ts12(rec.out) : '—'}</b></div></div>
-      <div class="row" style="gap:6px;flex:0 0 auto">${rec.out && !S.active ? '<button class="btn sm punch-mini" data-act="punch" id="punchBtn">↻ Out again</button>' : ''}<button class="btn sm" data-act="editDay" data-k="${k}">✎ Edit</button></div></div>${S.active ? '' : outHistoryHTML(rec)}` : ''}
+      <div class="row" style="gap:6px;flex:0 0 auto">${rec.out && !S.active ? '<button class="btn sm punch-mini" data-act="punch" id="punchBtn">↻ Punch Out</button>' : ''}<button class="btn sm" data-act="editDay" data-k="${k}">✎ Edit</button></div></div>${S.active ? '' : outHistoryHTML(rec)}` : ''}
     <div style="margin-top:10px"></div>${dayStatusPicker(k, status, rec)}
     <div style="margin-top:0;text-align:left">${noteOpen || rec.note ? `<textarea id="note" placeholder="Write a note for today…" style="min-height:60px">${esc(rec.note || '')}</textarea>` : '<button class="btn sm block" data-act="noteEdit">📝 Add note</button>'}</div>
     <div style="margin-top:12px"></div>
@@ -2262,7 +2262,7 @@ const CHANGELOG = [
     '✅ Exam duties and today\'s classes show "Completed" once their time is over; "Next duty" moves to the next one.',
     '✎ Editing punch in/out time asks to confirm before saving.',
     '▸ Folded cards say "Tap to expand" / "Hide".',
-    '🔘 After you punch out, the big button goes away; a small "↻ Out again" button sits beside the In/Out time.',
+    '🔘 After you punch out, the big button goes away; a small "↻ Punch Out" button sits beside the In/Out time.',
     '📌 "Today is Working / Leave…" now sits right under the Punch button.',
     '👆 The summary line under Punch now says "Details" and "Tap to see how it is counted", so it is clear it opens.'
   ]},
@@ -2351,7 +2351,7 @@ function showWhatsNew(force) {
 
 // ---------------- Help ("i" buttons) ----------------
 const HELP = {
-  punch: ['Punch In / Out', 'Tap <b>Punch In</b> when you reach the office and <b>Punch Out</b> when you leave. Time is counted from punch in to punch out — closing or killing the app does not stop it.<br><br>One in/out per day. After punch out the big button becomes a small <b>↻ Out again</b> beside the time. Tapping it asks first and replaces the out time; the history (1st, 2nd… last) is kept and the <b>last</b> one counts.<br><br><b>✎ Edit</b> changes the in/out time (asks for confirmation). <b>🎯</b> changes today\'s target only.'],
+  punch: ['Punch In / Out', 'Tap <b>Punch In</b> when you reach the office and <b>Punch Out</b> when you leave. Time is counted from punch in to punch out — closing or killing the app does not stop it.<br><br>One in/out per day. After punch out the big button becomes a small <b>↻ Punch Out</b> beside the time. Tapping it asks first and replaces the out time; the history (1st, 2nd… last) is kept and the <b>last</b> one counts.<br><br><b>✎ Edit</b> changes the in/out time (asks for confirmation). <b>🎯</b> changes today\'s target only.'],
   status: ['Day status', 'Choose what today is: Working, Casual Leave, Medical Leave, Holiday or Weekend, then tap <b>Submit</b>.<br><br>On leave / holiday / weekend no punch is needed and the day has no target. If you still go to the office, tap <b>Present / office today anyway</b> to punch.<br><br>If <b>Count all days</b> is on, these days are counted as a full day (e.g. 6h).'],
   progress: ['Progress', 'Shows how many hours are done vs required for today, this week, the current 10-day block (26–05, 06–15, 16–25) and this month (26 → 25).<br><br>Use the buttons to choose which bars to show. Orange = hours still needed, green = extra.'],
   todayClasses: ['Today\'s tasks', 'Everything for today in one place: your classes (room, section, time, course — running class is green, finished ones are faded), exam duties and reminders.<br><br>📞 CR / ACR calls that section\'s class representative. Tomorrow and later things are in <b>Upcoming</b>.'],
