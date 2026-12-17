@@ -529,7 +529,46 @@ function applyCollapse() {
     const sp = h.querySelector('span'), id = c.dataset.cz || (base + ':' + czSlug(sp ? sp.textContent : h.textContent)); c.dataset.cz = id;
     c.classList.add('cz'); const def = base === 'settings' ? false : true;
     c.classList.toggle('closed', !(id in cz ? cz[id] : def));
+    if (!c.querySelector(':scope > .cz-peek')) { let t = ''; try { t = czPeek(id, c); } catch { } if (t) { const pk = document.createElement('div'); pk.className = 'cz-peek'; pk.innerHTML = t; h.after(pk); } }
   });
+}
+// one important line shown when a card is folded
+function czPeek(id, c) {
+  const s = st(), key = id.replace(/-i$/, ''), txt = el => el ? el.textContent.replace(/\s+/g, ' ').trim() : '';
+  const FS = { xs: 'Extra small', s: 'Small', n: 'Normal', l: 'Large' };
+  const leaveY = (() => { const [m, d] = (s.leaveStart || '12-26').split('-').map(Number); return `${d} ${MON[m - 1]}`; })();
+  const fixed = {
+    'settings:profile': `${esc(s.name || '—')} · ${esc(s.initial || '—')}`,
+    'settings:job-settings': `${hm(dailyMin())}/day · ${s.weeklyHours || 36}h/week · weekend ${(s.weekend || []).map(d => DOW[d]).join(', ') || '—'}`,
+    'settings:text-size': FS[s.fontSize || 'n'],
+    'settings:animations': s.animations === false ? 'Off' : `On · ${s.animStyle || 'tab'}`,
+    'settings:tutorial': s.showHelp !== false ? '? Help button on' : '? Help button off',
+    'settings:leave-per-year': `CL ${s.leaveCL} · ML ${s.leaveML} · year starts ${leaveY}`,
+    'settings:holiday-list': `${S.holidays.length} saved`,
+    'settings:notifications': `Class ${s.notifyClass ? (s.notifyMins || []).join(' & ') + ' min before' : 'off'} · Punch ${s.notifyPunch ? 'on' : 'off'}`,
+    'settings:backup-restore': s.autoBackup ? `Auto backup ${s.backupTime || '23:00'}` : 'Auto backup off',
+    'history:holiday-list': `${S.holidays.length} saved`,
+  }[key];
+  if (fixed != null) return fixed;
+  const cut = t => t ? esc(t.length > 80 ? t.slice(0, 78) + '…' : t) : '';
+  const progLine = () => { const ps = c.querySelectorAll('.prog'), pr = ps[ps.length - 1]; if (!pr) return ''; const tp = pr.querySelectorAll('.prog-top > span'), bt = pr.querySelectorAll('.prog-bot')[0]; return `${txt(tp[0] && tp[0].querySelector('b'))}: ${txt(tp[1])} · ${txt(bt && bt.lastElementChild)}`; };
+  const statLine = el => el ? `${txt(el.querySelector('.k'))}: ${txt(el.querySelector('.v'))}` : '';
+  const sch = s.schedule[new Date().getDay()] || [];
+  switch (key) {
+    case 'home:todays-tasks': { const all = c.querySelectorAll('.cls'); if (!all.length) return ''; const nx = c.querySelector('.cls:not(.done)'); return nx ? cut('Next: ' + txt(nx.querySelector('.l1')) + ' · Room ' + txt(nx.querySelector('.room b'))) : '✅ All done for today'; }
+    case 'home:upcoming': { const f = c.querySelector('.li'); return f ? cut(`${txt(f.querySelector('.grow b'))} · ${txt(f.querySelector('.grow span'))} · ${txt(f.querySelector('.pill'))}`) : cut(txt(c.querySelector('.empty'))); }
+    case 'home:balance-till-today': { const st3 = c.querySelectorAll('.stats .stat'); return cut(statLine(st3[st3.length - 1])); }
+    case 'home:progress': case 'history:this-month': return cut(progLine());
+    case 'history:report': return 'Choose week / month / manual range — totals are below';
+    case 'history:calendar': return 'Tap a day to edit its time or leave';
+    case 'history:day-by-day': { const n = c.querySelectorAll('tr[data-act=editDay]').length; return n ? `${n} day${n === 1 ? '' : 's'} in this list` : ''; }
+    case 'history:by-your-office-hours': return cut(txt(c.querySelector('div[style*="font-size:15px"]')));
+    case 'classes:my-weekly-routine': { const nx = nextClass(); return nx ? cut(`${S.classes.length} classes/week · Next: ${DOWL[nx.date.getDay()]} ${m12(nx.c.start)} · ${nx.c.course} · Room ${nx.c.room || '—'}`) : `${S.classes.length} classes/week`; }
+    case 'classes:cr-acr': case 'classes:teachers': { const n = c.querySelectorAll('[data-act=dial]').length; return n ? `${n} contact${n === 1 ? '' : 's'} — tap to see and call` : ''; }
+    case 'reminders:upcoming': { const r = c.querySelector('.li b, b'); return cut(txt(r)); }
+    case 'settings:schedule-target': return sch[0] ? `Today ${m12(t2m(sch[0]))} – ${m12(t2m(sch[1]))}` : '';
+  }
+  return '';
 }
 document.addEventListener('click', e => {
   const h = e.target.closest && e.target.closest('#view > .card.cz > h3'); if (!h) return;
@@ -2258,6 +2297,7 @@ async function permissionsScreen(first) {
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
   { id: 23, date: '17 Dec 2026', items: [
+    '👁 A folded card still shows its most important line under the title.',
     '🔢 New version numbers: after this, versions go 1.1.0, 1.1.1 … 1.1.99, then 1.2.0.',
     '✅ Exam duties and today\'s classes show "Completed" once their time is over; "Next duty" moves to the next one.',
     '✎ Editing punch in/out time asks to confirm before saving.',
