@@ -656,7 +656,9 @@ function dayStatusPicker(k, status, rec, part) {
   if (part === 'sel') return selHTML;
   return `<div style="text-align:left;margin:0">
     <div class="muted small leaveline">${ib('status')} Leave this month: CL ${LI.cl.month} · ML ${LI.ml.month} · Other ${LI.ol.month} &nbsp;|&nbsp; Year left: CL ${LI.cl.rem < 0 ? `over by ${-LI.cl.rem}` : `${LI.cl.rem}/${+st().leaveCL || 0}`} · ML ${LI.ml.rem < 0 ? `over by ${-LI.ml.rem}` : `${LI.ml.rem}/${+st().leaveML || 0}`}</div>
-    ${needReason ? `<input id="stReason" style="margin-top:8px" placeholder="${p.s === 'holiday' ? 'Reason (e.g. Semester break, Govt holiday)' : p.s === 'ol' ? 'Write the leave (e.g. Adjustment)' : 'Reason (optional)'}" value="${esc(p.reason || '')}">
+    ${needReason ? `${['cl', 'ml', 'ol'].includes(p.s) ? '<label class="lbl" style="margin-top:10px">📝 Note for this leave</label>' : ''}<input id="stReason" style="margin-top:${['cl', 'ml', 'ol'].includes(p.s) ? 4 : 8}px" placeholder="${p.s === 'holiday' ? 'Reason (e.g. Semester break, Govt holiday)' : p.s === 'ol' ? 'Write the leave (e.g. Adjustment)' : p.s === 'ml' ? 'e.g. Fever, doctor visit' : 'e.g. Family program, personal work'}" value="${esc(p.reason || '')}">
+    ${['cl', 'ml', 'ol'].includes(p.s) ? `<div class="evbox"><div><b>📎 Evidence (optional)</b> — you can keep a photo of the <b>leave form</b>${p.s === 'ml' ? ' or doctor\'s paper' : ''}.<div class="muted small" style="margin-top:2px">Saved inside the app on this phone and in every backup file — restore the backup on a new phone and the photo comes back.${photosOf(k).length ? ` <b>${photosOf(k).length} photo${photosOf(k).length > 1 ? 's' : ''} saved.</b>` : ''}</div></div>
+      <div class="grid2" style="margin-top:8px"><button class="btn sm" data-act="evPhoto" data-cam="1">📷 Take photo</button><button class="btn sm" data-act="evPhoto">🖼 From gallery</button></div></div>` : ''}
     ${p.s === 'ol' ? `<div class="chips" style="margin-top:6px">${['Adjustment', 'Duty leave', 'Earned leave'].map(x => `<button class="chip sm" data-act="pickReason" data-v="${x}">${x}</button>`).join('')}</div>` : ''}
     ${p.s === 'holiday' ? `<div class="chips" style="margin-top:6px">${['Semester break', 'Govt holiday', 'University holiday'].map(x => `<button class="chip sm" data-act="pickReason" data-v="${x}">${x}</button>`).join('')}</div>` : ''}` : ''}
     ${changed ? `<button class="btn primary block" style="margin-top:8px" data-act="submitStatus">✓ Submit — mark today as ${TYPE_LABEL[p.s]}</button>` : ''}
@@ -2212,16 +2214,16 @@ function pickImage(camera) {
   });
 }
 const phKindOf = k => { const t = dayType(k), r = S.days[k] || {}; return ['cl', 'ml', 'ol'].includes(t) ? 'Leave form' : (t !== 'work' && (r.present || r.in)) ? 'Office notice' : t === 'holiday' ? 'Holiday notice' : 'Photo'; };
-async function addPhoto(k, camera, back) {
+async function addPhoto(k, camera, back, kind) {
   const f = await pickImage(camera); if (!f) return photosModal(k, back);
   let data; try { data = await shrinkImage(f); } catch (e) { toast(e.message); return photosModal(k, back); }
   await phLoad(); const id = uid(); PH[id] = data; await phSave();
-  const r = dayRec(k); r.photos = [...(r.photos || []), { id, kind: phKindOf(k), at: Date.now() }]; save();
+  const r = dayRec(k); r.photos = [...(r.photos || []), { id, kind: kind || phKindOf(k), at: Date.now() }]; save();
   toast('📎 Photo saved'); photosModal(k, back);
 }
 async function photosModal(k, back) {
   await phLoad();
-  const list = photosOf(k), kind = phKindOf(k), first = !S.meta.photoInfoSeen;
+  const list = photosOf(k), kind0 = phKindOf(k), kind = kind0 !== 'Photo' ? kind0 : (list.length ? list[list.length - 1].kind : 'Evidence'), first = !S.meta.photoInfoSeen;
   openModal(`<h2>📎 ${esc(kind)} photos</h2><div class="muted small">${fmtDL(pkey(k))} · optional</div>
     ${first ? `<div class="banner" style="margin:10px 0;text-align:left"><b>Keep evidence (optional).</b> If you want to store your <b>leave form</b> or the <b>office notice</b> (for working on an off day), take a photo or pick one from the gallery.<br><span class="small">Android asks for <b>camera</b> / <b>photos</b> access only when you tap a button below. Photos stay on this phone and are saved inside your <b>backup file</b> — restore it on a new phone and they come back.</span></div>` : ''}
     ${list.length ? `<div class="phgrid">${list.map(p => `<button class="phthumb" data-ph="${p.id}"><img src="${PH[p.id] || ''}" alt=""><span>${esc(p.kind || 'Photo')} · ${new Date(p.at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}</span></button>`).join('')}</div>` : '<div class="empty" style="padding:12px">No photo yet</div>'}
@@ -2554,6 +2556,8 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 26, ver: '1.1.14', date: '18 Dec 2026', items: [
+    '🏖 Choosing a leave on Today now asks for a note and offers to keep a photo of the leave form (optional) — saved in the app and in your backup file.'] },
   { id: 25, ver: '1.1.12', date: '18 Dec 2026', items: [
     '✨ Calmer Today page — nothing removed: done and left are inside the timer ring; status, note and punch time are small buttons under Punch.',
     '📋 "Next up" shows your next class/duty; tap Today or Upcoming for the full lists.',
@@ -2784,6 +2788,7 @@ document.addEventListener('click', async e => {
     case 'holidays': return holidayManager();
     case 'pickReason': { homePick.reason = el.dataset.v; return renderHome(); }
     case 'pickStatus': { const rs = $('#stReason'); if (rs) homePick.reason = rs.value; homePick.s = el.dataset.s; return renderHome(); }
+    case 'evPhoto': { const rs = $('#stReason'); if (rs) homePick.reason = rs.value; S.meta.photoInfoSeen = true; return addPhoto(todayKey(), !!el.dataset.cam, () => { closeModal(); renderHome(); }, homePick.s === 'ml' ? 'Leave form / doctor paper' : 'Leave form'); }
     case 'submitStatus': {
       const rs = $('#stReason'); if (rs) homePick.reason = rs.value;
       const k = todayKey(), r = dayRec(k);

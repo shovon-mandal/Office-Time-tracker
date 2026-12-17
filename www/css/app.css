@@ -378,3 +378,4 @@ html[data-fs=l] #app, html[data-fs=l] #modal { zoom: 1.12; }
 .punch .ringleft { font-size: 14px; max-width: 230px; white-space: nowrap; margin-top: 8px; padding: 4px 12px; border-radius: 999px; background: color-mix(in srgb, currentColor 0%, var(--line)); }
 .punch .ringleft:has(#dlLeft:empty) { display: none; }
 .punch { background: radial-gradient(120% 70% at 50% 0%, color-mix(in srgb, var(--primary) 8%, var(--card)) 0%, var(--card) 60%); }
+.evbox { margin-top: 10px; padding: 10px 12px; border: 1px dashed var(--primary); border-radius: 12px; background: color-mix(in srgb, var(--primary) 6%, transparent); font-size: 13.5px; text-align: left; }
