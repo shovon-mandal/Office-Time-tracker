@@ -1370,9 +1370,11 @@ async function showVersion() {
   const v = await getVersion(); const el = $('#verTxt'); if (el) el.textContent = `Version ${v.versionName || 'dev'}${v.commit ? ' (' + v.commit + ')' : ''}`;
 }
 async function getVersion() { try { return await (await fetch('version.json', { cache: 'no-store' })).json(); } catch { return {}; } }
+// compare versions part by part: 1.1.0 > 1.0.101
+function cmpVer(a, b) { const p = x => String(x || '').replace(/^v/i, '').split('.').map(n => +n || 0); const A = p(a), B = p(b); for (let i = 0; i < Math.max(A.length, B.length); i++) { const d = (A[i] || 0) - (B[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; }
 async function fetchLatest() {
-  const v = await getVersion(); const cur = +v.versionCode || 0;
-  const make = tag => { const n = +(String(tag || '').split('.').pop()) || 0; return { latest: n, cur, tag, url: `https://github.com/${REPO}/releases/download/${tag}/FacultyDay-${tag}.apk` }; };
+  const v = await getVersion(); const cur = v.versionName && v.versionName !== 'dev' ? v.versionName : '';
+  const make = tag => { return { latest: String(tag || ''), newer: !!cur && cmpVer(tag, cur) > 0, cur, tag, url: `https://github.com/${REPO}/releases/download/${tag}/FacultyDay-${tag}.apk` }; };
   // 1) native request to the releases page (no CORS, no API rate limit) — final URL ends with /tag/v1.0.N
   if (isNative && CH) {
     try {
@@ -1396,7 +1398,7 @@ async function autoCheckUpdate(force) {
     const u = await fetchLatest();
     S.meta.lastUpdateCheck = Date.now();
     S.meta.updateInfo = { at: Date.now(), latest: u.tag, cur: u.cur, err: '' };
-    S.meta.update = u.cur && u.latest > u.cur && u.url ? { tag: u.tag, url: u.url, code: u.latest } : null;
+    S.meta.update = u.newer && u.url ? { tag: u.tag, url: u.url, code: u.latest } : null;
     if (S.meta.update && S.meta.notifiedVersion !== u.latest && isNative && LN) {
       S.meta.notifiedVersion = u.latest;
       const perm = await safe(() => LN.checkPermissions());
@@ -2256,6 +2258,7 @@ async function permissionsScreen(first) {
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
   { id: 23, date: '17 Dec 2026', items: [
+    '🔢 New version numbers: after this, versions go 1.1.0, 1.1.1 … 1.1.99, then 1.2.0.',
     '✅ Exam duties and today\'s classes show "Completed" once their time is over; "Next duty" moves to the next one.',
     '✎ Editing punch in/out time asks to confirm before saving.',
     '▸ Folded cards say "Tap to expand" / "Hide".',
