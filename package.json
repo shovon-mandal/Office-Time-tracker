@@ -22,6 +22,6 @@
     "qrcode-generator": "1.5.2"
   },
   "devDependencies": {
-    "@capacitor/cli": "^6.2.0"
+    "@capacitor/cli": "^9.2.0"
   }
 }
