@@ -15,6 +15,21 @@ public class InstallResultReceiver extends BroadcastReceiver {
             if (confirm != null) {
                 confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 try { context.startActivity(confirm); } catch (Exception ignored) {}
+                // from the background Android may block the screen: also show a notification to finish it
+                if (intent.getBooleanExtra("background", false)) {
+                    try {
+                        android.app.NotificationManager nm = (android.app.NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+                        if (nm != null) {
+                            if (android.os.Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new android.app.NotificationChannel("app_update", "App updates", android.app.NotificationManager.IMPORTANCE_DEFAULT));
+                            android.app.PendingIntent pi = android.app.PendingIntent.getActivity(context, 7704, confirm, android.app.PendingIntent.FLAG_UPDATE_CURRENT | (android.os.Build.VERSION.SDK_INT >= 23 ? android.app.PendingIntent.FLAG_IMMUTABLE : 0));
+                            nm.notify(7704, new androidx.core.app.NotificationCompat.Builder(context, "app_update")
+                                .setSmallIcon(R.drawable.ic_stat_notify)
+                                .setContentTitle("🆕 FacultyDay update ready")
+                                .setContentText("Tap to finish installing the new version")
+                                .setContentIntent(pi).setAutoCancel(true).build());
+                        }
+                    } catch (Exception ignored) {}
+                }
             }
         } else if (status != PackageInstaller.STATUS_SUCCESS) {
             String msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);

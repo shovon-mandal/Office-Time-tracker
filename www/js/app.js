@@ -70,7 +70,7 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 const DEFAULT_SCHEDULE = { 0: ['08:30', '14:30'], 1: ['08:30', '14:30'], 2: ['08:30', '14:30'], 3: ['08:30', '14:30'], 4: ['08:30', '14:30'], 5: ['08:30', '14:30'], 6: ['08:30', '14:30'] };
 const DEFAULTS = {
   settings: {
-    name: '', initial: '', weekend: [1], weeklyHours: 36, cycleStart: 26, cycleEnd: 25, showManFlag: true, showHelp: true, fontSize: 'n', cz: {}, hintOpen: false, animations: true, animStyle: 'tab', animSpeed: 'normal', swipeTabs: true, scrollReveal: true, splash: true, timerNotif: true, payMode: 'month', payDays: 15, payAnchor: '', segMode: 'default', segEvery: 10, segStarts: [],
+    name: '', initial: '', weekend: [1], weeklyHours: 36, cycleStart: 26, cycleEnd: 25, showManFlag: true, showHelp: true, autoUpdate: true, fontSize: 'n', cz: {}, hintOpen: false, animations: true, animStyle: 'tab', animSpeed: 'normal', swipeTabs: true, scrollReveal: true, splash: true, timerNotif: true, payMode: 'month', payDays: 15, payAnchor: '', segMode: 'default', segEvery: 10, segStarts: [],
     weekStartMode: 'auto', weekStart: 2, schedule: DEFAULT_SCHEDULE, theme: 'auto', countAll: false, countWeekend: false, countLeave: false, countHoliday: false, leaveCL: 15, leaveML: 10, leaveStart: '12-26',
     notifyClass: true, notifyMins: [5, 2], notifyPunch: true, remMins: 5, invigOn: true, invigNotify: true, classesOn: true, showPct: false, balKind: 'month', targetFromSchedule: false, needHint: true, hintKind: 'seg', nightSummary: true, nightTime: '21:00', dayTargets: {}, progressShow: { today: true, week: true, seg: true, month: true }, contactGroup: 'NUBTK', semester: '', semesterEnd: '',
     autoBackup: true, backupTime: '23:00',
@@ -139,6 +139,7 @@ function save() {
 // punch timer in the notification bar + home-screen widget
 function syncNative() {
   if (!isNative || !NT) return;
+  if (NT.setAutoUpdate && syncNative.au !== st().autoUpdate) { syncNative.au = st().autoUpdate; NT.setAutoUpdate({ on: st().autoUpdate !== false }).catch(() => { }); }
   try {
     const k = todayKey(), act = S.active && S.active.in ? S.active.in : 0, hk = effKind(st().hintKind || 'seg');
     const need = targetMin(k) > 0 ? Math.round(needTodayMin(hk).need) : 0;
@@ -1358,6 +1359,7 @@ function renderSettings() {
   <div class="card"><h3><span>App ${ib('app')}</span></h3>
     <div class="welcomebox" style="margin-bottom:10px"><div>📴 <b>Works fully offline, only on this phone.</b></div><div>🔒 Your data is stored only on this phone. Keep the backup file safe to move it to a new phone.</div></div>
     <div class="row between"><span class="muted small" id="verTxt">Version …</span><button class="btn sm" data-act="checkUpdate">Check for update</button></div>
+    <div class="switch" style="margin-top:8px"><span><b>🔄 Auto update</b><br><span class="muted small">New versions download and install by themselves — when you open the app, and in the background every few hours. Your data stays. The first time Android may ask once; after that it is silent (Android 12+).</span></span><input type="checkbox" data-cnt="autoUpdate" ${st().autoUpdate !== false ? 'checked' : ''}></div>
     <button class="btn sm ghost" data-act="whatsNew" style="margin-top:6px">🆕 What's new</button>
     ${S.meta.updateInfo ? `<div class="muted small" style="margin-top:6px">Last check ${new Date(S.meta.updateInfo.at).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}: ${S.meta.updateInfo.err ? `<span style="color:var(--bad)">failed — ${esc(S.meta.updateInfo.err)}</span>` : `latest is <b>${esc(S.meta.updateInfo.latest || '?')}</b>${S.meta.update ? ' — <b>update available</b>' : ' — you are up to date ✓'}`}</div>` : ''}
     <p class="muted small">New versions are built automatically from the GitHub repo. Updating keeps your data.</p>
@@ -1413,22 +1415,22 @@ async function getVersion() { try { return await (await fetch('version.json', { 
 function cmpVer(a, b) { const p = x => String(x || '').replace(/^v/i, '').split('.').map(n => +n || 0); const A = p(a), B = p(b); for (let i = 0; i < Math.max(A.length, B.length); i++) { const d = (A[i] || 0) - (B[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; }
 async function fetchLatest() {
   const v = await getVersion(); const cur = v.versionName && v.versionName !== 'dev' ? v.versionName : '';
-  const make = tag => { return { latest: String(tag || ''), newer: !!cur && cmpVer(tag, cur) > 0, cur, tag, url: `https://github.com/${REPO}/releases/download/${tag}/FacultyDay-${tag}.apk` }; };
-  // 1) native request to the releases page (no CORS, no API rate limit) — final URL ends with /tag/v1.0.N
+  const url = `https://github.com/${REPO}/releases/latest/download/FacultyDay.apk`;
+  const make = ver => { const tag = 'v' + String(ver || '').replace(/^v/i, ''); return { latest: tag, newer: !!cur && cmpVer(tag, cur) > 0, cur, tag, url }; };
+  // 1) native: version.json kept in the "latest" release (follows GitHub's redirect, no API rate limit)
   if (isNative && CH) {
     try {
-      const r = await CH.get({ url: `https://github.com/${REPO}/releases/latest`, responseType: 'text', connectTimeout: 10000, readTimeout: 10000 });
-      let tag = ((r.url || '').match(/\/tag\/(v[\d.]+)/) || [])[1];
-      if (!tag && typeof r.data === 'string') tag = (r.data.match(/\/releases\/tag\/(v[\d.]+)/) || [])[1];
-      if (tag) return make(tag);
+      const r = await CH.get({ url: `https://github.com/${REPO}/releases/latest/download/version.json?t=${Date.now()}`, responseType: 'text', connectTimeout: 10000, readTimeout: 10000 });
+      const j = typeof r.data === 'string' ? JSON.parse(r.data) : r.data;
+      if (j && j.versionName) return make(j.versionName);
     } catch (e) { console.warn('native update check failed', e); }
   }
-  // 2) fallback: GitHub API
+  // 2) fallback: GitHub API — the latest release's title carries the version ("FacultyDay v1.1.3 (latest)")
   const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { cache: 'no-store' });
   if (!r.ok) throw new Error('GitHub HTTP ' + r.status);
   const rel = await r.json();
-  const asset = (rel.assets || []).find(a => /\.apk$/i.test(a.name));
-  const u = make(rel.tag_name); if (asset) u.url = asset.browser_download_url; return u;
+  const m = String(rel.name || '').match(/v?(\d+\.\d+\.\d+)/);
+  return make(m ? m[1] : rel.tag_name);
 }
 // silent check on open/resume (max every 3 h) -> banner + one notification per new version
 async function autoCheckUpdate(force) {
@@ -1446,9 +1448,24 @@ async function autoCheckUpdate(force) {
     localStorage.setItem(KEY, JSON.stringify(S));
     if (tab === 'home') renderHome();
     if (S.meta.update && !force) promptUpdateWhenFree();
+    if (S.meta.update && st().autoUpdate !== false && isNative && NT) autoInstallSoon();
   } catch (e) { autoCheckUpdate.lastError = e.message || String(e); S.meta.updateInfo = { at: Date.now(), err: autoCheckUpdate.lastError }; localStorage.setItem(KEY, JSON.stringify(S)); if (force) throw e; }
 }
 function promptUpdateWhenFree() { showUpdateBar(); }
+// auto update: count down 10 s on the update card, then download + install (Later cancels for this session)
+let autoInstT = null;
+async function autoInstallSoon() {
+  if (autoInstT || updating) return;
+  const u = S.meta.update; if (!u || sessionStorage.getItem('updHidden') === String(u.code)) return;
+  const c = await safe(() => NT.canInstall()); if (!c || !c.allowed) return; // needs the one-time permission: keep the normal Download button
+  showUpdateBar(); let n = 10;
+  const step = () => {
+    const t = $('#updTxt'); if (!$('#updBar') || !S.meta.update) { autoInstT = null; return; }
+    if (n <= 0) { autoInstT = null; return doUpdate(); }
+    if (t) t.innerHTML = `Auto update: installing in <b>${n}s</b>… tap ✕ for later. Your data stays.`; n--; autoInstT = setTimeout(step, 1000);
+  };
+  step();
+}
 // top "notification" card for a new version (any tab)
 function showUpdateBar() {
   const u = S.meta.update; let bar = $('#updBar');
@@ -2297,6 +2314,7 @@ async function permissionsScreen(first) {
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
   { id: 23, date: '17 Dec 2026', items: [
+    '🔄 Auto update (Settings → App, on by default): new versions download and install by themselves.',
     '👁 A folded card still shows its most important line under the title.',
     '🔢 New version numbers: after this, versions go 1.1.0, 1.1.1 … 1.1.99, then 1.2.0.',
     '✅ Exam duties and today\'s classes show "Completed" once their time is over; "Next duty" moves to the next one.',
@@ -2573,7 +2591,7 @@ document.addEventListener('click', async e => {
     case 'resetAll': if (await confirmBox('Delete everything?', 'All punches, leaves, classes and settings will be deleted. Take a backup first.', 'Delete', true)) { localStorage.removeItem(KEY); S = normalize(null); save(); go('home'); } return;
     case 'checkUpdate': return checkUpdate();
     case 'doUpdate': return doUpdate();
-    case 'hideUpd': { if (S.meta.update) sessionStorage.setItem('updHidden', String(S.meta.update.code)); const b = $('#updBar'); if (b) b.remove(); return; }
+    case 'hideUpd': { if (autoInstT) { clearTimeout(autoInstT); autoInstT = null; } if (S.meta.update) sessionStorage.setItem('updHidden', String(S.meta.update.code)); const b = $('#updBar'); if (b) b.remove(); return; }
     case 'importOther': return importOther();
     case 'addRem': return reminderForm(null);
     case 'togProg': { const p = el.dataset.p; st().progressShow[p] = !st().progressShow[p]; save(); return renderHome(); }

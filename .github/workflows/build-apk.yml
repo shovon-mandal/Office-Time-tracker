@@ -56,7 +56,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          LAST=$(gh release view --repo "${{ github.repository }}" --json tagName -q .tagName 2>/dev/null || echo v1.0.0)
+          # highest real version (v1.0.999 is the fixed "latest" channel, not a version)
+          LAST=$(gh release list --repo "${{ github.repository }}" --limit 100 --json tagName -q '.[].tagName' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | grep -v '^v1\.0\.999$' | sort -V | tail -1)
+          [ -z "$LAST" ] && LAST=v1.0.0
           IFS=. read -r MA MI PA <<< "${LAST#v}"
           if [ "$MI" = "0" ]; then MI=1; PA=0; else PA=$((PA+1)); if [ $PA -gt 99 ]; then MI=$((MI+1)); PA=0; fi; fi
           if [ $MI -gt 99 ]; then MA=$((MA+1)); MI=0; fi
@@ -108,5 +110,29 @@ jobs:
             Download the APK below and install it on your Android phone.
             Permanent direct link (always the latest): https://github.com/${{ github.repository }}/releases/latest/download/FacultyDay.apk
             Your data stays on the phone — updating over the old version keeps it.
-          files: dist/*.apk
-          make_latest: true
+          files: |
+            dist/FacultyDay-v${{ env.VER }}.apk
+            dist/OfficeTimeTracker-v${{ env.VER }}.apk
+          make_latest: false
+
+      # Fixed "latest" release v1.0.999 always holds the newest APK + version.json.
+      # Old installs (≤ v1.0.101) read the last number of the latest tag (999 > their build) and update themselves;
+      # new installs read version.json from it. The permanent link …/releases/latest/download/FacultyDay.apk keeps working.
+      - name: Update the auto-update channel (v1.0.999)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          R="${{ github.repository }}"; T=v1.0.999
+          mkdir -p chan
+          cp dist/FacultyDay.apk chan/FacultyDay.apk
+          cp dist/FacultyDay.apk chan/FacultyDay-$T.apk
+          cp dist/FacultyDay.apk chan/OfficeTimeTracker.apk
+          cp dist/FacultyDay.apk chan/OfficeTimeTracker-$T.apk
+          cp www/version.json chan/version.json
+          NOTES="Always the newest FacultyDay (now v$VER). Download FacultyDay.apk and install over the old one — your data stays. Apps update from here automatically."
+          if ! gh release view $T --repo "$R" >/dev/null 2>&1; then
+            gh release create $T --repo "$R" --target "${{ github.sha }}" --title "FacultyDay v$VER (latest)" --notes "$NOTES" --latest chan/*
+          else
+            gh release upload $T --repo "$R" --clobber chan/*
+            gh release edit $T --repo "$R" --title "FacultyDay v$VER (latest)" --notes "$NOTES" --latest
+          fi

@@ -273,6 +273,12 @@ public class NativeToolsPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void setAutoUpdate(PluginCall call) {
+        AutoUpdate.setEnabled(getContext().getApplicationContext(), call.getBoolean("on", true));
+        call.resolve();
+    }
+
+    @PluginMethod
     public void canInstall(PluginCall call) {
         JSObject r = new JSObject();
         r.put("allowed", Build.VERSION.SDK_INT < 26 || getContext().getPackageManager().canRequestPackageInstalls());
