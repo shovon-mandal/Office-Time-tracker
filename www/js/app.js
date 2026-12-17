@@ -1008,6 +1008,7 @@ function renderClasses() {
       <button class="btn primary" data-act="uploadPdf">📄 Upload PDF</button>
       <button class="btn ${editMode.classes ? 'primary' : ''}" data-act="toggleEdit" data-k="classes">${editMode.classes ? '✓ Done editing' : '✏️ Edit manually'}</button>
       <button class="btn" data-act="calAdd" ${S.classes.length ? '' : 'disabled'}>📅 Add all to Calendar</button>
+      <button class="btn" data-act="pdfMine" data-from="classes" ${S.classes.length ? '' : 'disabled'}>📄 Download PDF</button>
       <button class="btn" data-act="saveCRs" ${crs.length && S.classes.length ? '' : 'disabled'}>👥 Save my CR/ACR</button>
     </div>
     <div class="banner" style="margin:10px 0 0;font-weight:600">📄 ${UPLOAD_NOTE}</div>
@@ -2062,7 +2063,7 @@ async function renderDuty() {
   if (!dutyDate || !dates.find(d => d.date === dutyDate)) dutyDate = (dates.find(d => d.date >= t) || dates[dates.length - 1] || {}).date || '';
   let body = '';
   if (dutyView === 'mine') {
-    body = !st().initial ? needRoutine('classes') : mine.length ? `<div class="row wrap" style="gap:6px;margin-bottom:8px"><button class="btn sm primary" data-act="dutyCal">📅 Add my ${mine.filter(d => dutyState(d) !== 'done').length} duties to Calendar</button></div><div class="srcnote" style="border-color:var(--warn);color:var(--warn);margin:0 0 8px">⚠️ Match with the main sheet — the officially shared invigilator list.</div>` + mine.map((d, i) => dutyCard(d, { next: i === nextIdx })).join('') : `<div class="empty">No duties for ${esc(st().initial)} in this list 🎉</div>`;
+    body = !st().initial ? needRoutine('classes') : mine.length ? `<div class="row wrap" style="gap:6px;margin-bottom:8px"><button class="btn sm primary" data-act="dutyCal">📅 Add my ${mine.filter(d => dutyState(d) !== 'done').length} duties to Calendar</button><button class="btn sm" data-act="pdfMine" data-from="duty">📄 Download PDF</button></div><div class="srcnote" style="border-color:var(--warn);color:var(--warn);margin:0 0 8px">⚠️ Match with the main sheet — the officially shared invigilator list.</div>` + mine.map((d, i) => dutyCard(d, { next: i === nextIdx })).join('') : `<div class="empty">No duties for ${esc(st().initial)} in this list 🎉</div>`;
   } else if (dutyView === 'date') {
     body = `<div class="seg" style="margin-bottom:8px">${dates.map(d => `<button class="chip ${d.date === dutyDate ? 'on' : ''}" data-act="dutyDate" data-d="${d.date}">${dutyDateLbl(d)}</button>`).join('')}</div>` + P.dateDuties(sched, dutyDate).sort((a, b) => a.start - b.start || String(a.room).localeCompare(String(b.room), undefined, { numeric: true })).map(slotCard).join('');
   } else if (dutyView === 'search') {
@@ -2133,6 +2134,71 @@ async function dutyCalAdd() {
     return { title: `Exam duty · Room ${d.room}${d.ci ? ' (CI)' : ''}`, location: `Room ${d.room}`, description: `${d.ci ? 'Chief Invigilator' : 'Invigilator'} · ${d.time || ''}\nWith: ${(d.with || []).map(i => `${i} ${facInfo(i).name || ''} ${facInfo(i).phone || ''}`).join(', ')}\nCI: ${(d.ciList || []).map(i => `${i} ${facInfo(i).phone || ''}`).join(', ')}`, start: st0, durationMin: Math.max(30, (d.end || (d.start + 90)) - (d.start || 540)), reminders: [1, 15, 60, 180 + (d.start || 540)] }; });
   try { const r = await NT.addCalendarEvents({ events, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Dhaka' }); S.invigCalIds = r.ids || []; save(); renderDuty(); toast(`📅 ${S.invigCalIds.length} duties added`); }
   catch (e) { toast(e.message || 'Calendar error', 4000); }
+}
+
+// ---------------- Personal PDF (class routine / exam duties) ----------------
+let pdfLibs = null;
+async function loadPdfMaker() {
+  if (pdfLibs) return pdfLibs;
+  await loadScript('vendor/jspdf.umd.min.js', 'jspdf');
+  if (!window.__autoTable) { await new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'vendor/jspdf.plugin.autotable.min.js'; sc.onload = res; sc.onerror = () => rej(new Error('Could not load PDF table')); document.head.appendChild(sc); }); window.__autoTable = true; }
+  return (pdfLibs = window.jspdf);
+}
+function pdfChooser(from) {
+  const hasR = S.classes.length > 0, ds = myDuties(), hasD = ds.length > 0;
+  if (!hasR && !hasD) return toast('Upload the class routine or invigilator list first');
+  openModal(`<h2>📄 Download PDF</h2><p class="muted small">A clean PDF with only <b>your</b> part — to keep, print or share.</p>
+    <div class="col" style="gap:8px;display:flex;flex-direction:column">
+      <button class="btn ${from === 'classes' ? 'primary' : ''} block" data-pdf="r" ${hasR ? '' : 'disabled'}>📚 My class routine${hasR ? ` (${S.classes.length} classes)` : ' — not uploaded'}</button>
+      <button class="btn ${from === 'duty' ? 'primary' : ''} block" data-pdf="d" ${hasD ? '' : 'disabled'}>📝 My exam duties${hasD ? ` (${ds.length})` : ' — none'}</button>
+      <button class="btn block" data-pdf="rd" ${hasR && hasD ? '' : 'disabled'}>📚 + 📝 Both in one PDF</button>
+      <button class="btn ghost block" id="pdfNo">Cancel</button></div>`);
+  $('#pdfNo').onclick = closeModal;
+  $$('#sheet [data-pdf]').forEach(b => b.onclick = () => { closeModal(); makePersonalPdf(b.dataset.pdf); });
+}
+async function makePersonalPdf(which) {
+  toast('Making PDF…');
+  let J; try { J = await loadPdfMaker(); } catch (e) { return toast(e.message || 'PDF error'); }
+  const doc = new J.jsPDF({ unit: 'pt', format: 'a4' }), W = doc.internal.pageSize.getWidth();
+  const who = `${st().name || ''}${st().initial ? ' (' + st().initial + ')' : ''}`.trim();
+  const stamp = `Made with FacultyDay on ${fmtDL(new Date())}`;
+  const head = (title, sub) => { doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.text(title, 40, 48); doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(90); doc.text(sub, 40, 66, { maxWidth: W - 80 }); doc.setTextColor(0); };
+  const styles = { fontSize: 9, cellPadding: 4, valign: 'middle' }, headStyles = { fillColor: [37, 99, 235], textColor: 255, fontStyle: 'bold' };
+  const note = (y, t) => { doc.setFontSize(8.5); doc.setTextColor(180, 83, 9); doc.text(t, 40, y, { maxWidth: W - 80 }); doc.setTextColor(0); };
+  let first = true;
+  if (which.includes('r')) {
+    first = false;
+    const R0 = S.routine || {};
+    head(`Class Routine - ${who}`, [R0.semester, R0.effective ? 'Effective ' + R0.effective : '', `${S.classes.length} classes / week`].filter(Boolean).join(' · '));
+    const order = [6, 0, 1, 2, 3, 4, 5], body = [];
+    order.forEach(d => S.classes.filter(c => +c.day === d).sort((a, b) => a.start - b.start).forEach((c, i) => body.push([i ? '' : DOWL[d], `${m12(c.start)} – ${m12(c.end)}`, c.course || '', (c.section || '') + (c.program === 'ECSE' ? ' (ECSE)' : ''), c.room || '—', crFor(c).map(p => `${p.role} ${p.name || ''} ${p.phone || ''}`.trim()).join('\n')])));
+    doc.autoTable({ startY: 80, head: [['Day', 'Time', 'Course', 'Section', 'Room', 'CR / ACR']], body, styles, headStyles, columnStyles: { 0: { fontStyle: 'bold', cellWidth: 70 }, 1: { cellWidth: 95 }, 4: { cellWidth: 45 } }, didParseCell: h => { if (h.section === 'body' && h.row.raw[0]) h.cell.styles.lineWidth = { top: 1 }; } });
+    note(doc.lastAutoTable.finalY + 18, 'Note: Taken from the officially shared routine PDF. Please recheck with the main shared file. ' + stamp);
+  }
+  if (which.includes('d')) {
+    if (!first) doc.addPage();
+    const ds = myDuties(), t = todayKey();
+    head(`Exam Invigilation Duties - ${who}`, [S.invig && S.invig.file ? S.invig.file : '', `${ds.length} duties`, `${ds.filter(d => d.ci).length} as Chief Invigilator`].filter(Boolean).join(' · '));
+    const nm = i => { const f = facInfo(i); return `${i}${f.name ? ' ' + f.name : ''}${f.phone ? ' ' + f.phone : ''}`; };
+    const body = ds.map(d => [dutyDateLbl(d), d.time || (d.start != null ? `${m12(d.start)} – ${m12(d.end || d.start + 90)}` : ''), d.room || '', d.ci ? 'Chief Invigilator' : 'Invigilator', d.shift || '', (d.with || []).map(nm).join('\n'), d.ci ? '' : (d.ciList || []).map(nm).join('\n')]);
+    doc.autoTable({ startY: 80, head: [['Date', 'Time', 'Room', 'Role', 'Shift', 'With', 'CI']], body, styles, headStyles, columnStyles: { 0: { cellWidth: 70, fontStyle: 'bold' }, 1: { cellWidth: 92 }, 2: { cellWidth: 38 }, 4: { cellWidth: 34 } },
+      didParseCell: h => { if (h.section !== 'body') return; const d = ds[h.row.index]; if (d.ci) h.cell.styles.fillColor = [254, 243, 199]; if (dutyState(d) === 'done') h.cell.styles.textColor = [150, 150, 150]; } });
+    note(doc.lastAutoTable.finalY + 18, 'Note: Match with the main sheet - the officially shared invigilator list. Chief Invigilator rows are highlighted. ' + stamp);
+  }
+  const ini = (st().initial || 'my').replace(/[^A-Za-z0-9]/g, '');
+  const name = which === 'r' ? `Class-Routine-${ini}.pdf` : which === 'd' ? `Exam-Duties-${ini}.pdf` : `Routine-and-Duties-${ini}.pdf`;
+  await shareBinary(name, doc.output('datauristring').split(',')[1], 'application/pdf');
+}
+async function shareBinary(name, b64, mime) {
+  if (isNative && FS && ShareP) {
+    try {
+      const w = await FS.writeFile({ path: name, data: b64, directory: 'CACHE' });
+      await ShareP.share({ title: name, files: [w.uri], dialogTitle: 'Save / send PDF' });
+      return;
+    } catch (e) { if (!/cancel/i.test(e.message || '')) toast('Share failed: ' + e.message); return; }
+  }
+  const bin = atob(b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([u8], { type: mime })); a.download = name; document.body.appendChild(a); a.click(); a.remove();
 }
 
 // ---------------- Backup ----------------
@@ -2316,6 +2382,7 @@ async function permissionsScreen(first) {
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
   { id: 23, date: '17 Dec 2026', items: [
+    '📄 Download PDF: your own class routine, your exam duties, or both in one file (Classes and Exam Duty tabs).',
     '⚖️ Balance before you finish today no longer counts today\'s full 6h as "behind" — today counts as you work, fully after punch out.',
     '🔄 Auto update (Settings → App, on by default): new versions download and install by themselves.',
     '👁 A folded card still shows its most important line under the title.',
@@ -2505,6 +2572,7 @@ document.addEventListener('click', async e => {
     case 'dutyOf': dutyView = 'search'; dutyQuery = el.dataset.i; return renderDuty();
     case 'dutyDate': dutyDate = el.dataset.d; return renderDuty();
     case 'dutyCal': return dutyCalAdd();
+    case 'pdfMine': return pdfChooser(el.dataset.from);
     case 'dutyCalRemove': { await safe(() => NT.removeCalendarEvents({ ids: S.invigCalIds })); S.invigCalIds = []; save(); renderDuty(); return toast('Removed'); }
     case 'shareApp': return shareApp();
     case 'openSite': return openExternal('https://shovon-mandal.github.io/');
