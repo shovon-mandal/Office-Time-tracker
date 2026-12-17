@@ -1994,7 +1994,7 @@ function balanceCardInner() {
       <div class="stat"><div class="v ${bal >= 0 ? 'plus' : 'minus'}">${bal >= 0 ? '+' : '−'}${hm(Math.abs(bal))}</div><div class="k">${bal >= 0 ? 'Extra so far' : 'Behind so far'}</div></div>
     </div>
     ${(() => { const tDone = !(S.active && dkey(new Date(S.active.in)) === tk) && recOf(tk).out, past = sum.days.filter(d => (d.key < tk || (d.key === tk && tDone)) && d.target > 0); if (!past.length) return ''; const avg = past.reduce((a, d) => a + d.credit, 0) / past.length, per = dailyMin(), dv = avg - per;
-      return `<div class="stat" style="margin-bottom:8px;display:flex;justify-content:space-between;align-items:center"><div><div class="k">Your average per day (${past.length} day${past.length === 1 ? '' : 's'})</div><div class="v ${dv >= 0 ? 'plus' : 'minus'}">${hm(avg)}</div></div><div style="text-align:right"><div class="k">Needed per day</div><div class="v">${hm(per)}</div><div class="k ${dv >= 0 ? '' : ''}" style="color:var(${dv >= 0 ? '--ok' : '--warn'})">${dv >= 0 ? '+' : '−'}${hm(Math.abs(dv))}/day</div></div></div>`; })()}
+      return `<div class="stat" style="margin-bottom:8px;display:flex;justify-content:space-between;align-items:center"><div><div class="k">Your average per day (${past.length} day${past.length === 1 ? '' : 's'})</div><div class="v ${dv >= 0 ? 'plus' : 'minus'}">${hm(avg)}</div><div class="k" style="color:var(${dv >= 0 ? '--ok' : '--warn'})">${dv >= 0 ? '+' : '−'}${hm(Math.abs(dv))}/day vs office ${hm(per)}</div></div><div style="text-align:right"><div class="k">Needed per day · ${{ today: 'today', week: 'this week', seg: `${segLabel()} avg`, month: st().payMode === 'days' ? 'this pay period' : 'this month' }[kind]}</div><div class="v">${kind === 'today' ? hm(targetMin(tk)) : pl.days ? hm(pl.avg) : needAll > 0 ? '—' : '0h 00m'}</div><div class="k">${kind === 'today' ? 'office day' : pl.days ? `for ${pl.days} working day${pl.days === 1 ? '' : 's'} left` : needAll > 0 ? 'no working day left' : 'complete ✓'}</div></div></div>`; })()}
     <div class="muted small">${kind === 'today' && !targetMin(tk) ? `No office today (${TYPE_LABEL[dayType(tk)]}).` : needAll > 0 ? `To finish ${periodWord(kind)}: <b>${hm(needAll)}</b> more${kind === 'today' ? '' : perDayText(pl, true)}.` : `✅ ${kind === 'today' ? 'Today' : kind === 'week' ? 'Week' : kind === 'seg' ? segLabel() + ' block' : payLabel()} complete (+${hm(sum.credit - sum.target)}).`}</div>`;
 }
 function todayTasksCard(now, todays, nextIdx, nx, k) {
@@ -2415,6 +2415,7 @@ async function permissionsScreen(first) {
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
   { id: 23, date: '17 Dec 2026', items: [
+    '⚖️ Balance: "Needed per day" now follows the chosen period (e.g. 5h 34m per day for the 10 days block, or per day this month).',
     '🛠 Fixed: Download PDF said "Could not load vendor/jspdf" in the app.',
     '🔄 "Check for update" is always open at the top of Settings, with version, last check and Auto update.',
     '📄 Download PDF (A4, always one page): class routine (landscape, labs marked) from Classes; exam duties (portrait) from Exam Duty — legend, made time, developer and a QR to get the app.',
