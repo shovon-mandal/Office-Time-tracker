@@ -690,7 +690,7 @@ function tick(full) {
       const sumLine = hk === 'today' ? (!my ? 'No office today' : pl.need > 0 ? `<b>${hm(pl.need)}</b> left today` : 'Today complete ✅')
         : pl.need <= 0 ? `${KL[hk]} complete ✅` : `${KL[hk]}: <b>${hm(pl.need)}</b> left${pl.days && pl.avg > 0 ? ` · <b>${hm(pl.avg)}</b>/day` : ''}`;
       const open = !!st().hintOpen;
-      nh.innerHTML = st().needHint === false ? '' : `<div class="stat hintbox ${open ? 'open' : ''}" style="margin:0 0 10px;text-align:left"><div class="row between hint-sum" data-act="togHint"><span>📅 ${sumLine}</span><span class="chev">${open ? '▴' : '▾'}</span></div>${open ? `<div style="margin-top:8px">${sel}${body}</div>` : ''}</div>`;
+      nh.innerHTML = st().needHint === false ? '' : `<div class="stat hintbox ${open ? 'open' : ''}" style="margin:0 0 10px;text-align:left"><div class="row between hint-sum" data-act="togHint"><span>📅 ${sumLine}${open ? '' : '<small class="hint-tap">Tap to see details or change the average</small>'}</span><span class="chev">${open ? 'Hide ▴' : 'Details ▾'}</span></div>${open ? `<div style="margin-top:8px">${sel}${body}</div>` : ''}</div>`;
     }
     const bc = $('#balCard'); if (bc) bc.innerHTML = balanceCardInner();
     const ps = st().progressShow;
@@ -2244,6 +2244,9 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 23, date: '17 Dec 2026', items: [
+    '👆 The summary line under Punch now says "Details" and "Tap to see how it is counted", so it is clear it opens.'
+  ]},
   { id: 22, date: '17 Dec 2026', items: [
     '🏠 Simpler Today: Punch button right under the timer, day status as a dropdown, the period summary is one line — tap to open.',
     '📊 Progress bars show where you should be by today and the average needed per day.',

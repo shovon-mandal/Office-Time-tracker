@@ -297,7 +297,8 @@ html[data-anim=tab] #view.enter { transform-origin: var(--ox, 50%) var(--oy, 100
 .card.cz.closed > h3 { margin-bottom: 0; }
 /* period summary line on Today */
 .hintbox .hint-sum { cursor: pointer; font-size: 14px; }
-.hintbox .chev { color: var(--muted); }
+.hintbox .chev { color: var(--primary); font-size: 12px; font-weight: 600; white-space: nowrap; margin-left: 8px; border: 1px solid currentColor; border-radius: 999px; padding: 2px 8px; }
+.hintbox .hint-tap { display: block; color: var(--muted); font-size: 11.5px; margin-top: 2px; }
 /* day status dropdown */
 .stsel { flex: 1; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--text); font: inherit; font-weight: 600; }
 /* text size */
