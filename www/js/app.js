@@ -1258,6 +1258,12 @@ function renderSettings() {
   const s = st();
   header('Settings', 'Job, schedule, backup');
   view.innerHTML = `
+  <div class="card updcard"><div class="row between" style="align-items:center"><b>🆕 App update</b><span class="muted small" id="verTxt">Version …</span></div>
+    <button class="btn primary block" data-act="checkUpdate" style="margin-top:8px">🔄 Check for update</button>
+    ${S.meta.updateInfo ? `<div class="muted small" style="margin-top:6px">Last check ${new Date(S.meta.updateInfo.at).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}: ${S.meta.updateInfo.err ? `<span style="color:var(--bad)">failed — ${esc(S.meta.updateInfo.err)}</span>` : `latest is <b>${esc(S.meta.updateInfo.latest || '?')}</b>${S.meta.update ? ' — <b>update available</b>' : ' — you are up to date ✓'}`}</div>` : ''}
+    <div class="switch" style="margin-top:8px"><span><b>🔄 Auto update</b><br><span class="muted small">New versions download and install by themselves — when you open the app, and in the background every few hours. Your data stays. The first time Android may ask once; after that it is silent (Android 12+).</span></span><input type="checkbox" data-cnt="autoUpdate" ${st().autoUpdate !== false ? 'checked' : ''}></div>
+    <button class="btn sm ghost" data-act="whatsNew" style="margin-top:6px">🆕 What's new</button>
+  </div>
   <div class="card"><h3><span>Profile ${ib('profile')}</span></h3>
     <label class="lbl">Your name</label><input id="sName" value="${esc(s.name)}" placeholder="Shovon Mandal">
     ${S.routine && S.routine.faculty && S.routine.faculty.length ? `<label class="lbl">Select teacher from routine</label>
@@ -1361,10 +1367,6 @@ function renderSettings() {
   </div>
   <div class="card"><h3><span>App ${ib('app')}</span></h3>
     <div class="welcomebox" style="margin-bottom:10px"><div>📴 <b>Works fully offline, only on this phone.</b></div><div>🔒 Your data is stored only on this phone. Keep the backup file safe to move it to a new phone.</div></div>
-    <div class="row between"><span class="muted small" id="verTxt">Version …</span><button class="btn sm" data-act="checkUpdate">Check for update</button></div>
-    <div class="switch" style="margin-top:8px"><span><b>🔄 Auto update</b><br><span class="muted small">New versions download and install by themselves — when you open the app, and in the background every few hours. Your data stays. The first time Android may ask once; after that it is silent (Android 12+).</span></span><input type="checkbox" data-cnt="autoUpdate" ${st().autoUpdate !== false ? 'checked' : ''}></div>
-    <button class="btn sm ghost" data-act="whatsNew" style="margin-top:6px">🆕 What's new</button>
-    ${S.meta.updateInfo ? `<div class="muted small" style="margin-top:6px">Last check ${new Date(S.meta.updateInfo.at).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}: ${S.meta.updateInfo.err ? `<span style="color:var(--bad)">failed — ${esc(S.meta.updateInfo.err)}</span>` : `latest is <b>${esc(S.meta.updateInfo.latest || '?')}</b>${S.meta.update ? ' — <b>update available</b>' : ' — you are up to date ✓'}`}</div>` : ''}
     <p class="muted small">New versions are built automatically from the GitHub repo. Updating keeps your data.</p>
   </div>
   <div style="text-align:center;padding:18px 10px 8px" class="muted small">
@@ -2413,6 +2415,7 @@ async function permissionsScreen(first) {
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
   { id: 23, date: '17 Dec 2026', items: [
+    '🔄 "Check for update" is always open at the top of Settings, with version, last check and Auto update.',
     '📄 Download PDF (A4, always one page): class routine (landscape, labs marked) from Classes; exam duties (portrait) from Exam Duty — legend, made time, developer and a QR to get the app.',
     '⚖️ Balance before you finish today no longer counts today\'s full 6h as "behind" — today counts as you work, fully after punch out.',
     '🔄 Auto update (Settings → App, on by default): new versions download and install by themselves.',
