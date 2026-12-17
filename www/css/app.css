@@ -379,3 +379,17 @@ html[data-fs=l] #app, html[data-fs=l] #modal { zoom: 1.12; }
 .punch .ringleft:has(#dlLeft:empty) { display: none; }
 .punch { background: radial-gradient(120% 70% at 50% 0%, color-mix(in srgb, var(--primary) 8%, var(--card)) 0%, var(--card) 60%); }
 .evbox { margin-top: 10px; padding: 10px 12px; border: 1px dashed var(--primary); border-radius: 12px; background: color-mix(in srgb, var(--primary) 6%, transparent); font-size: 13.5px; text-align: left; }
+.evhead { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 13.5px; padding: 0; text-align: left; }
+.evhead .chev { color: var(--primary); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.bigcheck.slim { padding: 10px 12px; font-size: 14px; border-width: 1.5px; border-radius: 14px; display: block; }
+.bigcheck.slim summary { list-style: none; cursor: pointer; }
+.bigcheck.slim summary::-webkit-details-marker { display: none; }
+.bigcheck.slim b { font-size: 14px; }
+.bigcheck.slim .chev { font-size: 12px; font-weight: 700; white-space: nowrap; }
+.bigcheck.slim[open] .chev { display: none; }
+.bigcheck.slim > span { display: block; margin-top: 6px; }
+.schtime { min-width: 0; padding: 9px 4px; font-size: 13.5px; text-align: center; }
+.schtime::-webkit-calendar-picker-indicator { display: none; }
+.morebox { margin: 0 0 10px; }
+.morebox summary { color: var(--primary); font-size: 13px; font-weight: 600; cursor: pointer; padding: 4px 0; }
+.stats .v { white-space: nowrap; font-size: clamp(16px, 4.6vw, 20px); }

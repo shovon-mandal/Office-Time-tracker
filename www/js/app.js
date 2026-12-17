@@ -657,13 +657,27 @@ function dayStatusPicker(k, status, rec, part) {
   return `<div style="text-align:left;margin:0">
     <div class="muted small leaveline">${ib('status')} Leave this month: CL ${LI.cl.month} · ML ${LI.ml.month} · Other ${LI.ol.month} &nbsp;|&nbsp; Year left: CL ${LI.cl.rem < 0 ? `over by ${-LI.cl.rem}` : `${LI.cl.rem}/${+st().leaveCL || 0}`} · ML ${LI.ml.rem < 0 ? `over by ${-LI.ml.rem}` : `${LI.ml.rem}/${+st().leaveML || 0}`}</div>
     ${needReason ? `${['cl', 'ml', 'ol'].includes(p.s) ? '<label class="lbl" style="margin-top:10px">📝 Note for this leave</label>' : ''}<input id="stReason" style="margin-top:${['cl', 'ml', 'ol'].includes(p.s) ? 4 : 8}px" placeholder="${p.s === 'holiday' ? 'Reason (e.g. Semester break, Govt holiday)' : p.s === 'ol' ? 'Write the leave (e.g. Adjustment)' : p.s === 'ml' ? 'e.g. Fever, doctor visit' : 'e.g. Family program, personal work'}" value="${esc(p.reason || '')}">
-    ${['cl', 'ml', 'ol'].includes(p.s) ? `<div class="evbox"><div><b>📎 Evidence (optional)</b> — you can keep a photo of the <b>leave form</b>${p.s === 'ml' ? ' or doctor\'s paper' : ''}.<div class="muted small" style="margin-top:2px">Saved inside the app on this phone and in every backup file — restore the backup on a new phone and the photo comes back.${photosOf(k).length ? ` <b>${photosOf(k).length} photo${photosOf(k).length > 1 ? 's' : ''} saved.</b>` : ''}</div></div>
-      <div class="grid2" style="margin-top:8px"><button class="btn sm" data-act="evPhoto" data-cam="1">📷 Take photo</button><button class="btn sm" data-act="evPhoto">🖼 From gallery</button></div></div>` : ''}
+    ${['cl', 'ml', 'ol'].includes(p.s) ? evidenceBox(k, p) : ''}
     ${p.s === 'ol' ? `<div class="chips" style="margin-top:6px">${['Adjustment', 'Duty leave', 'Earned leave'].map(x => `<button class="chip sm" data-act="pickReason" data-v="${x}">${x}</button>`).join('')}</div>` : ''}
     ${p.s === 'holiday' ? `<div class="chips" style="margin-top:6px">${['Semester break', 'Govt holiday', 'University holiday'].map(x => `<button class="chip sm" data-act="pickReason" data-v="${x}">${x}</button>`).join('')}</div>` : ''}` : ''}
     ${changed ? `<button class="btn primary block" style="margin-top:8px" data-act="submitStatus">✓ Submit — mark today as ${TYPE_LABEL[p.s]}</button>` : ''}
     ${off && !changed ? `<div class="muted small" style="margin-top:6px;text-align:center">${countsAsDay(status) ? `Counted as ${hm(dailyMin())} (turned on in Settings)` : `No target today · only working days are counted`}</div>` : ''}
   </div>`;
+}
+// leave evidence: compact once a file is uploaded, details on tap
+let evOpen = false;
+function evidenceBox(k, p) {
+  const n = photosOf(k).length, def = p.s === 'ml' ? 'Leave form / doctor paper' : 'Leave form';
+  if (p.evLabel == null) p.evLabel = n ? photosOf(k)[n - 1].kind : def;
+  const head = n ? `<button class="evhead" data-act="evToggle"><span>📎 <b>${n} photo${n > 1 ? 's' : ''} uploaded</b> · ${esc(photosOf(k)[n - 1].kind || def)}</span><span class="chev">${evOpen ? 'Hide ▴' : 'Details ▾'}</span></button>`
+    : `<div><b>📎 Evidence (optional)</b> — keep a photo of your <b>${esc(def.toLowerCase())}</b> or anything else for this leave.</div>`;
+  if (n && !evOpen) return `<div class="evbox">${head}</div>`;
+  return `<div class="evbox">${head}
+    <label class="lbl" style="margin-top:8px">What is in the photo?</label>
+    <input id="evLabel" value="${esc(p.evLabel)}" placeholder="${esc(def)}">
+    <div class="muted small" style="margin-top:6px">The photo is saved inside the app on this phone and inside every backup file. Restore the backup on a new phone and the photos come back.</div>
+    <div class="grid2" style="margin-top:8px"><button class="btn sm" data-act="evPhoto" data-cam="1">📷 Take photo</button><button class="btn sm" data-act="evPhoto">🖼 From gallery</button></div>
+    ${n ? `<button class="btn sm ghost block" data-act="photos" data-k="${k}" style="margin-top:6px">👁 View / delete uploaded photos</button>` : ''}</div>`;
 }
 function noteForm(k, offDay) {
   const r = S.days[k] || {};
@@ -826,12 +840,7 @@ function renderHistory() {
     ${(() => { const up = S.holidays.filter(h => (h.to || h.from) >= todayKey()).sort((a, b) => a.from.localeCompare(b.from)).slice(0, 4); return up.length ? up.map(h => `<div class="li"><div class="avatar">${pkey(h.from).getDate()}<br>${MON[pkey(h.from).getMonth()]}</div><div class="grow"><b>${esc(h.name)}</b><span>${hRange(h)}</span></div></div>`).join('') : '<div class="muted small">No upcoming holidays. Add your academic calendar holiday list once — those days become holidays automatically.</div>'; })()}
     <button class="btn block" style="margin-top:8px" data-act="holidays">📅 Manage holiday list</button>
   </div>
-  <div class="card"><h3><span>📈 This month</span><span class="sub">${rangeLabel(cy)}</span></h3>
-    ${(() => { const cur = dkey(cy.start) <= todayKey() && todayKey() <= dkey(cy.end); return progressHTML('This month', rangeLabel(cy), sum.credit, sum.target, cur ? { toDate: sum.targetToDate, plan: aheadPlan(cy) } : {}); })()}
-    <div class="stats"><div class="stat"><div class="v">${sum.counts.work}</div><div class="k">Working days</div></div>
-    <div class="stat"><div class="v">${sum.counts.cl + sum.counts.ml + sum.counts.ol}</div><div class="k">Leave (CL ${sum.counts.cl} · ML ${sum.counts.ml} · Other ${sum.counts.ol})</div></div>
-    <div class="stat"><div class="v">${sum.counts.holiday}</div><div class="k">Holidays</div></div></div>
-  </div>${reportHTML()}`;
+  ${reportHTML()}`;
   attachReport();
 }
 
@@ -928,29 +937,28 @@ function reportHTML() {
     <div class="row between" style="margin-top:10px">
       <button class="btn sm" data-act="repPrev" ${rep.kind === 'custom' ? 'disabled' : ''}>‹</button><b>${rangeLabel(rep)}</b><button class="btn sm" data-act="repNext" ${rep.kind === 'custom' ? 'disabled' : ''}>›</button>
     </div>
-    <div class="muted small" style="margin:8px 0 2px"><b>Count these days as ${hm(dailyMin())}</b> ${ib('countAll')} <span class="muted">(off = working days only)</span></div>
-    <div class="switch"><span>😊 Weekend</span><input type="checkbox" data-cnt="countWeekend" ${st().countWeekend ? 'checked' : ''}></div>
-    <div class="switch"><span>🏖 Leave (CL / ML / Other)</span><input type="checkbox" data-cnt="countLeave" ${st().countLeave ? 'checked' : ''}></div>
-    <div class="switch"><span>🎉 Holiday</span><input type="checkbox" data-cnt="countHoliday" ${st().countHoliday ? 'checked' : ''}></div>
+    <div class="muted small" style="margin-top:8px">${ib('countAll')} Counting: <b>${anyCounted() ? 'working days + ' + [st().countWeekend && 'weekend', st().countLeave && 'leave', st().countHoliday && 'holiday'].filter(Boolean).join(' + ') + ` (${hm(dailyMin())} each)` : 'working days only'}</b> — change in Settings → Job settings.</div>
   </div>
   <div class="card">
     <div class="stats">
-      <div class="stat"><div class="v">${hm(sum.credit)}</div><div class="k">${anyCounted() ? 'Counted' : 'Worked'} · ${rangeLabel(rep)}</div></div>
-      <div class="stat"><div class="v">${hm(sum.target)}</div><div class="k">Required · ${rangeLabel(rep)}</div></div>
-      <div class="stat"><div class="v ${bal >= 0 ? 'plus' : 'minus'}">${bal >= 0 ? '+' : ''}${hm(Math.abs(bal))}</div><div class="k">${bal >= 0 ? 'Extra' : 'Still needed'} in this range</div></div>
+      <div class="stat"><div class="v">${hm(sum.credit)}</div><div class="k">${anyCounted() ? 'Counted' : 'Worked'}</div></div>
+      <div class="stat"><div class="v">${hm(sum.target)}</div><div class="k">Required</div></div>
+      <div class="stat"><div class="v ${bal >= 0 ? 'plus' : 'minus'}">${bal >= 0 ? '+' : ''}${hm(Math.abs(bal))}</div><div class="k">${bal >= 0 ? 'Extra' : 'Still needed'}</div></div>
       ${ongoing ? `<div class="stat"><div class="v">${hm(sum.targetToDate)}</div><div class="k">Required up to ${asOf}</div></div>
       <div class="stat"><div class="v ${balDue >= 0 ? 'plus' : 'minus'}">${balDue >= 0 ? '+' : '−'}${hm(Math.abs(balDue))}</div><div class="k">Balance as of ${asOf}</div></div>` : ''}
-      <div class="stat"><div class="v">${hm(avg)}</div><div class="k">Avg on days you worked</div></div>
+    </div>
+    <details class="morebox"><summary>More numbers — average, working days, leave, holidays</summary><div class="stats" style="margin-top:8px">
+      <div class="stat"><div class="v">${hm(avg)}</div><div class="k">Average on days you worked</div></div>
       <div class="stat"><div class="v">${sum.counts.work}</div><div class="k">Working days</div></div>
       <div class="stat"><div class="v">${sum.counts.cl} / ${sum.counts.ml} / ${sum.counts.ol}</div><div class="k">Casual / Medical / Other leave</div></div>
       <div class="stat"><div class="v">${sum.counts.holiday} / ${sum.counts.weekend}</div><div class="k">Holidays / Weekends</div></div>
-    </div>
+    </div></details>
     ${(() => { if (!ongoing) return ''; const pl = aheadPlan(rep), needAll = pl.need;
       return needAll <= 0 ? `<div class="stat" style="margin-bottom:8px">✅ This range is already complete (+${hm(sum.credit - sum.target)}).</div>`
         : `<div class="stat" style="margin-bottom:8px;text-align:left"><div class="k">Still to do in this range</div><div style="font-size:15px;margin-top:4px">${pl.days ? `${daysWord(pl)} left · ` : ''}<b>${hm(needAll)}</b> needed</div>${pl.days ? `<div style="font-size:15px">➜ Average <b>${hm(pl.avg)}</b> per day${pl.avg > 14 * 60 ? ' (more than one day can hold)' : ''}</div>` : '<div class="small muted">No working day left in this range.</div>'}<div class="small muted" style="margin-top:2px">Office counts ${hm(dailyMin())}/day</div></div>`; })()}
     <div class="muted small" style="margin:-4px 0 8px">${ib('balance')} How balance is calculated</div>
     ${future ? '<div class="muted small" style="margin-bottom:6px">This range is in the future.</div>' : ''}
-    ${progressHTML('Progress', '', sum.credit, sum.target, ongoing ? { toDate: sum.targetToDate, plan: aheadPlan(rep) } : {})}
+    ${progressHTML('Progress', '', sum.credit, sum.target, ongoing ? { toDate: sum.targetToDate } : {})}
   </div>
   <div class="card">
     <h3><span>📋 Day by day ${ib('dayByDay')}</span><button class="btn sm" data-act="exportCsv">⇩ CSV</button></h3>
@@ -989,8 +997,8 @@ function exportCsv() {
 
 // ---- CLASSES ----
 const SRC_NOTE = `<div class="srcnote">ⓘ This data is retrieved from the officially shared PDF. To avoid anomalies, please recheck with the main shared file.</div>`;
-const BIG_CHECK = `<div class="bigcheck">⚠️ <b>Always match your duties with the main officially shared invigilator list.</b><span>This app reads the PDF/Excel automatically — mistakes are possible. The official file is final. If you find any mismatch, you can easily fix it with <b>✏️ Edit manually</b>.</span></div>`;
-const CLASS_CHECK = () => `<div class="bigcheck">⚠️ <b>Always match your classes with the officially shared class routine.</b><span>This app reads the PDF automatically — mistakes are possible. The official routine is final. If you find any mismatch, you can easily fix it with <b>✏️ Edit manually</b> below.</span></div>`;
+const BIG_CHECK = `<details class="bigcheck slim"><summary>⚠️ <b>Always match with the main officially shared invigilator list.</b> <span class="chev">Why? ▾</span></summary><span>This app reads the PDF/Excel automatically — mistakes are possible. The official file is final. If you find any mismatch, you can easily fix it with <b>✏️ Edit manually</b>.</span></details>`;
+const CLASS_CHECK = () => `<details class="bigcheck slim"><summary>⚠️ <b>Always match with the officially shared class routine.</b> <span class="chev">Why? ▾</span></summary><span>This app reads the PDF automatically — mistakes are possible. The official routine is final. If you find any mismatch, you can easily fix it with <b>✏️ Edit manually</b> below.</span></details>`;
 const UPLOAD_NOTE = 'Please upload the latest officially shared file.';
 const editMode = { classes: false, duty: false };
 let facQuery = '', crAll = false; const selMode = { cr: false, fac: false }; const selected = { cr: new Set(), fac: new Set() };
@@ -1324,10 +1332,10 @@ function renderSettings() {
     <div class="muted small" style="margin-top:6px">Current leave year: ${(y => `${fmtD(y.start)} ${y.start.getFullYear()} – ${fmtD(y.end)} ${y.end.getFullYear()}`)(leaveYearOf(new Date()))}. Other Leave (e.g. Adjustment) has no limit — just write what it is.</div>
   </div>
   <div class="card"><h3><span>Schedule & target ${ib('schedule')}</span></h3>
-    <div class="row muted small" style="margin-bottom:4px"><span style="width:40px"></span><span class="grow">Office start</span><span class="grow">Office end</span><span style="width:70px;text-align:center">My target</span></div>
-    ${[6, 0, 1, 2, 3, 4, 5].map(d => { const man = s.dayTargets[d] !== undefined && s.dayTargets[d] !== null && s.dayTargets[d] !== ''; return `<div class="row" style="margin-bottom:6px"><b style="width:40px">${DOW[d]}</b>
-      ${s.weekend.includes(d) ? '<span class="muted small grow">Weekend 😊</span>' : `<input type="time" class="grow" style="min-width:0;padding:10px 6px" data-sch="${d}" data-i="0" value="${(s.schedule[d] || [])[0] || ''}"><input type="time" class="grow" style="min-width:0;padding:10px 6px" data-sch="${d}" data-i="1" value="${(s.schedule[d] || [])[1] || ''}">
-      <b style="width:70px;text-align:center">${hmc(myWeekdayMin(d))}</b>`}</div>`; }).join('')}
+    <div class="row muted small" style="margin-bottom:4px"><span style="width:36px"></span><span class="grow">Office start</span><span class="grow">Office end</span><span style="width:52px;text-align:center">Hours</span></div>
+    ${[6, 0, 1, 2, 3, 4, 5].map(d => { const man = s.dayTargets[d] !== undefined && s.dayTargets[d] !== null && s.dayTargets[d] !== ''; return `<div class="row" style="margin-bottom:6px"><b style="width:36px">${DOW[d]}</b>
+      ${s.weekend.includes(d) ? '<span class="muted small grow">Weekend 😊</span>' : `<input type="time" class="grow schtime" data-sch="${d}" data-i="0" value="${(s.schedule[d] || [])[0] || ''}"><input type="time" class="grow schtime" data-sch="${d}" data-i="1" value="${(s.schedule[d] || [])[1] || ''}">
+      <b style="width:52px;text-align:center">${hmc(myWeekdayMin(d))}</b>`}</div>`; }).join('')}
     <div class="stat" style="margin:8px 0;display:flex;justify-content:space-between;align-items:center">
       <div><div class="k">My week (from times)</div><div class="v">${hm(myWeekTotal())}</div></div>
       <div style="text-align:right"><div class="k">Office needs (avg ${hm(dailyMin())}/day)</div><div class="v ${myWeekTotal() >= s.weeklyHours * 60 - 0.5 ? 'plus' : 'minus'}">${hm(s.weeklyHours * 60)}</div></div>
@@ -1343,7 +1351,7 @@ function renderSettings() {
     <div class="switch"><span><b>📝 Exam duty (invigilation)</b><br><span class="muted small">Exam Duty tab — upload the invigilator list and see your exam duties</span></span><input type="checkbox" id="sInvig" ${s.invigOn ? 'checked' : ''}></div>
     ${s.invigOn ? `<div class="switch"><span><b>Duty reminders</b><br><span class="muted small">9 PM the evening before, then 1 hour, 15 min and 1 min before</span></span><input type="checkbox" id="sInvigN" ${s.invigNotify ? 'checked' : ''}></div>` : ''}
   </div>
-  <div class="card"><h3><span>Holiday list ${ib('holidays')}</span><span class="sub">${S.holidays.length} saved</span></h3><button class="btn block" data-act="holidays">📅 Manage holiday list</button></div>
+  <div class="card"><h3><span>🎉 Holiday list ${ib('holidays')}</span><span class="sub">${S.holidays.length} saved</span></h3><button class="btn block" data-act="holidays">📅 Manage holiday list</button></div>
   <div class="card"><h3><span>Permissions</span></h3><p class="muted small" style="margin-top:0">See which permissions are given and allow the missing ones.</p><button class="btn block" data-act="perms">🔐 Check app permissions</button></div>
   <div class="card"><h3><span>📱 Widget & shortcuts</span></h3>
     <div class="switch"><span><b>⏱ Timer in notification bar</b><br><span class="muted small">After Punch In, a pinned timer stays in the notification bar until you punch out (with a Punch out button)</span></span><input type="checkbox" data-cnt="timerNotif" ${s.timerNotif !== false ? 'checked' : ''}></div>
@@ -2105,7 +2113,7 @@ async function renderDuty() {
   if (!dutyDate || !dates.find(d => d.date === dutyDate)) dutyDate = (dates.find(d => d.date >= t) || dates[dates.length - 1] || {}).date || '';
   let body = '';
   if (dutyView === 'mine') {
-    body = !st().initial ? needRoutine('classes') : mine.length ? `<div class="row wrap" style="gap:6px;margin-bottom:8px"><button class="btn sm primary" data-act="dutyCal">📅 Add my ${mine.filter(d => dutyState(d) !== 'done').length} duties to Calendar</button><button class="btn sm" data-act="pdfMine" data-from="duty">📄 Download PDF</button></div><div class="srcnote" style="border-color:var(--warn);color:var(--warn);margin:0 0 8px">⚠️ Match with the main sheet — the officially shared invigilator list.</div>` + mine.map((d, i) => dutyCard(d, { next: i === nextIdx })).join('') : `<div class="empty">No duties for ${esc(st().initial)} in this list 🎉</div>`;
+    body = !st().initial ? needRoutine('classes') : mine.length ? `<div class="row wrap" style="gap:6px;margin-bottom:8px"><button class="btn sm primary" data-act="dutyCal">📅 Add my ${mine.filter(d => dutyState(d) !== 'done').length} duties to Calendar</button><button class="btn sm" data-act="pdfMine" data-from="duty">📄 Download PDF</button></div>` + mine.map((d, i) => dutyCard(d, { next: i === nextIdx })).join('') : `<div class="empty">No duties for ${esc(st().initial)} in this list 🎉</div>`;
   } else if (dutyView === 'date') {
     body = `<div class="seg" style="margin-bottom:8px">${dates.map(d => `<button class="chip ${d.date === dutyDate ? 'on' : ''}" data-act="dutyDate" data-d="${d.date}">${dutyDateLbl(d)}</button>`).join('')}</div>` + P.dateDuties(sched, dutyDate).sort((a, b) => a.start - b.start || String(a.room).localeCompare(String(b.room), undefined, { numeric: true })).map(slotCard).join('');
   } else if (dutyView === 'search') {
@@ -2224,14 +2232,16 @@ async function addPhoto(k, camera, back, kind) {
 async function photosModal(k, back) {
   await phLoad();
   const list = photosOf(k), kind0 = phKindOf(k), kind = kind0 !== 'Photo' ? kind0 : (list.length ? list[list.length - 1].kind : 'Evidence'), first = !S.meta.photoInfoSeen;
-  openModal(`<h2>📎 ${esc(kind)} photos</h2><div class="muted small">${fmtDL(pkey(k))} · optional</div>
+  openModal(`<h2>📎 ${list.length ? `${list.length} photo${list.length > 1 ? 's' : ''} uploaded` : 'Add a photo'}</h2><div class="muted small">${fmtDL(pkey(k))} · optional</div>
     ${first ? `<div class="banner" style="margin:10px 0;text-align:left"><b>Keep evidence (optional).</b> If you want to store your <b>leave form</b> or the <b>office notice</b> (for working on an off day), take a photo or pick one from the gallery.<br><span class="small">Android asks for <b>camera</b> / <b>photos</b> access only when you tap a button below. Photos stay on this phone and are saved inside your <b>backup file</b> — restore it on a new phone and they come back.</span></div>` : ''}
     ${list.length ? `<div class="phgrid">${list.map(p => `<button class="phthumb" data-ph="${p.id}"><img src="${PH[p.id] || ''}" alt=""><span>${esc(p.kind || 'Photo')} · ${new Date(p.at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}</span></button>`).join('')}</div>` : '<div class="empty" style="padding:12px">No photo yet</div>'}
+    <label class="lbl" style="margin-top:10px">What is in the new photo?</label><input id="phLabel" value="${esc(kind === 'Evidence' ? phKindOf(k) : kind)}">
     <div class="grid2" style="margin-top:10px"><button class="btn primary" id="phCam">📷 Take photo</button><button class="btn" id="phGal">🖼 From gallery</button></div>
     <button class="btn ghost block" id="phBack" style="margin-top:8px">${back ? '← Back' : 'Close'}</button>`);
   const seen = () => { if (!S.meta.photoInfoSeen) { S.meta.photoInfoSeen = true; save(); } };
-  $('#phCam').onclick = () => { seen(); addPhoto(k, true, back); };
-  $('#phGal').onclick = () => { seen(); addPhoto(k, false, back); };
+  const lbl = () => ($('#phLabel') && $('#phLabel').value.trim()) || undefined;
+  $('#phCam').onclick = () => { const l = lbl(); seen(); addPhoto(k, true, back, l); };
+  $('#phGal').onclick = () => { const l = lbl(); seen(); addPhoto(k, false, back, l); };
   $('#phBack').onclick = () => { if (back) return back(); closeModal(); render(); };
   $$('#sheet [data-ph]').forEach(b => b.onclick = () => photoView(k, b.dataset.ph, back));
 }
@@ -2556,6 +2566,11 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 27, ver: '1.1.15', date: '18 Dec 2026', items: [
+    '📎 Leave evidence: write what the photo is (default "Leave form"); after upload it shows "1 photo uploaded" — Details opens the rest.',
+    '🧹 Cleaner screens: Days has one Report (the extra "This month" card is gone — same numbers are in Report → Monthly); report extra numbers are under "More numbers".',
+    '⚠️ The "match with the official file" warnings are one line — tap "Why?" for the full text.',
+    '🕘 Settings → Schedule shows the full office times.'] },
   { id: 26, ver: '1.1.14', date: '18 Dec 2026', items: [
     '🏖 Choosing a leave on Today now asks for a note and offers to keep a photo of the leave form (optional) — saved in the app and in your backup file.'] },
   { id: 25, ver: '1.1.12', date: '18 Dec 2026', items: [
@@ -2788,7 +2803,9 @@ document.addEventListener('click', async e => {
     case 'holidays': return holidayManager();
     case 'pickReason': { homePick.reason = el.dataset.v; return renderHome(); }
     case 'pickStatus': { const rs = $('#stReason'); if (rs) homePick.reason = rs.value; homePick.s = el.dataset.s; return renderHome(); }
-    case 'evPhoto': { const rs = $('#stReason'); if (rs) homePick.reason = rs.value; S.meta.photoInfoSeen = true; return addPhoto(todayKey(), !!el.dataset.cam, () => { closeModal(); renderHome(); }, homePick.s === 'ml' ? 'Leave form / doctor paper' : 'Leave form'); }
+    case 'evToggle': { const rs = $('#stReason'); if (rs) homePick.reason = rs.value; evOpen = !evOpen; return renderHome(); }
+    case 'evPhoto': { const rs = $('#stReason'); if (rs) homePick.reason = rs.value; const lb = $('#evLabel'); if (lb) homePick.evLabel = lb.value; S.meta.photoInfoSeen = true; evOpen = false;
+      return addPhoto(todayKey(), !!el.dataset.cam, () => { closeModal(); renderHome(); }, (homePick.evLabel || '').trim() || (homePick.s === 'ml' ? 'Leave form / doctor paper' : 'Leave form')); }
     case 'submitStatus': {
       const rs = $('#stReason'); if (rs) homePick.reason = rs.value;
       const k = todayKey(), r = dayRec(k);
