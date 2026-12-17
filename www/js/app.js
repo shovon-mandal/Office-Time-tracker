@@ -2157,61 +2157,67 @@ function pdfChooser(from) {
   $('#pdfNo').onclick = closeModal;
   $$('#sheet [data-pdf]').forEach(b => b.onclick = () => { closeModal(); makePersonalPdf(b.dataset.pdf); });
 }
+const isLab = c => /lab/i.test(String(c.room || '')) || /lab|sessional/i.test(String(c.course || ''));
 async function makePersonalPdf(which) {
   toast('Making PDF…');
   let J; try { J = await loadPdfMaker(); } catch (e) { return toast(e.message || 'PDF error'); }
-  const doc = new J.jsPDF({ unit: 'pt', format: 'a4' }), W = doc.internal.pageSize.getWidth();
   const who = `${st().name || ''}${st().initial ? ' (' + st().initial + ')' : ''}`.trim();
   const nowD = new Date(), stamp = `Made on ${fmtDL(nowD)} at ${ts12(nowD.getTime())}`;
-  const H = doc.internal.pageSize.getHeight(), APK = `https://github.com/${REPO}/releases/latest/download/FacultyDay.apk`;
-  // footer on every page: made time, developer, QR to download the app
-  const footer = () => {
-    const n = doc.internal.getNumberOfPages(), q = window.qrcode(0, 'M'); q.addData(APK); q.make();
-    const mc = q.getModuleCount(), size = 62, cell = size / mc;
-    for (let pgN = 1; pgN <= n; pgN++) {
-      doc.setPage(pgN);
-      const y0 = H - 92;
-      doc.setDrawColor(210); doc.setLineWidth(0.6); doc.line(40, y0, W - 40, y0);
-      doc.setTextColor(60); doc.setFont('helvetica', 'normal'); doc.setFontSize(9);
-      doc.text(stamp, 40, y0 + 18);
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(37, 99, 235); doc.text('FacultyDay', 40, y0 + 36);
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(60);
-      doc.text('Developed by Shovon Mandal, Lecturer, Department of CSE', 40, y0 + 50);
-      doc.text('Northern University of Business and Technology Khulna  ·  shovon-mandal.github.io', 40, y0 + 63);
-      doc.setFontSize(8); doc.setTextColor(120); doc.text(`Page ${pgN} of ${n}`, 40, y0 + 78);
-      const qx = W - 40 - size, qy = y0 + 8;
-      doc.setFillColor(0);
-      for (let r = 0; r < mc; r++) for (let c = 0; c < mc; c++) if (q.isDark(r, c)) doc.rect(qx + c * cell, qy + r * cell, cell + 0.05, cell + 0.05, 'F');
-      doc.setFontSize(7.5); doc.setTextColor(60); doc.text('Scan to download', qx - 6, qy + 26, { align: 'right' }); doc.text('the FacultyDay app', qx - 6, qy + 36, { align: 'right' });
-      doc.setTextColor(0);
+  const APK = `https://github.com/${REPO}/releases/latest/download/FacultyDay.apk`;
+  const q = window.qrcode(0, 'M'); q.addData(APK); q.make();
+  const ALT = [244, 246, 250], LAB = [220, 252, 231], LABTXT = [21, 128, 61], CI = [254, 243, 199], BLUE = [37, 99, 235];
+  const R0 = S.routine || {}, ds = myDuties();
+  const routineBody = NL => { const order = [6, 0, 1, 2, 3, 4, 5], body = [], meta = [];
+    order.forEach(d => S.classes.filter(c => +c.day === d).sort((a, b) => a.start - b.start).forEach((c, k) => { meta.push({ lab: isLab(c), first: k === 0 }); body.push([k ? '' : DOWL[d], `${m12(c.start)} – ${m12(c.end)}`, `${c.course || ''}${isLab(c) ? '  (Lab)' : ''}`, (c.section || '') + (c.program === 'ECSE' ? ' (ECSE)' : ''), c.room || '—', crFor(c).map(p => `${p.role} ${p.name || ''} ${p.phone || ''}`.trim()).join(NL)]); }));
+    return { body, meta }; };
+  const nm = i => { const f = facInfo(i); return `${i}${f.name ? ' ' + f.name : ''}${f.phone ? ' ' + f.phone : ''}`; };
+  // draw everything at font size fs; returns the doc (caller checks it is one page)
+  const build = (fs, compact) => {
+    const NL = compact ? '  ·  ' : '\n';
+    const land = which === 'r', doc = new J.jsPDF({ unit: 'pt', format: 'a4', orientation: land ? 'landscape' : 'portrait' });
+    const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), FOOT = 84;
+    const head = (title, sub) => { doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.text(title, 36, 40); doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(90); doc.text(sub, 36, 56, { maxWidth: W - 72 }); doc.setTextColor(0); };
+    const legend = (y, items) => { let x = 36; doc.setFontSize(8.5); items.forEach(([fill, label, txt]) => { doc.setFillColor(...fill); doc.setDrawColor(190); doc.rect(x, y - 7, 14, 9, 'FD'); doc.setTextColor(...(txt || [60, 60, 60])); doc.text(label, x + 18, y); x += 18 + doc.getTextWidth(label) + 16; }); doc.setTextColor(0); };
+    const note = (y, t) => { doc.setFontSize(8); doc.setTextColor(180, 83, 9); doc.text(t, 36, y, { maxWidth: W - 72 }); doc.setTextColor(0); };
+    const styles = { fontSize: fs, cellPadding: compact ? 1.2 : Math.max(2, fs * 0.38), valign: 'middle', lineColor: [225, 228, 235], lineWidth: 0.4 }, headStyles = { fillColor: BLUE, textColor: 255, fontStyle: 'bold' };
+    if (which === 'r') {
+      const { body, meta } = routineBody(NL);
+      head(`Class Routine - ${who}`, [R0.semester, R0.effective ? 'Effective ' + R0.effective : '', `${S.classes.length} classes / week`, `${meta.filter(m => m.lab).length} lab`].filter(Boolean).join('  ·  '));
+      legend(72, [[[255, 255, 255], 'Theory class'], [ALT, 'Theory class (alternate row)'], [LAB, 'Lab class', LABTXT]]);
+      doc.autoTable({ startY: 82, margin: { left: 36, right: 36, bottom: FOOT + 8 }, head: [['Day', 'Time', 'Course', 'Section', 'Room', 'CR / ACR']], body, styles, headStyles,
+        columnStyles: { 0: { fontStyle: 'bold', cellWidth: 78 }, 1: { cellWidth: 118 }, 2: { cellWidth: 110 }, 3: { cellWidth: 80 }, 4: { cellWidth: 70 } },
+        didParseCell: h => { if (h.section !== 'body') return; const m = meta[h.row.index]; h.cell.styles.fillColor = m.lab ? LAB : (h.row.index % 2 ? ALT : [255, 255, 255]); if (m.lab && h.column.index >= 1 && h.column.index <= 4) { h.cell.styles.textColor = LABTXT; h.cell.styles.fontStyle = 'bold'; } if (m.first && h.row.index) { h.cell.styles.lineWidth = { top: 1.2, bottom: 0.4, left: 0.4, right: 0.4 }; h.cell.styles.lineColor = [150, 160, 180]; } } });
+      note(doc.lastAutoTable.finalY + 14, 'Note: Taken from the officially shared routine PDF. Please recheck with the main shared file.');
+    } else {
+      head(`Exam Invigilation Duties - ${who}`, [S.invig && S.invig.file ? S.invig.file : '', `${ds.length} duties`, `${ds.filter(d => d.ci).length} as Chief Invigilator`].filter(Boolean).join('  ·  '));
+      legend(72, [[[255, 255, 255], 'Invigilator'], [ALT, 'Invigilator (alternate row)'], [CI, 'Chief Invigilator', [146, 64, 14]], [[255, 255, 255], 'Grey text = completed', [150, 150, 150]]]);
+      const body = ds.map(d => [dutyDateLbl(d), d.time || (d.start != null ? `${m12(d.start)} – ${m12(d.end || d.start + 90)}` : ''), d.room || '', d.ci ? 'Chief Invigilator' : 'Invigilator', d.shift || '', (d.with || []).map(nm).join(NL), d.ci ? '' : (d.ciList || []).map(nm).join(NL)]);
+      doc.autoTable({ startY: 82, margin: { left: 36, right: 36, bottom: FOOT + 8 }, head: [['Date', 'Time', 'Room', 'Role', 'Shift', 'With', 'CI']], body, styles, headStyles,
+        columnStyles: { 0: { cellWidth: 66, fontStyle: 'bold' }, 1: { cellWidth: 98 }, 2: { cellWidth: 36 }, 3: { cellWidth: 66 }, 4: { cellWidth: 32 } },
+        didParseCell: h => { if (h.section !== 'body') return; const d = ds[h.row.index]; h.cell.styles.fillColor = d.ci ? CI : (h.row.index % 2 ? ALT : [255, 255, 255]); if (d.ci && h.column.index === 3) { h.cell.styles.textColor = [146, 64, 14]; h.cell.styles.fontStyle = 'bold'; } if (dutyState(d) === 'done') h.cell.styles.textColor = [150, 150, 150]; } });
+      note(doc.lastAutoTable.finalY + 14, 'Note: Match with the main sheet - the officially shared invigilator list.');
     }
+    // footer: made time, developer, QR to download the app (always on page 1)
+    doc.setPage(1);
+    const y0 = H - FOOT, mc = q.getModuleCount(), size = 60, cell = size / mc;
+    doc.setDrawColor(210); doc.setLineWidth(0.6); doc.line(36, y0, W - 36, y0);
+    doc.setTextColor(60); doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.text(stamp, 36, y0 + 16);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(...BLUE); doc.text('FacultyDay', 36, y0 + 33);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(60);
+    doc.text('Developed by Shovon Mandal, Lecturer, Department of CSE', 36, y0 + 47);
+    doc.text('Northern University of Business and Technology Khulna  ·  shovon-mandal.github.io', 36, y0 + 60);
+    const qx = W - 36 - size, qy = y0 + 10; doc.setFillColor(0);
+    for (let r = 0; r < mc; r++) for (let c = 0; c < mc; c++) if (q.isDark(r, c)) doc.rect(qx + c * cell, qy + r * cell, cell + 0.05, cell + 0.05, 'F');
+    doc.setFontSize(7.5); doc.text('Scan to download', qx - 6, qy + 26, { align: 'right' }); doc.text('the FacultyDay app', qx - 6, qy + 36, { align: 'right' });
+    doc.setTextColor(0);
+    return doc;
   };
-  const head = (title, sub) => { doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.text(title, 40, 48); doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(90); doc.text(sub, 40, 66, { maxWidth: W - 80 }); doc.setTextColor(0); };
-  const styles = { fontSize: 9, cellPadding: 4, valign: 'middle' }, headStyles = { fillColor: [37, 99, 235], textColor: 255, fontStyle: 'bold' };
-  const note = (y, t) => { doc.setFontSize(8.5); doc.setTextColor(180, 83, 9); doc.text(t, 40, y, { maxWidth: W - 80 }); doc.setTextColor(0); };
-  let first = true;
-  if (which.includes('r')) {
-    first = false;
-    const R0 = S.routine || {};
-    head(`Class Routine - ${who}`, [R0.semester, R0.effective ? 'Effective ' + R0.effective : '', `${S.classes.length} classes / week`].filter(Boolean).join(' · '));
-    const order = [6, 0, 1, 2, 3, 4, 5], body = [];
-    order.forEach(d => S.classes.filter(c => +c.day === d).sort((a, b) => a.start - b.start).forEach((c, i) => body.push([i ? '' : DOWL[d], `${m12(c.start)} – ${m12(c.end)}`, c.course || '', (c.section || '') + (c.program === 'ECSE' ? ' (ECSE)' : ''), c.room || '—', crFor(c).map(p => `${p.role} ${p.name || ''} ${p.phone || ''}`.trim()).join('\n')])));
-    doc.autoTable({ startY: 80, margin: { bottom: 104 }, head: [['Day', 'Time', 'Course', 'Section', 'Room', 'CR / ACR']], body, styles, headStyles, columnStyles: { 0: { fontStyle: 'bold', cellWidth: 70 }, 1: { cellWidth: 95 }, 4: { cellWidth: 45 } }, didParseCell: h => { if (h.section === 'body' && h.row.raw[0]) h.cell.styles.lineWidth = { top: 1 }; } });
-    note(doc.lastAutoTable.finalY + 18, 'Note: Taken from the officially shared routine PDF. Please recheck with the main shared file.');
-  }
-  if (which.includes('d')) {
-    if (!first) doc.addPage();
-    const ds = myDuties(), t = todayKey();
-    head(`Exam Invigilation Duties - ${who}`, [S.invig && S.invig.file ? S.invig.file : '', `${ds.length} duties`, `${ds.filter(d => d.ci).length} as Chief Invigilator`].filter(Boolean).join(' · '));
-    const nm = i => { const f = facInfo(i); return `${i}${f.name ? ' ' + f.name : ''}${f.phone ? ' ' + f.phone : ''}`; };
-    const body = ds.map(d => [dutyDateLbl(d), d.time || (d.start != null ? `${m12(d.start)} – ${m12(d.end || d.start + 90)}` : ''), d.room || '', d.ci ? 'Chief Invigilator' : 'Invigilator', d.shift || '', (d.with || []).map(nm).join('\n'), d.ci ? '' : (d.ciList || []).map(nm).join('\n')]);
-    doc.autoTable({ startY: 80, margin: { bottom: 104 }, head: [['Date', 'Time', 'Room', 'Role', 'Shift', 'With', 'CI']], body, styles, headStyles, columnStyles: { 0: { cellWidth: 70, fontStyle: 'bold' }, 1: { cellWidth: 92 }, 2: { cellWidth: 38 }, 4: { cellWidth: 34 } },
-      didParseCell: h => { if (h.section !== 'body') return; const d = ds[h.row.index]; if (d.ci) h.cell.styles.fillColor = [254, 243, 199]; if (dutyState(d) === 'done') h.cell.styles.textColor = [150, 150, 150]; } });
-    note(doc.lastAutoTable.finalY + 18, 'Note: Match with the main sheet - the officially shared invigilator list. Chief Invigilator rows are highlighted.');
-  }
-  footer();
+  // always ONE page: shrink the text until everything fits
+  let doc = null;
+  fit: for (const compact of [false, true]) for (let fs = compact ? 7 : 10; fs >= (compact ? 3 : 6); fs -= 0.5) { doc = build(fs, compact); if (doc.internal.getNumberOfPages() === 1) break fit; }
+  while (doc.internal.getNumberOfPages() > 1) doc.deletePage(doc.internal.getNumberOfPages());
   const ini = (st().initial || 'my').replace(/[^A-Za-z0-9]/g, '');
-  const name = which === 'r' ? `Class-Routine-${ini}.pdf` : which === 'd' ? `Exam-Duties-${ini}.pdf` : `Routine-and-Duties-${ini}.pdf`;
+  const name = which === 'r' ? `Class-Routine-${ini}.pdf` : `Exam-Duties-${ini}.pdf`;
   await shareBinary(name, doc.output('datauristring').split(',')[1], 'application/pdf');
 }
 async function shareBinary(name, b64, mime) {
@@ -2407,7 +2413,7 @@ async function permissionsScreen(first) {
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
   { id: 23, date: '17 Dec 2026', items: [
-    '📄 Download PDF (A4): your class routine from Classes, your exam duties from Exam Duty — with made time, developer and a QR to get the app.',
+    '📄 Download PDF (A4, always one page): class routine (landscape, labs marked) from Classes; exam duties (portrait) from Exam Duty — legend, made time, developer and a QR to get the app.',
     '⚖️ Balance before you finish today no longer counts today\'s full 6h as "behind" — today counts as you work, fully after punch out.',
     '🔄 Auto update (Settings → App, on by default): new versions download and install by themselves.',
     '👁 A folded card still shows its most important line under the title.',
