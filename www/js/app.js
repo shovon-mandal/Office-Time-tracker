@@ -2519,7 +2519,9 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
-  { id: 23, date: '17 Dec 2026', items: [
+  { id: 24, ver: '1.1.11', date: '17 Dec 2026', items: [
+    '🆕 What\'s new now shows exactly what changed since the version you had — if you skipped versions, you see all of them together.'] },
+  { id: 23, ver: '1.1.0 – 1.1.10', date: '17 Dec 2026', items: [
     '👀 PDF opens as a preview first; big "Download now" saves it to Download/FacultyDay with the date and time in the name (e.g. …-Downloaded-17-Dec-2026-11-34-05-PM.pdf).',
     '📴 Settings → App (works offline, data only on this phone) is always shown, never folded.',
     '📎 Optional photo of your leave form or the office notice (off-day work): take it with the camera or pick from the gallery. Saved on the phone and inside your backup file.',
@@ -2609,14 +2611,23 @@ const CHANGELOG = [
     '🆕 This "What\'s new" message after every update.',
   ] },
 ];
-function showWhatsNew(force) {
-  const last = S.meta.seenChangelog || 0, latest = CHANGELOG[CHANGELOG.length - 1].id;
-  if (!force && last >= latest) return false;
-  const list = (force ? CHANGELOG.slice(-3) : CHANGELOG.filter(c => c.id > last).slice(-3)).reverse();
+// After an update: everything newer than what you had (all skipped versions together).
+// The What's new button shows that same gap again (from the version you updated from), with older notes on request.
+function showWhatsNew(force, all) {
+  const LOG = [...CHANGELOG].sort((a, b) => b.id - a.id), latest = LOG[0].id;
+  const seen = S.meta.seenChangelog || 0;
+  if (!force && seen >= latest) return false;
+  if (!force) { S.meta.whatsNewFrom = seen; }
+  const from = force ? (S.meta.whatsNewFrom != null && S.meta.whatsNewFrom < latest ? S.meta.whatsNewFrom : LOG[1] ? LOG[1].id : 0) : seen;
+  const list = all ? LOG : LOG.filter(c => c.id > from);
+  const older = LOG.length - list.length;
   openModal(`<h2>🆕 What's new in FacultyDay</h2>
-    ${list.map(c => `<div class="daytitle">${esc(c.date)}</div><ul style="margin:4px 0 10px;padding-left:18px;line-height:1.5">${c.items.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`).join('')}
-    <button class="btn primary block" id="wnOk">Got it</button>`);
+    <div class="muted small">${all ? 'All changes' : list.length > 1 ? `${list.length} updates since your last version` : 'In this update'}</div>
+    ${list.map(c => `<div class="daytitle">${esc(c.date)}${c.ver ? ` · v${esc(c.ver)}` : ''}</div><ul style="margin:4px 0 10px;padding-left:18px;line-height:1.5">${c.items.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`).join('')}
+    ${older ? `<button class="btn ghost block" id="wnAll">Show older changes (${older})</button>` : ''}
+    <button class="btn primary block" id="wnOk" style="margin-top:6px">Got it</button>`);
   $('#wnOk').onclick = closeModal;
+  if ($('#wnAll')) $('#wnAll').onclick = () => showWhatsNew(true, true);
   S.meta.seenChangelog = latest; save();
   return true;
 }
