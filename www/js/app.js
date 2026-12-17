@@ -2142,6 +2142,7 @@ async function loadPdfMaker() {
   if (pdfLibs) return pdfLibs;
   await loadScript('vendor/jspdf.umd.min.js', 'jspdf');
   if (!window.__autoTable) { await new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'vendor/jspdf.plugin.autotable.min.js'; sc.onload = res; sc.onerror = () => rej(new Error('Could not load PDF table')); document.head.appendChild(sc); }); window.__autoTable = true; }
+  await loadScript('vendor/qrcode.js', 'qrcode');
   return (pdfLibs = window.jspdf);
 }
 function pdfChooser(from) {
@@ -2161,7 +2162,30 @@ async function makePersonalPdf(which) {
   let J; try { J = await loadPdfMaker(); } catch (e) { return toast(e.message || 'PDF error'); }
   const doc = new J.jsPDF({ unit: 'pt', format: 'a4' }), W = doc.internal.pageSize.getWidth();
   const who = `${st().name || ''}${st().initial ? ' (' + st().initial + ')' : ''}`.trim();
-  const stamp = `Made with FacultyDay on ${fmtDL(new Date())}`;
+  const nowD = new Date(), stamp = `Made on ${fmtDL(nowD)} at ${ts12(nowD.getTime())}`;
+  const H = doc.internal.pageSize.getHeight(), APK = `https://github.com/${REPO}/releases/latest/download/FacultyDay.apk`;
+  // footer on every page: made time, developer, QR to download the app
+  const footer = () => {
+    const n = doc.internal.getNumberOfPages(), q = window.qrcode(0, 'M'); q.addData(APK); q.make();
+    const mc = q.getModuleCount(), size = 62, cell = size / mc;
+    for (let pgN = 1; pgN <= n; pgN++) {
+      doc.setPage(pgN);
+      const y0 = H - 92;
+      doc.setDrawColor(210); doc.setLineWidth(0.6); doc.line(40, y0, W - 40, y0);
+      doc.setTextColor(60); doc.setFont('helvetica', 'normal'); doc.setFontSize(9);
+      doc.text(stamp, 40, y0 + 18);
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(37, 99, 235); doc.text('FacultyDay', 40, y0 + 36);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(60);
+      doc.text('Developed by Shovon Mandal, Lecturer, Department of CSE', 40, y0 + 50);
+      doc.text('Northern University of Business and Technology Khulna  ·  shovon-mandal.github.io', 40, y0 + 63);
+      doc.setFontSize(8); doc.setTextColor(120); doc.text(`Page ${pgN} of ${n}`, 40, y0 + 78);
+      const qx = W - 40 - size, qy = y0 + 8;
+      doc.setFillColor(0);
+      for (let r = 0; r < mc; r++) for (let c = 0; c < mc; c++) if (q.isDark(r, c)) doc.rect(qx + c * cell, qy + r * cell, cell + 0.05, cell + 0.05, 'F');
+      doc.setFontSize(7.5); doc.setTextColor(60); doc.text('Scan to download', qx - 6, qy + 26, { align: 'right' }); doc.text('the FacultyDay app', qx - 6, qy + 36, { align: 'right' });
+      doc.setTextColor(0);
+    }
+  };
   const head = (title, sub) => { doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.text(title, 40, 48); doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(90); doc.text(sub, 40, 66, { maxWidth: W - 80 }); doc.setTextColor(0); };
   const styles = { fontSize: 9, cellPadding: 4, valign: 'middle' }, headStyles = { fillColor: [37, 99, 235], textColor: 255, fontStyle: 'bold' };
   const note = (y, t) => { doc.setFontSize(8.5); doc.setTextColor(180, 83, 9); doc.text(t, 40, y, { maxWidth: W - 80 }); doc.setTextColor(0); };
@@ -2172,8 +2196,8 @@ async function makePersonalPdf(which) {
     head(`Class Routine - ${who}`, [R0.semester, R0.effective ? 'Effective ' + R0.effective : '', `${S.classes.length} classes / week`].filter(Boolean).join(' · '));
     const order = [6, 0, 1, 2, 3, 4, 5], body = [];
     order.forEach(d => S.classes.filter(c => +c.day === d).sort((a, b) => a.start - b.start).forEach((c, i) => body.push([i ? '' : DOWL[d], `${m12(c.start)} – ${m12(c.end)}`, c.course || '', (c.section || '') + (c.program === 'ECSE' ? ' (ECSE)' : ''), c.room || '—', crFor(c).map(p => `${p.role} ${p.name || ''} ${p.phone || ''}`.trim()).join('\n')])));
-    doc.autoTable({ startY: 80, head: [['Day', 'Time', 'Course', 'Section', 'Room', 'CR / ACR']], body, styles, headStyles, columnStyles: { 0: { fontStyle: 'bold', cellWidth: 70 }, 1: { cellWidth: 95 }, 4: { cellWidth: 45 } }, didParseCell: h => { if (h.section === 'body' && h.row.raw[0]) h.cell.styles.lineWidth = { top: 1 }; } });
-    note(doc.lastAutoTable.finalY + 18, 'Note: Taken from the officially shared routine PDF. Please recheck with the main shared file. ' + stamp);
+    doc.autoTable({ startY: 80, margin: { bottom: 104 }, head: [['Day', 'Time', 'Course', 'Section', 'Room', 'CR / ACR']], body, styles, headStyles, columnStyles: { 0: { fontStyle: 'bold', cellWidth: 70 }, 1: { cellWidth: 95 }, 4: { cellWidth: 45 } }, didParseCell: h => { if (h.section === 'body' && h.row.raw[0]) h.cell.styles.lineWidth = { top: 1 }; } });
+    note(doc.lastAutoTable.finalY + 18, 'Note: Taken from the officially shared routine PDF. Please recheck with the main shared file.');
   }
   if (which.includes('d')) {
     if (!first) doc.addPage();
@@ -2181,10 +2205,11 @@ async function makePersonalPdf(which) {
     head(`Exam Invigilation Duties - ${who}`, [S.invig && S.invig.file ? S.invig.file : '', `${ds.length} duties`, `${ds.filter(d => d.ci).length} as Chief Invigilator`].filter(Boolean).join(' · '));
     const nm = i => { const f = facInfo(i); return `${i}${f.name ? ' ' + f.name : ''}${f.phone ? ' ' + f.phone : ''}`; };
     const body = ds.map(d => [dutyDateLbl(d), d.time || (d.start != null ? `${m12(d.start)} – ${m12(d.end || d.start + 90)}` : ''), d.room || '', d.ci ? 'Chief Invigilator' : 'Invigilator', d.shift || '', (d.with || []).map(nm).join('\n'), d.ci ? '' : (d.ciList || []).map(nm).join('\n')]);
-    doc.autoTable({ startY: 80, head: [['Date', 'Time', 'Room', 'Role', 'Shift', 'With', 'CI']], body, styles, headStyles, columnStyles: { 0: { cellWidth: 70, fontStyle: 'bold' }, 1: { cellWidth: 92 }, 2: { cellWidth: 38 }, 4: { cellWidth: 34 } },
+    doc.autoTable({ startY: 80, margin: { bottom: 104 }, head: [['Date', 'Time', 'Room', 'Role', 'Shift', 'With', 'CI']], body, styles, headStyles, columnStyles: { 0: { cellWidth: 70, fontStyle: 'bold' }, 1: { cellWidth: 92 }, 2: { cellWidth: 38 }, 4: { cellWidth: 34 } },
       didParseCell: h => { if (h.section !== 'body') return; const d = ds[h.row.index]; if (d.ci) h.cell.styles.fillColor = [254, 243, 199]; if (dutyState(d) === 'done') h.cell.styles.textColor = [150, 150, 150]; } });
-    note(doc.lastAutoTable.finalY + 18, 'Note: Match with the main sheet - the officially shared invigilator list. Chief Invigilator rows are highlighted. ' + stamp);
+    note(doc.lastAutoTable.finalY + 18, 'Note: Match with the main sheet - the officially shared invigilator list. Chief Invigilator rows are highlighted.');
   }
+  footer();
   const ini = (st().initial || 'my').replace(/[^A-Za-z0-9]/g, '');
   const name = which === 'r' ? `Class-Routine-${ini}.pdf` : which === 'd' ? `Exam-Duties-${ini}.pdf` : `Routine-and-Duties-${ini}.pdf`;
   await shareBinary(name, doc.output('datauristring').split(',')[1], 'application/pdf');
@@ -2382,7 +2407,7 @@ async function permissionsScreen(first) {
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
   { id: 23, date: '17 Dec 2026', items: [
-    '📄 Download PDF: your own class routine, your exam duties, or both in one file (Classes and Exam Duty tabs).',
+    '📄 Download PDF (A4): your class routine from Classes, your exam duties from Exam Duty — with made time, developer and a QR to get the app.',
     '⚖️ Balance before you finish today no longer counts today\'s full 6h as "behind" — today counts as you work, fully after punch out.',
     '🔄 Auto update (Settings → App, on by default): new versions download and install by themselves.',
     '👁 A folded card still shows its most important line under the title.',
@@ -2572,7 +2597,7 @@ document.addEventListener('click', async e => {
     case 'dutyOf': dutyView = 'search'; dutyQuery = el.dataset.i; return renderDuty();
     case 'dutyDate': dutyDate = el.dataset.d; return renderDuty();
     case 'dutyCal': return dutyCalAdd();
-    case 'pdfMine': return pdfChooser(el.dataset.from);
+    case 'pdfMine': return el.dataset.from === 'duty' ? (myDuties().length ? makePersonalPdf('d') : toast('No duties for you in this list')) : (S.classes.length ? makePersonalPdf('r') : toast('Upload the class routine first'));
     case 'dutyCalRemove': { await safe(() => NT.removeCalendarEvents({ ids: S.invigCalIds })); S.invigCalIds = []; save(); renderDuty(); return toast('Removed'); }
     case 'shareApp': return shareApp();
     case 'openSite': return openExternal('https://shovon-mandal.github.io/');
