@@ -2415,6 +2415,7 @@ async function permissionsScreen(first) {
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
   { id: 23, date: '17 Dec 2026', items: [
+    '🛠 Fixed: Download PDF said "Could not load vendor/jspdf" in the app.',
     '🔄 "Check for update" is always open at the top of Settings, with version, last check and Auto update.',
     '📄 Download PDF (A4, always one page): class routine (landscape, labs marked) from Classes; exam duties (portrait) from Exam Duty — legend, made time, developer and a QR to get the app.',
     '⚖️ Balance before you finish today no longer counts today\'s full 6h as "behind" — today counts as you work, fully after punch out.',
