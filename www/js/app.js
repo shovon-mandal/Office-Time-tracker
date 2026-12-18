@@ -1022,12 +1022,20 @@ function punchDlModal() {
   draw();
 }
 const sgn = m => m == null ? '' : `${m >= 0 ? '+' : '−'}${hm(Math.abs(m))}`;
+// the numbers behind a punch-data download (finished days = before today, or today after punch out)
+function punchSummary(rows, sum) {
+  const fin = rows.filter(x => x.done), work = rows.filter(x => x.target > 0), workFin = fin.filter(x => x.target > 0);
+  const reqAll = sum.target, reqTill = fin.reduce((a, x) => a + x.target, 0), wTill = fin.reduce((a, x) => a + x.worked, 0), diff = wTill - reqTill;
+  const lastFin = fin.length ? fin[fin.length - 1].date : null, left = work.filter(x => !x.done);
+  const need = Math.max(0, reqAll - sum.worked), per = left.length ? need / left.length : 0;
+  return { perDay: dailyMin(), workAll: work.length, workTill: workFin.length, reqAll, reqTill, wTill, wAll: sum.worked, diff, asOf: lastFin, leftDays: left.length, need, per };
+}
 const sgnC = m => m == null ? '' : `${m >= 0 ? '+' : '-'}${hmc(Math.abs(m))}`;
 function punchRows(rg) {
   const sum = summarize(rg.start, rg.end);
   return { sum, rows: sum.days.map(d => { const r = d.rec || {}, live = S.active && d.key === dkey(new Date(S.active.in));
     const done = d.key < todayKey() || (d.key === todayKey() && r.out && !live);
-    return { key: d.key, date: d.date, type: d.type, in: r.in ? ts12(r.in) : '', out: r.out && !live ? ts12(r.out) : live ? 'running' : '', worked: d.worked, target: d.target, sur: done && (d.target || d.worked) ? d.worked - d.target : null, note: [reasonOf(d.key), r.note].filter(Boolean).join(' · ') }; }) };
+    return { done, key: d.key, date: d.date, type: d.type, in: r.in ? ts12(r.in) : '', out: r.out && !live ? ts12(r.out) : live ? 'running' : '', worked: d.worked, target: d.target, sur: done && (d.target || d.worked) ? d.worked - d.target : null, note: [reasonOf(d.key), r.note].filter(Boolean).join(' · ') }; }) };
 }
 async function punchCsv(rg) {
   const { sum, rows } = punchRows(rg);
@@ -1035,6 +1043,9 @@ async function punchCsv(rg) {
   rows.forEach(x => out.push([x.key, DOWL[x.date.getDay()], TYPE_LABEL[x.type].replace(/[^\x20-\x7E]/g, '').trim(), x.in, x.out, x.worked ? hmc(x.worked) : '', x.target ? hmc(x.target) : '', sgnC(x.sur), x.note]));
   const tot = rows.reduce((a, x) => a + (x.sur || 0), 0);
   out.push(['TOTAL', '', '', '', '', hmc(sum.worked), hmc(sum.target), sgnC(tot), 'Surplus/Deficit counts finished days only']);
+  const P = punchSummary(rows, sum), asOf = P.asOf ? fmtD(P.asOf) : '-';
+  out.push([]); out.push(['SUMMARY']);
+  [['Required per working day', hmc(P.perDay)], ['Working days in this range', P.workAll], [`Working days till ${asOf}`, P.workTill], ['Required in this range', hmc(P.reqAll)], [`Required till ${asOf}`, hmc(P.reqTill)], [`Worked till ${asOf}`, hmc(P.wTill)], [`Surplus / Deficit till ${asOf}`, sgnC(P.diff)], ['Working days left', P.leftDays], ['Still needed in this range', hmc(P.need)], ['Needed per remaining working day', P.leftDays ? hmc(P.per) : '-']].forEach(([a, b]) => out.push([a, '', '', '', '', '', '', String(b), '']));
   const csv = '\ufeff' + out.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\r\n');
   const name = `Punch-data-${(st().initial || 'my').replace(/[^A-Za-z0-9]/g, '')}-${dkey(rg.start)}-to-${dkey(rg.end)}-${dlStamp()}.csv`;
   const b64 = btoa(unescape(encodeURIComponent(csv)));
@@ -1053,14 +1064,23 @@ async function punchPdf(rg) {
     const doc = new J.jsPDF({ unit: 'pt', format: 'a4' }), W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), FOOT = 84;
     doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.text(`Punch in / out - ${who}`, 36, 40);
     doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(90);
-    doc.text(`${rangeLabel(rg)}  ·  Required: ${hm(dailyMin()).replace(' 00m', '')} per working day (${hm(sum.target)} in total)  ·  worked ${hm(sum.worked)}  ·  surplus / deficit so far ${bal >= 0 ? '+' : '-'}${hm(Math.abs(bal))}`, 36, 56, { maxWidth: W - 72 });
+    doc.text(`${rangeLabel(rg)}  ·  Required: ${hm(dailyMin()).replace(' 00m', '')} per working day  ·  surplus (+) / deficit (-) = worked minus required`, 36, 56, { maxWidth: W - 72 });
     doc.setTextColor(0);
     let x = 36; doc.setFontSize(8.5); [[[255, 255, 255], 'Working day'], [ALT, 'Working day (alternate row)'], [LEAVE, 'Leave'], [OFF, 'Holiday / weekend']].forEach(([f, l]) => { doc.setFillColor(...f); doc.setDrawColor(190); doc.rect(x, 65, 14, 9, 'FD'); doc.setTextColor(60); doc.text(l, x + 18, 72); x += 18 + doc.getTextWidth(l) + 16; }); doc.setTextColor(0);
     const L1 = v => String(v || '').replace(/[^\x20-\xFF\u2013\u2014\u00B7]/g, '').replace(/\s+/g, ' ').trim(); // PDF fonts: Latin only (no emoji)
     const sg = m => m == null ? '-' : `${m >= 0 ? '+' : '-'}${hm(Math.abs(m))}`;
     const body = rows.map(r => [`${DOW[r.date.getDay()]} ${fmtD(r.date)}`, L1(TYPE_LABEL[r.type]), r.in || '-', r.out || '-', r.worked ? hm(r.worked) : '-', sg(r.sur), L1(r.note)]);
     body.push(['Total', '', '', '', hm(sum.worked), sg(bal), '']);
-    doc.autoTable({ startY: 82, margin: { left: 36, right: 36, bottom: FOOT + 8 }, head: [['Date', 'Status', 'Punch in', 'Punch out', 'Worked', 'Surplus / Deficit', 'Note']], body,
+    const P = punchSummary(rows, sum), asOf = P.asOf ? fmtD(P.asOf) : '-';
+    const sm = [['Required per working day', hm(P.perDay), 'Working days in this range', String(P.workAll)],
+      ['Required in this range', hm(P.reqAll), `Working days till ${asOf}`, String(P.workTill)],
+      [`Required till ${asOf}`, hm(P.reqTill), `Worked till ${asOf}`, hm(P.wTill)],
+      [`Surplus / Deficit till ${asOf}`, `${P.diff >= 0 ? '+' : '-'}${hm(Math.abs(P.diff))}`, 'Working days left', String(P.leftDays)],
+      ['Still needed in this range', hm(P.need), 'Needed per remaining day', P.leftDays ? hm(P.per) : '-']];
+    doc.autoTable({ startY: 82, margin: { left: 36, right: 36 }, body: sm, theme: 'grid', styles: { fontSize: Math.min(9, fs), cellPadding: compact ? 1.6 : 3, lineColor: [225, 228, 235], lineWidth: .4 },
+      columnStyles: { 0: { fillColor: [241, 245, 249], textColor: 60 }, 1: { fontStyle: 'bold', halign: 'right' }, 2: { fillColor: [241, 245, 249], textColor: 60 }, 3: { fontStyle: 'bold', halign: 'right' } },
+      didParseCell: h => { if (h.row.index === 3 && h.column.index === 1) h.cell.styles.textColor = P.diff >= 0 ? [21, 128, 61] : [185, 28, 28]; } });
+    doc.autoTable({ startY: doc.lastAutoTable.finalY + 8, margin: { left: 36, right: 36, bottom: FOOT + 8 }, head: [['Date', 'Status', 'Punch in', 'Punch out', 'Worked', 'Surplus / Deficit', 'Note']], body,
       styles: { fontSize: fs, cellPadding: compact ? 1.4 : Math.max(2, fs * .35), lineColor: [225, 228, 235], lineWidth: .4, overflow: 'linebreak' }, headStyles: { fillColor: BLUE, textColor: 255, fontStyle: 'bold' },
       columnStyles: { 0: { cellWidth: 70, fontStyle: 'bold' }, 1: { cellWidth: 72 }, 2: { cellWidth: 62 }, 3: { cellWidth: 62 }, 4: { cellWidth: 56 }, 5: { cellWidth: 70, fontStyle: 'bold', halign: 'right' } },
       didParseCell: h => { if (h.section !== 'body') return; const r = rows[h.row.index]; if (!r) { h.cell.styles.fontStyle = 'bold'; h.cell.styles.fillColor = [226, 232, 240]; return; }
@@ -2669,6 +2689,7 @@ const CHANGELOG = [
     '🕐 Downloads and reports show only the first punch in and the last punch out of each day. Extra punch outs are shown only on that same day (Today).',
     '🗓 Every PDF says "Generated on <date> at <time>" at the bottom.',
     '📋 Days → Day by day shows the same as the PDF: In / Out time, worked and surplus (+) / deficit (−), with a total. "Required: 6h per working day" is written once on top.',
+    '📊 Punch-data PDF / CSV now has a summary: required per day, working days in the range and till today, required till today, worked till today, surplus / deficit, still needed and per-day need.',
     '🕘 Your own office time (Settings → Schedule) is shown only for information — e.g. "Your time 11:00 AM – 7:00 PM". Every calculation uses the office rule of 6h per working day and the average of the chosen period.'] },
   { id: 27, ver: '1.1.15', date: '18 Dec 2026', items: [
     '📎 Leave evidence: write what the photo is (default "Leave form"); after upload it shows "1 photo uploaded" — Details opens the rest.',
