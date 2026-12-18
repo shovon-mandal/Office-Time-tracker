@@ -1002,7 +1002,7 @@ function punchDlModal() {
   if (!opts.some(o => o[0] === pdlPick.r)) pdlPick.r = 'month';
   const r = punchDlRange(pdlPick.r);
   const draw = () => {
-    openModal(`<h2>⬇ Download punch data</h2><div class="muted small">For each day: <b>first punch in</b> and <b>last punch out</b>, worked hours, status and note.</div>
+    openModal(`<h2>⬇ Download punch data</h2><div class="muted small">For each day: punch in, punch out, worked, required, <b>surplus / deficit</b> (+ more than required, − less), status and note.</div>
       <label class="lbl" style="margin-top:12px">Which days?</label>
       <div class="chips">${opts.map(([k2, l]) => `<button class="chip sm ${pdlPick.r === k2 ? 'on' : ''}" data-pr="${k2}">${esc(l)}</button>`).join('')}</div>
       ${pdlPick.r === 'custom' ? `<div class="grid2" style="margin-top:8px"><input type="date" id="pdFrom" value="${pdlPick.from || dkey(r.start)}"><input type="date" id="pdTo" value="${pdlPick.to || dkey(r.end)}"></div>` : ''}
@@ -1018,16 +1018,20 @@ function punchDlModal() {
   };
   draw();
 }
+const sgn = m => m == null ? '' : `${m >= 0 ? '+' : '−'}${hm(Math.abs(m))}`;
+const sgnC = m => m == null ? '' : `${m >= 0 ? '+' : '-'}${hmc(Math.abs(m))}`;
 function punchRows(rg) {
   const sum = summarize(rg.start, rg.end);
   return { sum, rows: sum.days.map(d => { const r = d.rec || {}, live = S.active && d.key === dkey(new Date(S.active.in));
-    return { key: d.key, date: d.date, type: d.type, in: r.in ? ts12(r.in) : '', out: r.out && !live ? ts12(r.out) : live ? 'running' : '', worked: d.worked, target: d.target, note: [reasonOf(d.key), r.note].filter(Boolean).join(' · ') }; }) };
+    const done = d.key < todayKey() || (d.key === todayKey() && r.out && !live);
+    return { key: d.key, date: d.date, type: d.type, in: r.in ? ts12(r.in) : '', out: r.out && !live ? ts12(r.out) : live ? 'running' : '', worked: d.worked, target: d.target, sur: done && (d.target || d.worked) ? d.worked - d.target : null, note: [reasonOf(d.key), r.note].filter(Boolean).join(' · ') }; }) };
 }
 async function punchCsv(rg) {
   const { sum, rows } = punchRows(rg);
-  const out = [['Date', 'Day', 'Status', 'First punch in', 'Last punch out', 'Worked (h:mm)', 'Required (h:mm)', 'Note']];
-  rows.forEach(x => out.push([x.key, DOWL[x.date.getDay()], TYPE_LABEL[x.type], x.in, x.out, x.worked ? hmc(x.worked) : '', x.target ? hmc(x.target) : '', x.note]));
-  out.push(['TOTAL', '', '', '', '', hmc(sum.worked), hmc(sum.target), '']);
+  const out = [['Date', 'Day', 'Status', 'Punch in', 'Punch out', 'Worked (h:mm)', 'Required (h:mm)', 'Surplus / Deficit (h:mm)', 'Note']];
+  rows.forEach(x => out.push([x.key, DOWL[x.date.getDay()], TYPE_LABEL[x.type].replace(/[^\x20-\x7E]/g, '').trim(), x.in, x.out, x.worked ? hmc(x.worked) : '', x.target ? hmc(x.target) : '', sgnC(x.sur), x.note]));
+  const tot = rows.reduce((a, x) => a + (x.sur || 0), 0);
+  out.push(['TOTAL', '', '', '', '', hmc(sum.worked), hmc(sum.target), sgnC(tot), 'Surplus/Deficit counts finished days only']);
   const csv = '\ufeff' + out.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\r\n');
   const name = `Punch-data-${(st().initial || 'my').replace(/[^A-Za-z0-9]/g, '')}-${dkey(rg.start)}-to-${dkey(rg.end)}-${dlStamp()}.csv`;
   const b64 = btoa(unescape(encodeURIComponent(csv)));
@@ -1038,25 +1042,27 @@ async function punchPdf(rg) {
   toast('Making PDF…');
   let J; try { J = await loadPdfMaker(); } catch (e) { return toast(e.message || 'PDF error'); }
   const { sum, rows } = punchRows(rg), who = `${st().name || ''}${st().initial ? ' (' + st().initial + ')' : ''}`.trim();
-  const nowD = new Date(), stamp = `Made on ${fmtDL(nowD)} at ${ts12(nowD.getTime())}`;
+  const nowD = new Date(), stamp = `Generated on ${fmtDL(nowD)} at ${ts12(nowD.getTime())}`;
   const q = window.qrcode(0, 'M'); q.addData(`https://github.com/${REPO}/releases/latest/download/FacultyDay.apk`); q.make();
   const ALT = [244, 246, 250], OFF = [236, 253, 245], LEAVE = [254, 243, 199], BLUE = [37, 99, 235];
-  const bal = sum.credit - sum.target;
+  const bal = rows.reduce((a, x) => a + (x.sur || 0), 0);
   const build = (fs, compact) => {
     const doc = new J.jsPDF({ unit: 'pt', format: 'a4' }), W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), FOOT = 84;
     doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.text(`Punch in / out - ${who}`, 36, 40);
     doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(90);
-    doc.text(`${rangeLabel(rg)}  ·  first punch in and last punch out of each day  ·  worked ${hm(sum.worked)}  ·  required ${hm(sum.target)}  ·  ${bal >= 0 ? 'extra' : 'short'} ${hm(Math.abs(bal))}`, 36, 56, { maxWidth: W - 72 });
+    doc.text(`${rangeLabel(rg)}  ·  worked ${hm(sum.worked)}  ·  required ${hm(sum.target)}  ·  surplus / deficit so far ${bal >= 0 ? '+' : '-'}${hm(Math.abs(bal))}`, 36, 56, { maxWidth: W - 72 });
     doc.setTextColor(0);
     let x = 36; doc.setFontSize(8.5); [[[255, 255, 255], 'Working day'], [ALT, 'Working day (alternate row)'], [LEAVE, 'Leave'], [OFF, 'Holiday / weekend']].forEach(([f, l]) => { doc.setFillColor(...f); doc.setDrawColor(190); doc.rect(x, 65, 14, 9, 'FD'); doc.setTextColor(60); doc.text(l, x + 18, 72); x += 18 + doc.getTextWidth(l) + 16; }); doc.setTextColor(0);
     const L1 = v => String(v || '').replace(/[^\x20-\xFF\u2013\u2014\u00B7]/g, '').replace(/\s+/g, ' ').trim(); // PDF fonts: Latin only (no emoji)
-    const body = rows.map(r => [`${DOW[r.date.getDay()]} ${fmtD(r.date)}`, L1(TYPE_LABEL[r.type]), r.in || '-', r.out || '-', r.worked ? hm(r.worked) : '-', r.target ? hm(r.target) : '-', L1(r.note)]);
-    body.push(['Total', '', '', '', hm(sum.worked), hm(sum.target), `${bal >= 0 ? '+' : '-'}${hm(Math.abs(bal))} ${bal >= 0 ? 'extra' : 'short'}`]);
-    doc.autoTable({ startY: 82, margin: { left: 36, right: 36, bottom: FOOT + 8 }, head: [['Date', 'Status', 'First punch in', 'Last punch out', 'Worked', 'Required', 'Note']], body,
+    const sg = m => m == null ? '-' : `${m >= 0 ? '+' : '-'}${hm(Math.abs(m))}`;
+    const body = rows.map(r => [`${DOW[r.date.getDay()]} ${fmtD(r.date)}`, L1(TYPE_LABEL[r.type]), r.in || '-', r.out || '-', r.worked ? hm(r.worked) : '-', r.target ? hm(r.target) : '-', sg(r.sur), L1(r.note)]);
+    body.push(['Total', '', '', '', hm(sum.worked), hm(sum.target), sg(bal), '']);
+    doc.autoTable({ startY: 82, margin: { left: 36, right: 36, bottom: FOOT + 8 }, head: [['Date', 'Status', 'Punch in', 'Punch out', 'Worked', 'Required', 'Surplus / Deficit', 'Note']], body,
       styles: { fontSize: fs, cellPadding: compact ? 1.4 : Math.max(2, fs * .35), lineColor: [225, 228, 235], lineWidth: .4, overflow: 'linebreak' }, headStyles: { fillColor: BLUE, textColor: 255, fontStyle: 'bold' },
-      columnStyles: { 0: { cellWidth: 70, fontStyle: 'bold' }, 1: { cellWidth: 72 }, 2: { cellWidth: 66 }, 3: { cellWidth: 66 }, 4: { cellWidth: 58 }, 5: { cellWidth: 58 } },
+      columnStyles: { 0: { cellWidth: 66, fontStyle: 'bold' }, 1: { cellWidth: 66 }, 2: { cellWidth: 58 }, 3: { cellWidth: 58 }, 4: { cellWidth: 52 }, 5: { cellWidth: 52 }, 6: { cellWidth: 62, fontStyle: 'bold', halign: 'right' } },
       didParseCell: h => { if (h.section !== 'body') return; const r = rows[h.row.index]; if (!r) { h.cell.styles.fontStyle = 'bold'; h.cell.styles.fillColor = [226, 232, 240]; return; }
-        h.cell.styles.fillColor = ['cl', 'ml', 'ol'].includes(r.type) ? LEAVE : ['holiday', 'weekend'].includes(r.type) ? OFF : (h.row.index % 2 ? ALT : [255, 255, 255]); } });
+        h.cell.styles.fillColor = ['cl', 'ml', 'ol'].includes(r.type) ? LEAVE : ['holiday', 'weekend'].includes(r.type) ? OFF : (h.row.index % 2 ? ALT : [255, 255, 255]);
+        if (h.column.index === 6 && r.sur != null) h.cell.styles.textColor = r.sur >= 0 ? [21, 128, 61] : [185, 28, 28]; } });
     const y0 = H - FOOT, mc = q.getModuleCount(), size = 60, cell = size / mc;
     doc.setPage(1); doc.setDrawColor(210); doc.setLineWidth(.6); doc.line(36, y0, W - 36, y0);
     doc.setTextColor(60); doc.setFontSize(9); doc.text(stamp, 36, y0 + 16);
@@ -2375,7 +2381,7 @@ async function makePersonalPdf(which) {
   toast('Making PDF…');
   let J; try { J = await loadPdfMaker(); } catch (e) { return toast(e.message || 'PDF error'); }
   const who = `${st().name || ''}${st().initial ? ' (' + st().initial + ')' : ''}`.trim();
-  const nowD = new Date(), stamp = `Made on ${fmtDL(nowD)} at ${ts12(nowD.getTime())}`;
+  const nowD = new Date(), stamp = `Generated on ${fmtDL(nowD)} at ${ts12(nowD.getTime())}`;
   const APK = `https://github.com/${REPO}/releases/latest/download/FacultyDay.apk`;
   const q = window.qrcode(0, 'M'); q.addData(APK); q.make();
   const ALT = [244, 246, 250], LAB = [220, 252, 231], LABTXT = [21, 128, 61], CI = [254, 243, 199], BLUE = [37, 99, 235];
@@ -2656,8 +2662,9 @@ async function permissionsScreen(first) {
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
   { id: 28, ver: '1.1.16', date: '18 Dec 2026', items: [
-    '⬇ Download punch data (Days → Report or Day by day): today, this week, 10 days block, this month, the report range or any dates — as a one-page PDF or Excel/CSV.',
-    '🕐 Downloads and reports show only the first punch in and the last punch out of each day. Extra punch outs are shown only on that same day (Today).'] },
+    '⬇ Download punch data (Days → Report or Day by day): today, this week, 10 days block, this month, the report range or any dates — as a one-page PDF or Excel/CSV, with a Surplus / Deficit column (+ more than required, − less).',
+    '🕐 Downloads and reports show only the first punch in and the last punch out of each day. Extra punch outs are shown only on that same day (Today).',
+    '🗓 Every PDF says "Generated on <date> at <time>" at the bottom.'] },
   { id: 27, ver: '1.1.15', date: '18 Dec 2026', items: [
     '📎 Leave evidence: write what the photo is (default "Leave form"); after upload it shows "1 photo uploaded" — Details opens the rest.',
     '🧹 Cleaner screens: Days has one Report (the extra "This month" card is gone — same numbers are in Report → Monthly); report extra numbers are under "More numbers".',
