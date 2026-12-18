@@ -801,24 +801,34 @@ function tick(full) {
 }
 setInterval(() => tick(false), 1000);
 
+// undo bar: one tap brings back the state before the last punch
+function undoBar(msg, snap) {
+  let u = $('#undoBar'); if (!u) { u = document.createElement('div'); u.id = 'undoBar'; document.body.appendChild(u); }
+  u.innerHTML = `<span>${msg}</span><button id="undoBtn">↶ Undo</button>`; u.className = 'show';
+  clearTimeout(undoBar._t); undoBar._t = setTimeout(() => { u.className = ''; }, 6000);
+  $('#undoBtn').onclick = () => { clearTimeout(undoBar._t); u.className = '';
+    S.active = snap.active; if (snap.day) S.days[snap.k] = snap.day; else delete S.days[snap.k];
+    save(); renderHome(); schedulePunchNotifications(); syncNative(); toast('Undone ✓'); };
+}
 async function punch() {
   const now = Date.now(), k = todayKey(), r = dayRec(k);
   if (S.active && dkey(new Date(S.active.in)) !== k) return forgotPunchOut();
+  const snapK = S.active ? dkey(new Date(S.active.in)) : k, snap = { k: snapK, active: S.active ? { ...S.active } : null, day: S.days[snapK] && (S.days[snapK].in || S.days[snapK].out || S.days[snapK].status || S.days[snapK].note) ? JSON.parse(JSON.stringify(S.days[snapK])) : null };
   if (S.active) {
     const ak0 = dkey(new Date(S.active.in)), w0 = (now - S.active.in) / 60000, t0 = ak0 === todayKey() ? needTodayMin().need : targetMin(ak0), d0 = w0 - t0;
     if (!(await confirmBox('Punch out now?', `Punch out at <b>${ts12(now)}</b> (in at ${ts12(S.active.in)}).<br>Worked <b>${hm(w0)}</b>${t0 ? ` · ${d0 >= 0 ? `<span style="color:var(--ok)">+${hm(d0)} extra</span>` : `<span style="color:var(--warn)">${hm(-d0)} still left</span>`}` : ''}.`, 'Yes, punch out'))) return;
     const ak = dkey(new Date(S.active.in)), ar = dayRec(ak);
     ar.in = S.active.in; ar.out = now; ar.outs = [...(ar.outs || []), { at: now, type: 'punch' }];
     S.active = null; save();
-    toast(`Punched out at ${ts12(now)}`);
+    undoBar(`Punched out at ${ts12(now)}`, snap);
   } else if (r.in && r.out) {
     const n = (r.outs || []).length + 1;
     if (!(await confirmBox('Replace punch-out time?', `You already punched out at ${ts12(r.out)} today.<br>Replace it with the new punch out <b>${ts12(now)}</b> (${ORD(n)})? The last one is counted.`, 'Replace'))) return;
     r.out = now; r.outs = [...(r.outs || []), { at: now, type: 'punch' }]; save();
-    toast(`${ORD(n)} punch out: ${ts12(now)}`);
+    undoBar(`${ORD(n)} punch out: ${ts12(now)}`, snap);
   } else {
     S.active = { in: now }; r.in = now; delete r.out; r.outs = []; save();
-    toast(`Punched in at ${ts12(now)}`);
+    undoBar(`Punched in at ${ts12(now)}`, snap);
   }
   renderHome(); { const pb = $('#punchBtn'); if (pb) pb.classList.add('just'); }
   schedulePunchNotifications();
@@ -2638,6 +2648,8 @@ async function schedulePunchNotifications() {
     if (dayType(k) !== 'work' || !sch || !sch[0]) continue;
     if (i === 0 && (S.active || recOf(k).in)) continue;
     const at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, t2m(sch[0])).getTime();
+    const late = at + 30 * 60000;
+    if (late > Date.now()) list.push({ id: N_PUNCH_REMIND + 10 + i, title: '⏰ Forgot to punch in?', body: `Your office time started at ${m12(t2m(sch[0]))} and you have not punched in today. Open FacultyDay to punch in.`, schedule: { at: new Date(late), allowWhileIdle: true }, channelId: isNative ? 'classes' : undefined, extra: { link: 'facultyday://punch' } });
     if (at > Date.now()) list.push({ id: N_PUNCH_REMIND + i, title: '🕘 Office time', body: `Office today ${m12(t2m(sch[0]))} – ${m12(t2m(sch[1]))}. Don't forget to punch in.`, schedule: { at: new Date(at), allowWhileIdle: true }, channelId: 'timer', smallIcon: 'ic_stat_notify' });
   }
   if (list.length) await safe(() => LN.schedule({ notifications: list }));
@@ -2725,6 +2737,10 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 29, ver: '1.1.26', date: '18 Dec 2026', items: [
+    '↶ Undo: right after Punch In / Punch Out a bar with "Undo" shows for 6 seconds.',
+    '⏰ "Forgot to punch in?" reminder 30 minutes after your office time starts, if you have not punched in.',
+    '👋 First-time setup in 3 short steps: name & initial → office rule (hours, weekend) → leave quota, leave year and your usual office time.'] },
   { id: 28, ver: '1.1.16', date: '18 Dec 2026', items: [
     '⬇ Download punch data (Days → Report or Day by day): today, this week, 10 days block, this month, the report range or any dates — as a one-page PDF or Excel/CSV, with a Surplus / Deficit column (+ more than required, − less).',
     '🕐 Downloads and reports show only the first punch in and the last punch out of each day. Extra punch outs are shown only on that same day (Today).',
@@ -3086,30 +3102,59 @@ async function dial(num) {
 
 // ---------------- Onboarding ----------------
 function onboarding() {
-  openModal(`<h2>👋 Welcome to FacultyDay</h2><div class="welcomebox" style="margin:6px 0 4px"><div>📴 <b>Works fully offline, only on this phone.</b></div><div>🔒 No login. All your data stays on this phone — nothing is uploaded. Internet is only used to check for updates.</div></div>
-    <label class="lbl">1. Your name</label><input id="obName" placeholder="e.g. Shovon Mandal" autocomplete="name">
-    <label class="lbl">2. Your initial</label><input id="obIni" data-upper autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="e.g. SM" maxlength="6">
-    <div class="muted small" style="margin-top:4px">Same as in the class routine and the invigilator list — used to find your classes and exam duties.</div>
-    <label class="lbl">Office hours per week</label><input type="number" id="obW" value="36">
-    <label class="lbl">Weekend 😊</label>
-    <div class="chips" id="obWk">${[6, 0, 1, 2, 3, 4, 5].map(d => `<button class="chip ${d === 1 ? 'on weekend' : ''}" data-d="${d}">${DOW[d]}</button>`).join('')}</div>
-    <button class="btn primary block" id="obGo" style="margin-top:16px">Start</button>
-    <button class="btn block" id="obRestore" style="margin-top:8px">⇧ Restore from backup file</button>`);
-  const wk = new Set([1]);
-  $$('#obWk .chip').forEach(b => b.onclick = () => { const d = +b.dataset.d; wk.has(d) ? wk.delete(d) : wk.add(d); b.classList.toggle('on'); b.classList.toggle('weekend'); });
-  setTimeout(() => { const n = $('#obName'); if (n) n.focus(); }, 300);
-  $('#obGo').onclick = () => {
-    const nm = $('#obName').value.trim(), ini = $('#obIni').value.trim().toUpperCase();
-    if (!nm) { toast('Please write your name'); return $('#obName').focus(); }
-    if (!ini) { toast('Please write your initial (e.g. SM)'); return $('#obIni').focus(); }
-    st().name = nm; st().initial = ini;
-    if (!st().initial && S.routine) { const f = S.routine.faculty.find(x => x.initial && x.name.toLowerCase().replace(/\W/g, '') === st().name.toLowerCase().replace(/\W/g, '')); if (f) st().initial = f.initial; }
-    if (st().initial) reapplyInitial();
-    st().weeklyHours = parseFloat($('#obW').value) || 36; st().weekend = [...wk].sort();
-    save(); closeModal(); render();
-    if (isNative) permissionsScreen(true); else scheduleAll();
+  const ob = { step: 1, name: '', ini: '', wk: new Set([1]), w: 36, cl: 15, ml: 10, ls: '12-26', os: '08:30', oe: '14:30' };
+  const dots = () => `<div class="obdots">${[1, 2, 3].map(n => `<span class="${n === ob.step ? 'on' : n < ob.step ? 'done' : ''}"></span>`).join('')}<b>Step ${ob.step} of 3</b></div>`;
+  const draw = () => {
+    if (ob.step === 1) openModal(`<h2>👋 Welcome to FacultyDay</h2>${dots()}
+      <div class="welcomebox" style="margin:6px 0 4px"><div>📴 <b>Works fully offline, only on this phone.</b></div><div>🔒 No login. All your data stays on this phone — nothing is uploaded. Internet is only used to check for app updates.</div></div>
+      <label class="lbl">Your name</label><input id="obName" placeholder="e.g. Shovon Mandal" autocomplete="name" value="${esc(ob.name)}">
+      <label class="lbl">Your initial</label><input id="obIni" data-upper autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="e.g. SM" maxlength="6" value="${esc(ob.ini)}">
+      <div class="muted small" style="margin-top:4px">The same as in the class routine and the invigilator list — used to find your classes and exam duties.</div>
+      <button class="btn primary block" id="obNext" style="margin-top:16px">Next →</button>
+      <button class="btn block" id="obRestore" style="margin-top:8px">⇧ I have a backup file — restore it</button>`);
+    if (ob.step === 2) openModal(`<h2>🏢 Office rule</h2>${dots()}
+      <div class="muted small">This is what the office counts. All your hours, balance and surplus / deficit use it.</div>
+      <label class="lbl">Office hours per week</label><input type="number" id="obW" value="${ob.w}" inputmode="decimal">
+      <label class="lbl">Weekend 😊 <span class="muted small">(no office — tap to choose)</span></label>
+      <div class="chips" id="obWk">${[6, 0, 1, 2, 3, 4, 5].map(d => `<button class="chip ${ob.wk.has(d) ? 'on weekend' : ''}" data-d="${d}">${DOW[d]}</button>`).join('')}</div>
+      <div class="stat" style="margin-top:10px;text-align:left"><div class="k">That means</div><div style="font-size:15px;margin-top:2px"><b id="obPer"></b> per working day</div></div>
+      <div class="grid2" style="margin-top:16px"><button class="btn" id="obBack">← Back</button><button class="btn primary" id="obNext">Next →</button></div>`);
+    if (ob.step === 3) openModal(`<h2>🏖 Leave & your time</h2>${dots()}
+      <div class="grid2"><div><label class="lbl">Casual leave / year</label><input type="number" id="obCL" value="${ob.cl}"></div><div><label class="lbl">Medical leave / year</label><input type="number" id="obML" value="${ob.ml}"></div></div>
+      <label class="lbl">Leave year starts on</label><input type="date" id="obLS" value="${new Date().getFullYear()}-${ob.ls}">
+      <div class="muted small" style="margin-top:4px">Leave left is counted from this date every year; unused leave does not carry over.</div>
+      <label class="lbl" style="margin-top:12px">Your usual office time <span class="muted small">(optional · info only)</span></label>
+      <div class="grid2"><input type="time" id="obOS" value="${ob.os}"><input type="time" id="obOE" value="${ob.oe}"></div>
+      <div class="muted small" style="margin-top:4px">Used for reminders ("Office time", "Forgot to punch in?"). You can set each weekday later in Settings → Schedule.</div>
+      <div class="grid2" style="margin-top:16px"><button class="btn" id="obBack">← Back</button><button class="btn primary" id="obGo">✓ Start</button></div>`);
+    const per = () => { const n = 7 - ob.wk.size, w = parseFloat(($('#obW') || {}).value) || ob.w; const e = $('#obPer'); if (e) e.textContent = n ? hm(w * 60 / n) : '—'; };
+    if ($('#obWk')) { $$('#obWk .chip').forEach(b => b.onclick = () => { const d = +b.dataset.d; ob.wk.has(d) ? ob.wk.delete(d) : ob.wk.add(d); b.classList.toggle('on'); b.classList.toggle('weekend'); per(); }); $('#obW').oninput = per; per(); }
+    const keep = () => {
+      if ($('#obName')) { ob.name = $('#obName').value.trim(); ob.ini = $('#obIni').value.trim().toUpperCase(); }
+      if ($('#obW')) ob.w = parseFloat($('#obW').value) || 36;
+      if ($('#obCL')) { ob.cl = +$('#obCL').value || 0; ob.ml = +$('#obML').value || 0; const v = $('#obLS').value; if (v) ob.ls = v.slice(5); ob.os = $('#obOS').value || ob.os; ob.oe = $('#obOE').value || ob.oe; }
+    };
+    if ($('#obBack')) $('#obBack').onclick = () => { keep(); ob.step--; draw(); };
+    if ($('#obNext')) $('#obNext').onclick = () => {
+      keep();
+      if (ob.step === 1) { if (!ob.name) { toast('Please write your name'); return $('#obName').focus(); } if (!ob.ini) { toast('Please write your initial (e.g. SM)'); return $('#obIni').focus(); } }
+      if (ob.step === 2 && ob.wk.size >= 7) return toast('Keep at least one working day');
+      ob.step++; draw();
+    };
+    if ($('#obRestore')) $('#obRestore').onclick = () => { closeModal(); restore(); };
+    if ($('#obGo')) $('#obGo').onclick = () => {
+      keep();
+      st().name = ob.name; st().initial = ob.ini; if (st().initial) reapplyInitial();
+      st().weeklyHours = ob.w; st().weekend = [...ob.wk].sort();
+      st().leaveCL = ob.cl; st().leaveML = ob.ml; st().leaveStart = ob.ls;
+      for (let d = 0; d < 7; d++) st().schedule[d] = [ob.os, ob.oe];
+      save(); closeModal(); render();
+      toast('All set ✓ Next: upload your class routine in Classes', 3500);
+      if (isNative) permissionsScreen(true); else scheduleAll();
+    };
+    setTimeout(() => { const n = $('#obName'); if (n && !n.value) n.focus(); }, 300);
   };
-  $('#obRestore').onclick = () => { closeModal(); restore(); };
+  draw();
 }
 
 // ---------------- Boot ----------------

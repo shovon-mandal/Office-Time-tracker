@@ -439,3 +439,10 @@ html[data-fs=l] #app, html[data-fs=l] #modal { zoom: 1.12; }
 .tw-x:active { background: var(--line); }
 .tw-row.one { grid-template-columns: minmax(0, 220px); justify-content: center; }
 .tw-show { font-size: 12.5px; }
+#undoBar { position: fixed; left: 12px; right: 12px; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 60; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-radius: 14px; background: #111827; color: #fff; box-shadow: 0 10px 30px rgba(0,0,0,.35); font-size: 14px; transform: translateY(140%); opacity: 0; transition: transform .25s ease, opacity .25s ease; pointer-events: none; }
+#undoBar.show { transform: none; opacity: 1; pointer-events: auto; }
+#undoBar button { border: 0; background: transparent; color: #93c5fd; font: inherit; font-weight: 800; font-size: 15px; padding: 4px 6px; }
+.obdots { display: flex; align-items: center; gap: 6px; margin: -2px 0 10px; font-size: 12px; color: var(--muted); }
+.obdots span { width: 22px; height: 5px; border-radius: 5px; background: var(--line); }
+.obdots span.on { background: var(--primary); } .obdots span.done { background: color-mix(in srgb, var(--primary) 50%, var(--line)); }
+.obdots b { margin-left: 6px; font-weight: 600; }
