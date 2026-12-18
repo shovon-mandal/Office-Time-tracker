@@ -72,7 +72,7 @@ const DEFAULTS = {
   settings: {
     name: '', initial: '', weekend: [1], weeklyHours: 36, cycleStart: 26, cycleEnd: 25, showManFlag: true, showHelp: true, autoUpdate: true, fontSize: 'n', cz: {}, hintOpen: false, animations: true, animStyle: 'tab', animSpeed: 'normal', swipeTabs: true, scrollReveal: true, splash: true, timerNotif: true, payMode: 'month', payDays: 15, payAnchor: '', segMode: 'default', segEvery: 10, segStarts: [],
     weekStartMode: 'auto', weekStart: 2, schedule: DEFAULT_SCHEDULE, theme: 'auto', countAll: false, countWeekend: false, countLeave: false, countHoliday: false, leaveCL: 15, leaveML: 10, leaveStart: '12-26',
-    notifyClass: true, notifyMins: [5, 2], notifyPunch: true, remMins: 5, invigOn: true, invigNotify: true, classesOn: true, showPct: false, balKind: 'month', targetFromSchedule: false, needHint: true, hintKind: 'seg', nightSummary: true, nightTime: '21:00', dayTargets: {}, progressShow: { today: true, week: true, seg: true, month: true }, contactGroup: 'NUBTK', semester: '', semesterEnd: '',
+    notifyClass: true, notifyMins: [5, 2], notifyPunch: true, remMins: 5, invigOn: true, invigNotify: true, classesOn: true, showPct: false, balKind: 'month', targetFromSchedule: false, needHint: true, hintKind: 'seg', nightSummary: true, nightTime: '21:00', monthSummary: true, dayTargets: {}, progressShow: { today: true, week: true, seg: true, month: true }, contactGroup: 'NUBTK', semester: '', semesterEnd: '',
     autoBackup: true, backupTime: '23:00',
   },
   days: {},          // 'YYYY-MM-DD' -> { status, reason, note, in, out, outs:[{at,type,when}], ins:[...] }
@@ -831,7 +831,7 @@ async function punch() {
     undoBar(`Punched in at ${ts12(now)}`, snap);
   }
   renderHome(); { const pb = $('#punchBtn'); if (pb) pb.classList.add('just'); }
-  schedulePunchNotifications();
+  schedulePunchNotifications(); scheduleMonthSummary();
 }
 
 // punched in on an earlier day and never punched out → ask for that day's out time
@@ -1530,6 +1530,7 @@ function renderSettings() {
   <div class="card"><h3><span>Notifications ${ib('notifications')}</span></h3>
     <div class="switch"><span><b>🌙 Night-before summary</b><br><span class="muted small">One notification with tomorrow's office time, classes, exam duties and reminders</span></span><input type="checkbox" id="sNight" ${s.nightSummary ? 'checked' : ''}></div>
     ${s.nightSummary ? `<div class="row" style="margin-bottom:8px"><span class="grow small"><b>Summary time</b></span><input type="time" id="sNightT" value="${esc(s.nightTime || '21:00')}" style="width:140px"></div>` : ''}
+    <div class="switch"><span><b>📊 ${st().payMode === 'days' ? 'Pay period' : 'Month'}-end summary</b><br><span class="muted small">The morning after the ${st().payMode === 'days' ? 'pay period' : 'month'} ends (9 AM): worked, required and surplus / deficit. Tap it for the report or PDF.</span></span><input type="checkbox" id="sMonthSum" ${s.monthSummary !== false ? 'checked' : ''}></div>
     <div class="switch"><span><b>Class reminders</b> ${ib('classNotif')}<br><span class="muted small">Room → Section → Time → Course</span></span><input type="checkbox" id="sNC" ${s.notifyClass ? 'checked' : ''}></div>
     <label class="lbl">Minutes before class (comma separated)</label><input id="sNM" value="${s.notifyMins.join(', ')}">
     <div class="switch"><span><b>Punch reminders</b><br><span class="muted small">Punch-in reminder at office start + target complete alert</span></span><input type="checkbox" id="sNP" ${s.notifyPunch ? 'checked' : ''}></div>
@@ -1586,6 +1587,7 @@ function renderSettings() {
   bind('sGroup', e => { s.contactGroup = e.target.value.trim() || 'NUBTK'; save(); });
   bind('sInvig', e => { s.invigOn = e.target.checked; save(); render(); scheduleDutyNotifications(); toast(s.invigOn ? 'Exam Duty tab on' : 'Exam Duty tab off'); });
   bind('sNight', e => { s.nightSummary = e.target.checked; save(); renderSettings(); scheduleAll(); });
+  bind('sMonthSum', e => { s.monthSummary = e.target.checked; save(); scheduleMonthSummary(); });
   bind('sNightT', e => { s.nightTime = e.target.value || '21:00'; save(); scheduleNightSummary(); toast(`Summary at ${m12(t2m(s.nightTime))}`); });
   bind('sClassesOn', e => { s.classesOn = e.target.checked; save(); render(); scheduleClassNotifications(); toast(s.classesOn ? 'Classes on' : 'Classes off'); });
   bind('sInvigN', e => { s.invigNotify = e.target.checked; save(); scheduleDutyNotifications(); });
@@ -2637,9 +2639,9 @@ async function schedulePunchNotifications() {
   await cancelRange(N_PUNCH_REMIND, N_PUNCH_REMIND + 20);
   if (S.active) {
     const k = dkey(new Date(S.active.in));
-    if (!(isNative && NT && st().timerNotif !== false)) await safe(() => LN.schedule({ notifications: [{ id: N_PUNCH_ONGOING, title: '⏱ Office timer running', body: `Punched in at ${ts12(S.active.in)} — keeps counting even if the app is closed`, ongoing: true, autoCancel: false, channelId: 'timer', smallIcon: 'ic_stat_notify' }] }));
+    if (!(isNative && NT && st().timerNotif !== false)) await safe(() => LN.schedule({ notifications: [{ id: N_PUNCH_ONGOING, title: '⏱ Office timer running', body: `Punched in at ${ts12(S.active.in)} — keeps counting even if the app is closed`, ongoing: true, autoCancel: false, channelId: 'timer', smallIcon: 'ic_stat_notify', actionTypeId: 'fdPunchOut' }] }));
     const left = needTodayMin().need - workedMin(k);
-    if (st().notifyPunch && left > 0) await safe(() => LN.schedule({ notifications: [{ id: N_PUNCH_DONE, title: '🎉 Today\'s need complete', body: `${hm(needTodayMin().need)} done (${{ today: 'Today', week: 'Week', seg: segLabel(), month: payLabel() }[effKind(st().hintKind || 'seg')]} average). Don't forget to punch out.`, schedule: { at: new Date(Date.now() + left * 60000), allowWhileIdle: true }, channelId: 'timer', smallIcon: 'ic_stat_notify' }] }));
+    if (st().notifyPunch && left > 0) await safe(() => LN.schedule({ notifications: [{ id: N_PUNCH_DONE, title: '🎉 Today\'s need complete', body: `${hm(needTodayMin().need)} done (${{ today: 'Today', week: 'Week', seg: segLabel(), month: payLabel() }[effKind(st().hintKind || 'seg')]} average). Don't forget to punch out.`, schedule: { at: new Date(Date.now() + left * 60000), allowWhileIdle: true }, channelId: 'timer', smallIcon: 'ic_stat_notify', actionTypeId: 'fdPunchOut' }] }));
   }
   if (!st().notifyPunch) return;
   const list = [];
@@ -2649,17 +2651,67 @@ async function schedulePunchNotifications() {
     if (i === 0 && (S.active || recOf(k).in)) continue;
     const at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, t2m(sch[0])).getTime();
     const late = at + 30 * 60000;
-    if (late > Date.now()) list.push({ id: N_PUNCH_REMIND + 10 + i, title: '⏰ Forgot to punch in?', body: `Your office time started at ${m12(t2m(sch[0]))} and you have not punched in today. Open FacultyDay to punch in.`, schedule: { at: new Date(late), allowWhileIdle: true }, channelId: isNative ? 'classes' : undefined, extra: { link: 'facultyday://punch' } });
-    if (at > Date.now()) list.push({ id: N_PUNCH_REMIND + i, title: '🕘 Office time', body: `Office today ${m12(t2m(sch[0]))} – ${m12(t2m(sch[1]))}. Don't forget to punch in.`, schedule: { at: new Date(at), allowWhileIdle: true }, channelId: 'timer', smallIcon: 'ic_stat_notify' });
+    if (late > Date.now()) list.push({ id: N_PUNCH_REMIND + 10 + i, title: '⏰ Forgot to punch in?', body: `Your office time started at ${m12(t2m(sch[0]))} and you have not punched in today. Tap ▶ Punch In below.`, schedule: { at: new Date(late), allowWhileIdle: true }, channelId: isNative ? 'classes' : undefined, smallIcon: 'ic_stat_notify', actionTypeId: 'fdPunchIn' });
+    if (at > Date.now()) list.push({ id: N_PUNCH_REMIND + i, title: '🕘 Office time', body: `Office today ${m12(t2m(sch[0]))} – ${m12(t2m(sch[1]))}. Don't forget to punch in.`, schedule: { at: new Date(at), allowWhileIdle: true }, channelId: 'timer', smallIcon: 'ic_stat_notify', actionTypeId: 'fdPunchIn' });
   }
   if (list.length) await safe(() => LN.schedule({ notifications: list }));
 }
+// ---- Month-end summary: next morning (9 AM) after the pay period ends ----
+const N_MONTH_BASE = 8500;
+const monthWord = () => st().payMode === 'days' ? 'Pay period' : 'Month';
+function monthSummaryText(P) {
+  const q = summarize(P.start, P.end), bal = q.credit - q.target, lv = q.counts.cl + q.counts.ml + q.counts.ol;
+  return { q, bal, l1: `${anyCounted() ? 'Counted' : 'Worked'} ${hm(q.credit)} of ${hm(q.target)} required · ${bal >= 0 ? 'Surplus +' : 'Deficit −'}${hm(Math.abs(bal))}`,
+    l2: `${q.counts.work} working days${lv ? ` · ${lv} day${lv === 1 ? '' : 's'} leave` : ''} · tap for the report or PDF` };
+}
+async function scheduleMonthSummary() {
+  if (!isNative || !LN) return;
+  const perm = await safe(() => LN.checkPermissions()); if (!perm || perm.display !== 'granted') return;
+  await cancelRange(N_MONTH_BASE, N_MONTH_BASE + 5);
+  if (st().monthSummary === false) return;
+  const cur = cycleOf(new Date()), prev = cycleOf(addDays(cur.start, -1)), list = [];
+  [[prev, cur.start], [cur, addDays(cur.end, 1)]].forEach(([P, day], i) => {
+    const at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 9, 0);
+    if (at.getTime() <= Date.now() + 3000) return;
+    const t = monthSummaryText(P); if (!t.q.target && !t.q.credit) return;
+    list.push({ id: N_MONTH_BASE + i, title: `📊 ${monthWord()} summary · ${rangeLabel(P)}`, body: `${t.l1}\n${t.l2}`, largeBody: `${t.l1}\n${t.l2}`, summaryText: `${monthWord()} summary`, schedule: { at, allowWhileIdle: true }, channelId: 'timer', smallIcon: 'ic_stat_notify', extra: { month: dkey(P.start) } });
+  });
+  if (list.length) await safe(() => LN.schedule({ notifications: list }));
+}
+function monthSummaryOpen(startKey) {
+  const P = cycleOf(pkey(startKey)), t = monthSummaryText(P);
+  rep = { kind: 'cycle', start: P.start, end: P.end }; histAnchor = new Date(P.start);
+  closeModal(); go('history');
+  openModal(`<h2>📊 ${monthWord()} summary</h2><div class="muted small">${rangeLabel(P)}</div>
+    <div class="stats" style="margin-top:10px">
+      <div class="stat"><div class="v">${hm(t.q.credit)}</div><div class="k">${anyCounted() ? 'Counted' : 'Worked'}</div></div>
+      <div class="stat"><div class="v">${hm(t.q.target)}</div><div class="k">Required</div></div>
+      <div class="stat"><div class="v ${t.bal >= 0 ? 'plus' : 'minus'}">${t.bal >= 0 ? '+' : '−'}${hm(Math.abs(t.bal))}</div><div class="k">${t.bal >= 0 ? 'Surplus' : 'Deficit'}</div></div>
+      <div class="stat"><div class="v">${t.q.counts.work}</div><div class="k">Working days</div></div>
+    </div>
+    <div class="grid2" style="margin-top:14px"><button class="btn" id="msNo">Close</button><button class="btn primary" id="msPdf">📄 Make PDF</button></div>`);
+  $('#msNo').onclick = closeModal;
+  $('#msPdf').onclick = () => { closeModal(); punchPdf({ start: P.start, end: P.end }); };
+}
+// buttons on notifications: Punch In / Punch Out (the app opens and punches)
+function onNotifAction(a) {
+  const n = a && a.notification; if (!n) return;
+  const id = +n.id, act = a.actionId, ex = n.extra || {};
+  if (id === 40 && S.meta.update) return doUpdate();
+  if (act === 'punchIn' || act === 'punchOut') {
+    const tk = todayKey(), isIn = act === 'punchIn';
+    if (isIn ? (S.active || recOf(tk).in) : !S.active) { closeModal(); homeView = 'today'; if (tab !== 'home') go('home'); else renderHome(); return toast(isIn ? 'Already punched in today ✓' : 'Not punched in now'); }
+    return setTimeout(() => handleDeep('facultyday://punch'), 300);
+  }
+  if (ex.month) return setTimeout(() => monthSummaryOpen(ex.month), 300);
+}
 async function setupChannels() {
   if (!isNative || !LN) return;
+  await safe(() => LN.registerActionTypes({ types: [{ id: 'fdPunchIn', actions: [{ id: 'punchIn', title: '▶ Punch In' }] }, { id: 'fdPunchOut', actions: [{ id: 'punchOut', title: '■ Punch Out' }] }] }));
   await safe(() => LN.createChannel({ id: 'classes', name: 'Class reminders', importance: 5, vibration: true, visibility: 1 }));
   await safe(() => LN.createChannel({ id: 'timer', name: 'Office timer', importance: 3, vibration: false, visibility: 1 }));
 }
-async function scheduleAll() { await scheduleClassNotifications(); await schedulePunchNotifications(); await scheduleReminderNotifications(); await scheduleDutyNotifications(); await scheduleNightSummary(); }
+async function scheduleAll() { await scheduleClassNotifications(); await schedulePunchNotifications(); await scheduleReminderNotifications(); await scheduleDutyNotifications(); await scheduleNightSummary(); await scheduleMonthSummary(); }
 
 // ---------------- "Upload routine" placeholder with blurred background ----------------
 function needRoutine(part) {
@@ -2737,6 +2789,9 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 30, ver: '1.1.27', date: '18 Dec 2026', items: [
+    '▶ Punch In / ■ Punch Out right from the notification: "Office time" and "Forgot to punch in?" have a Punch In button, "Today\'s need complete" has Punch Out.',
+    '📊 Month-end summary: the morning after the month (pay period) ends you get worked, required and surplus / deficit. Tap it for the report or a PDF. Turn it off in Settings → Notifications.'] },
   { id: 29, ver: '1.1.26', date: '18 Dec 2026', items: [
     '↶ Undo: right after Punch In / Punch Out a bar with "Undo" shows for 6 seconds.',
     '⏰ "Forgot to punch in?" reminder 30 minutes after your office time starts, if you have not punched in.',
@@ -3173,11 +3228,11 @@ async function boot() {
     autoBackup(false); syncNative();
     if (AppP) {
       AppP.addListener('appStateChange', async s => {
-        if (!s.isActive) return;
+        if (!s.isActive) { scheduleMonthSummary(); return; }
         render(); scheduleAll(); autoBackup(false); autoCheckUpdate(false); syncNative();
         if (waitingInstallPerm && NT) { const c = await safe(() => NT.canInstall()); if (c && c.allowed) { waitingInstallPerm = false; doUpdate(); } }
       });
-      if (LN) LN.addListener('localNotificationActionPerformed', a => { if (a && a.notification && +a.notification.id === 40 && S.meta.update) doUpdate(); });
+      if (LN) LN.addListener('localNotificationActionPerformed', onNotifAction);
       AppP.addListener('appUrlOpen', e => handleDeep(e && e.url));
       safe(() => AppP.getLaunchUrl()).then(r => { if (r && r.url) setTimeout(() => handleDeep(r.url), 700); });
       AppP.addListener('backButton', () => {
