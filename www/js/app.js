@@ -1100,7 +1100,7 @@ async function punchCsv(rg) {
   const csv = '\ufeff' + out.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\r\n');
   const name = `Punch-data-${(st().initial || 'my').replace(/[^A-Za-z0-9]/g, '')}-${dkey(rg.start)}-to-${dkey(rg.end)}-${dlStamp()}.csv`;
   const b64 = btoa(unescape(encodeURIComponent(csv)));
-  if (isNative && NT && NT.saveToDownloads) { try { const r = await NT.saveToDownloads({ name, data: b64, mime: 'text/csv' }); return toast(`⬇ Saved: ${r.where}`, 4500); } catch { } }
+  if (isNative && NT && NT.saveToDownloads) { try { const r = await NT.saveToDownloads({ name, data: b64, mime: 'text/csv' }); return savedBox(r, name, b64, 'text/csv'); } catch { } }
   shareBinary(name, b64, 'text/csv');
 }
 async function punchPdf(rg) {
@@ -2517,6 +2517,20 @@ async function makePersonalPdf(which) {
 }
 // "Downloaded-17-Dec-2026-11-34-05-PM" — the moment Download is tapped
 function dlStamp(d = new Date()) { const h = d.getHours(), h12 = h % 12 || 12; return `Downloaded-${pad(d.getDate())}-${MON[d.getMonth()]}-${d.getFullYear()}-${pad(h12)}-${pad(d.getMinutes())}-${pad(d.getSeconds())}-${h < 12 ? 'AM' : 'PM'}`; }
+// after saving: where the file is + open it right away (some file managers are slow to show new files)
+function savedBox(r, name, b64, mime) {
+  const isPdf = mime === 'application/pdf';
+  openModal(`<h2>✅ Saved</h2><div class="muted small">Your phone's <b>Download</b> folder → <b>FacultyDay</b> folder:</div>
+    <div class="stat" style="margin-top:8px;text-align:left;word-break:break-all"><div style="font-size:14px"><b>${esc(r.where || 'Download/FacultyDay/' + name)}</b></div></div>
+    <div class="muted small" style="margin-top:8px">Not in your file manager yet? Open it from here, or look in Files → Downloads.</div>
+    <button class="btn primary block" id="svOpen" style="margin-top:12px">${isPdf ? '📄 Open PDF' : '📊 Open file'}</button>
+    <div class="grid2" style="margin-top:8px"><button class="btn" id="svDl">📂 Downloads</button><button class="btn" id="svSh">📤 Share</button></div>
+    <button class="btn block ghost" id="svX" style="margin-top:8px">Close</button>`);
+  $('#svX').onclick = closeModal;
+  $('#svSh').onclick = () => shareBinary(name, b64, mime);
+  $('#svOpen').onclick = async () => { if (!r.uri || !NT.openFile) return shareBinary(name, b64, mime); try { await NT.openFile({ uri: r.uri, mime }); } catch { toast('No app to open it — use Share'); } };
+  $('#svDl').onclick = async () => { try { await NT.openDownloads(); } catch { toast('Open your Files app → Download → FacultyDay'); } };
+}
 // show the PDF inside the app first; a big "Download now" saves it
 async function pdfViewer(b64, base, title) {
   openModal(`<div class="row between" style="align-items:center"><h2 style="margin:0">📄 ${esc(title)}</h2><button class="btn sm ghost" id="pvX">✕</button></div>
@@ -2528,7 +2542,7 @@ async function pdfViewer(b64, base, title) {
   $('#pvDl').onclick = async () => {
     const name = nameNow();
     if (isNative && NT && NT.saveToDownloads) {
-      try { const r = await NT.saveToDownloads({ name, data: b64, mime: 'application/pdf' }); toast(`⬇ Saved: ${r.where}`, 4500); return; } catch (e) { /* old Android: use share */ }
+      try { const r = await NT.saveToDownloads({ name, data: b64, mime: 'application/pdf' }); savedBox(r, name, b64, 'application/pdf'); return; } catch (e) { /* old Android: use share */ }
     }
     shareBinary(name, b64, 'application/pdf');
   };
@@ -2789,6 +2803,8 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 32, ver: '1.1.29', date: '18 Dec 2026', items: [
+    '📄 After Download a box shows exactly where the file was saved, with Open PDF, Downloads and Share buttons. Files are now fully finished before the phone lists them.'] },
   { id: 31, ver: '1.1.28', date: '18 Dec 2026', items: [
     '🏫 "Worked" is now "In office" everywhere: Day by day, Report, PDF and Excel/CSV.'] },
   { id: 30, ver: '1.1.27', date: '18 Dec 2026', items: [

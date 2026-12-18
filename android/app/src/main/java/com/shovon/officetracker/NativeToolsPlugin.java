@@ -283,33 +283,71 @@ public class NativeToolsPlugin extends Plugin {
             public void run() {
                 try {
                     byte[] bytes = android.util.Base64.decode(b64, android.util.Base64.DEFAULT);
-                    String where;
+                    String where; String uriStr = "";
                     if (Build.VERSION.SDK_INT >= 29) {
                         ContentValues v = new ContentValues();
                         v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name);
                         v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mime);
                         v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS + "/FacultyDay/");
-                        Uri uri = getContext().getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                        v.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1);
+                        ContentResolver cr = getContext().getContentResolver();
+                        Uri uri = cr.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
                         if (uri == null) throw new Exception("Could not create the file");
-                        java.io.OutputStream os = getContext().getContentResolver().openOutputStream(uri);
-                        os.write(bytes); os.close();
+                        java.io.OutputStream os = cr.openOutputStream(uri);
+                        if (os == null) throw new Exception("Could not write the file");
+                        os.write(bytes); os.flush(); os.close();
+                        // finish: the file becomes visible to file managers only after IS_PENDING = 0
+                        ContentValues done = new ContentValues();
+                        done.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0);
+                        cr.update(uri, done, null, null);
                         where = "Download/FacultyDay/" + name;
+                        // the real folder/name Android used (it may rename, e.g. "name (1).pdf")
+                        try (Cursor c = cr.query(uri, new String[]{ android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.provider.MediaStore.MediaColumns.DISPLAY_NAME }, null, null, null)) {
+                            if (c != null && c.moveToFirst()) where = c.getString(0) + c.getString(1);
+                        } catch (Exception ignored) {}
+                        uriStr = uri.toString();
                     } else {
                         java.io.File dir = new java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), "FacultyDay");
                         if (!dir.exists()) dir.mkdirs();
                         java.io.File f = new java.io.File(dir, name);
                         java.io.FileOutputStream fo = new java.io.FileOutputStream(f);
                         fo.write(bytes); fo.close();
+                        android.media.MediaScannerConnection.scanFile(getContext(), new String[]{ f.getAbsolutePath() }, new String[]{ mime }, null);
                         where = "Download/FacultyDay/" + name;
+                        uriStr = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", f).toString();
                     }
                     JSObject r = new JSObject();
                     r.put("where", where);
+                    r.put("uri", uriStr);
                     call.resolve(r);
                 } catch (Exception e) {
                     call.reject(String.valueOf(e.getMessage()));
                 }
             }
         }).start();
+    }
+
+    /** Open a saved file (content:// uri from saveToDownloads) in a viewer app. */
+    @PluginMethod
+    public void openFile(PluginCall call) {
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW);
+            i.setDataAndType(Uri.parse(call.getString("uri", "")), call.getString("mime", "application/pdf"));
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(Intent.createChooser(i, "Open with").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            call.resolve();
+        } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); }
+    }
+
+    /** Open the Downloads screen of the phone's file manager. */
+    @PluginMethod
+    public void openDownloads(PluginCall call) {
+        try {
+            Intent i = new Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+            call.resolve();
+        } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); }
     }
 
     @PluginMethod
