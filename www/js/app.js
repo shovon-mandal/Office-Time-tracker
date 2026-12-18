@@ -609,7 +609,7 @@ function renderHome() {
   const punchedOut = rec.out && !S.active;
   view.innerHTML = `${updBanner}${banner}
   <div class="card punch" style="position:relative">
-    <div class="topline"><span class="tl-st ${status}">${{ work: '🏢', cl: '🏖', ml: '🩺', ol: '📝', holiday: '🎉', weekend: '😊' }[status] || ''} <b>${TYPE_LABEL[status]}${reasonOf(k) ? ' · ' + esc(reasonOf(k)) : ''}${rec.present && status !== 'work' ? ' · Present' : ''}</b></span>${sch[0] ? `<span class="tl-dot">·</span><span>Office ${m12(t2m(sch[0]))} – ${m12(t2m(sch[1]))}${schedMin(now.getDay()) ? ' · ' + hm(schedMin(now.getDay())) : ''}</span>` : ''}<span class="tl-i">${ib('punch')}</span></div>
+    <div class="topline"><span class="tl-st ${status}">${{ work: '🏢', cl: '🏖', ml: '🩺', ol: '📝', holiday: '🎉', weekend: '😊' }[status] || ''} <b>${TYPE_LABEL[status]}${reasonOf(k) ? ' · ' + esc(reasonOf(k)) : ''}${rec.present && status !== 'work' ? ' · Present' : ''}</b></span>${sch[0] && status === 'work' ? `<span class="tl-dot">·</span><span>Your time ${m12(t2m(sch[0]))} – ${m12(t2m(sch[1]))} <span class="muted">(info only)</span></span>` : ''}<span class="tl-i">${ib('punch')}</span></div>
     <div class="ring-wrap">
       <svg viewBox="0 0 120 120"><defs><linearGradient id="rgGo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#60a5fa"/><stop offset="1" stop-color="#a78bfa"/></linearGradient><linearGradient id="rgOk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#34d399"/><stop offset="1" stop-color="#22c55e"/></linearGradient></defs>
       <circle class="ring-disc" cx="60" cy="60" r="46"/><circle class="ring-bg" cx="60" cy="60" r="52" fill="none" stroke-width="7"/>
@@ -1430,7 +1430,7 @@ function renderSettings() {
     <div class="muted small" style="margin-top:6px">Current leave year: ${(y => `${fmtD(y.start)} ${y.start.getFullYear()} – ${fmtD(y.end)} ${y.end.getFullYear()}`)(leaveYearOf(new Date()))}. Other Leave (e.g. Adjustment) has no limit — just write what it is.</div>
   </div>
   <div class="card"><h3><span>Schedule & target ${ib('schedule')}</span></h3>
-    <div class="row muted small" style="margin-bottom:4px"><span style="width:36px"></span><span class="grow">Office start</span><span class="grow">Office end</span><span style="width:52px;text-align:center">Hours</span></div>
+    <div class="row muted small" style="margin-bottom:4px"><span style="width:36px"></span><span class="grow">Office start</span><span class="grow">Office end</span><span style="width:52px;text-align:center">Length</span></div>
     ${[6, 0, 1, 2, 3, 4, 5].map(d => { const man = s.dayTargets[d] !== undefined && s.dayTargets[d] !== null && s.dayTargets[d] !== ''; return `<div class="row" style="margin-bottom:6px"><b style="width:36px">${DOW[d]}</b>
       ${s.weekend.includes(d) ? '<span class="muted small grow">Weekend 😊</span>' : `<input type="time" class="grow schtime" data-sch="${d}" data-i="0" value="${(s.schedule[d] || [])[0] || ''}"><input type="time" class="grow schtime" data-sch="${d}" data-i="1" value="${(s.schedule[d] || [])[1] || ''}">
       <b style="width:52px;text-align:center">${hmc(myWeekdayMin(d))}</b>`}</div>`; }).join('')}
@@ -1439,8 +1439,8 @@ function renderSettings() {
       <div style="text-align:right"><div class="k">Office needs (avg ${hm(dailyMin())}/day)</div><div class="v ${myWeekTotal() >= s.weeklyHours * 60 - 0.5 ? 'plus' : 'minus'}">${hm(s.weeklyHours * 60)}</div></div>
     </div>
     ${myWeekTotal() < s.weeklyHours * 60 - 0.5 ? `<div class="banner" style="margin-bottom:8px">⚠️ Your weekly times add up to ${hm(myWeekTotal())}, ${hm(s.weeklyHours * 60 - myWeekTotal())} less than the office needs.</div>` : ''}
-    <p class="muted small"><b>My target</b> for each day = your office start → end (e.g. Sat 2:30–6:30 = 4h). Today's timer and "Left" use it.<br><b>Balance</b> (week / 10 days / month) uses the office average of ${hm(dailyMin())} per working day.</p>
-    <div class="switch"><span><b>Warn me if I need more than my target</b><br><span class="muted small">Shown on Today when the ${hm(dailyMin())} average needs extra time</span></span><input type="checkbox" id="sNeed" ${s.needHint !== false ? 'checked' : ''}></div>
+    <p class="muted small"><b>Your office time</b> above is only shown for your information (on Today: "Your time 11:00 AM – 7:00 PM").<br><b>All calculations</b> — Left, Hours, Balance, Surplus / Deficit — use the office rule: <b>${hm(dailyMin())} per working day</b> and the average of the period you choose (today, week, 10 days or month).</p>
+    <div class="switch"><span><b>Warn me if I need more than ${hm(dailyMin())} today</b><br><span class="muted small">Shown on Today when the average needs extra time today</span></span><input type="checkbox" id="sNeed" ${s.needHint !== false ? 'checked' : ''}></div>
     <button class="btn sm ghost" data-act="copySch" style="color:var(--muted)">Copy ${DOW[weekStartDay()]} time to all days…</button>
     <p class="muted small">Worked time is always counted from Punch In to Punch Out.</p>
   </div>
@@ -2668,7 +2668,8 @@ const CHANGELOG = [
     '⬇ Download punch data (Days → Report or Day by day): today, this week, 10 days block, this month, the report range or any dates — as a one-page PDF or Excel/CSV, with a Surplus / Deficit column (+ more than required, − less).',
     '🕐 Downloads and reports show only the first punch in and the last punch out of each day. Extra punch outs are shown only on that same day (Today).',
     '🗓 Every PDF says "Generated on <date> at <time>" at the bottom.',
-    '📋 Days → Day by day shows the same as the PDF: In / Out time, worked and surplus (+) / deficit (−), with a total. "Required: 6h per working day" is written once on top.'] },
+    '📋 Days → Day by day shows the same as the PDF: In / Out time, worked and surplus (+) / deficit (−), with a total. "Required: 6h per working day" is written once on top.',
+    '🕘 Your own office time (Settings → Schedule) is shown only for information — e.g. "Your time 11:00 AM – 7:00 PM". Every calculation uses the office rule of 6h per working day and the average of the chosen period.'] },
   { id: 27, ver: '1.1.15', date: '18 Dec 2026', items: [
     '📎 Leave evidence: write what the photo is (default "Leave form"); after upload it shows "1 photo uploaded" — Details opens the rest.',
     '🧹 Cleaner screens: Days has one Report (the extra "This month" card is gone — same numbers are in Report → Monthly); report extra numbers are under "More numbers".',
