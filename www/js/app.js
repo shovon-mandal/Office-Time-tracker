@@ -816,7 +816,7 @@ async function punch() {
   const snapK = S.active ? dkey(new Date(S.active.in)) : k, snap = { k: snapK, active: S.active ? { ...S.active } : null, day: S.days[snapK] && (S.days[snapK].in || S.days[snapK].out || S.days[snapK].status || S.days[snapK].note) ? JSON.parse(JSON.stringify(S.days[snapK])) : null };
   if (S.active) {
     const ak0 = dkey(new Date(S.active.in)), w0 = (now - S.active.in) / 60000, t0 = ak0 === todayKey() ? needTodayMin().need : targetMin(ak0), d0 = w0 - t0;
-    if (!(await confirmBox('Punch out now?', `Punch out at <b>${ts12(now)}</b> (in at ${ts12(S.active.in)}).<br>Worked <b>${hm(w0)}</b>${t0 ? ` · ${d0 >= 0 ? `<span style="color:var(--ok)">+${hm(d0)} extra</span>` : `<span style="color:var(--warn)">${hm(-d0)} still left</span>`}` : ''}.`, 'Yes, punch out'))) return;
+    if (!(await confirmBox('Punch out now?', `Punch out at <b>${ts12(now)}</b> (in at ${ts12(S.active.in)}).<br>In office <b>${hm(w0)}</b>${t0 ? ` · ${d0 >= 0 ? `<span style="color:var(--ok)">+${hm(d0)} extra</span>` : `<span style="color:var(--warn)">${hm(-d0)} still left</span>`}` : ''}.`, 'Yes, punch out'))) return;
     const ak = dkey(new Date(S.active.in)), ar = dayRec(ak);
     ar.in = S.active.in; ar.out = now; ar.outs = [...(ar.outs || []), { at: now, type: 'punch' }];
     S.active = null; save();
@@ -986,7 +986,7 @@ function reportHTML() {
   </div>
   <div class="card">
     <div class="stats">
-      <div class="stat"><div class="v">${hm(sum.credit)}</div><div class="k">${anyCounted() ? 'Counted' : 'Worked'}</div></div>
+      <div class="stat"><div class="v">${hm(sum.credit)}</div><div class="k">${anyCounted() ? 'Counted' : 'In office'}</div></div>
       <div class="stat"><div class="v">${hm(sum.target)}</div><div class="k">Required</div></div>
       <div class="stat"><div class="v ${bal >= 0 ? 'plus' : 'minus'}">${bal >= 0 ? '+' : ''}${hm(Math.abs(bal))}</div><div class="k">${bal >= 0 ? 'Extra' : 'Still needed'}</div></div>
       ${ongoing ? `<div class="stat"><div class="v">${hm(sum.targetToDate)}</div><div class="k">Required up to ${asOf}</div></div>
@@ -1010,7 +1010,7 @@ function reportHTML() {
     <h3><span>📋 Day by day ${ib('dayByDay')}</span><button class="btn sm" data-act="punchDl">⬇ Download</button></h3>
     <div class="reqline">Required: <b>${hm(dailyMin()).replace(' 00m', '')} per working day</b> · <span class="plus">+ more</span> / <span class="minus">− less</span> than that</div>
     ${(() => { const { rows } = punchRows({ start: rep.start, end: rep.end }), tot = rows.reduce((a, x) => a + (x.sur || 0), 0), wk = rows.reduce((a, x) => a + x.worked, 0), rq = rows.reduce((a, x) => a + x.target, 0);
-      return `<table class="t dbd"><thead><tr><th>Date</th><th>In / Out</th><th class="r">Worked</th><th class="r">+ / −</th></tr></thead><tbody>
+      return `<table class="t dbd"><thead><tr><th>Date</th><th>In / Out</th><th class="r">In office</th><th class="r">+ / −</th></tr></thead><tbody>
       ${rows.map(x => { const rec = S.days[x.key] || {}, ph = rec.photos && rec.photos.length;
         return `<tr data-act="editDay" data-k="${x.key}" class="${['cl', 'ml', 'ol'].includes(x.type) ? 'lv' : ['holiday', 'weekend'].includes(x.type) ? 'off' : ''}">
         <td><b>${DOW[x.date.getDay()]} ${fmtD(x.date)}</b>${ph ? ' 📎' : ''}${x.type !== 'work' ? `<div><span class="pill ${x.type}">${TYPE_LABEL[x.type]}</span></div>` : ''}${x.note ? `<div class="muted small">${esc(x.note)}</div>` : ''}</td>
@@ -1028,9 +1028,9 @@ function reportHTML() {
           <td class="r muted">${g ? hm(g) : '—'}</td><td class="r"><b>${hm(d.worked)}</b></td><td class="r"><b class="${df >= 0 ? 'plus' : 'minus'}">${sgn(df)}</b></td></tr>`; }).join('');
       return `<div class="card ohcard"><h3><span>🕘 Your office hours ${ib('myHours')}</span><span class="sub">till ${asOf}</span></h3>
         <div class="muted small" style="margin:-4px 0 10px">Compared with the office time <b>you</b> set for each weekday (Settings → Schedule). For your information only — the office balance above uses ${hm(dailyMin()).replace(' 00m', '')} per working day.</div>
-        <div class="stats"><div class="stat"><div class="v">${hm(gT)}</div><div class="k">Your time</div></div><div class="stat"><div class="v">${hm(wT)}</div><div class="k">Worked</div></div><div class="stat"><div class="v ${dT >= 0 ? 'plus' : 'minus'}">${sgn(dT)}</div><div class="k">${dT >= 0 ? 'Above your time' : 'Below your time'}</div></div></div>
+        <div class="stats"><div class="stat"><div class="v">${hm(gT)}</div><div class="k">Your time</div></div><div class="stat"><div class="v">${hm(wT)}</div><div class="k">In office</div></div><div class="stat"><div class="v ${dT >= 0 ? 'plus' : 'minus'}">${sgn(dT)}</div><div class="k">${dT >= 0 ? 'Above your time' : 'Below your time'}</div></div></div>
         <details class="morebox" style="margin-top:6px"><summary>Per day (${ds.length} days)</summary>
-          <table class="t dbd oh" style="margin-top:6px"><thead><tr><th>Date</th><th class="r">Your time</th><th class="r">Worked</th><th class="r">+ / −</th></tr></thead><tbody>${rows}</tbody></table></details></div>`; })()}
+          <table class="t dbd oh" style="margin-top:6px"><thead><tr><th>Date</th><th class="r">Your time</th><th class="r">In office</th><th class="r">+ / −</th></tr></thead><tbody>${rows}</tbody></table></details></div>`; })()}
 `;
   return html;
 }
@@ -1090,13 +1090,13 @@ function punchRows(rg) {
 }
 async function punchCsv(rg) {
   const { sum, rows } = punchRows(rg);
-  const out = [['Date', 'Day', 'Status', 'Punch in', 'Punch out', 'Worked (h:mm)', `Required by office (h:mm, ${hmc(dailyMin())}/working day)`, 'Surplus / Deficit (h:mm)', 'Note']];
+  const out = [['Date', 'Day', 'Status', 'Punch in', 'Punch out', 'In office (h:mm)', `Required by office (h:mm, ${hmc(dailyMin())}/working day)`, 'Surplus / Deficit (h:mm)', 'Note']];
   rows.forEach(x => out.push([x.key, DOWL[x.date.getDay()], TYPE_LABEL[x.type].replace(/[^\x20-\x7E]/g, '').trim(), x.in, x.out, x.worked ? hmc(x.worked) : '', x.target ? hmc(x.target) : '', sgnC(x.sur), x.note]));
   const tot = rows.reduce((a, x) => a + (x.sur || 0), 0);
   out.push(['TOTAL', '', '', '', '', hmc(sum.worked), hmc(sum.target), sgnC(tot), 'Surplus/Deficit counts finished days only']);
   const P = punchSummary(rows, sum), asOf = P.asOf ? fmtD(P.asOf) : '-';
   out.push([]); out.push(['SUMMARY']);
-  [['Required per working day', hmc(P.perDay)], ['Working days in this range', P.workAll], [`Working days till ${asOf}`, P.workTill], ['Required in this range', hmc(P.reqAll)], [`Required till ${asOf}`, hmc(P.reqTill)], [`Worked till ${asOf}`, hmc(P.wTill)], [`Surplus / Deficit till ${asOf}`, sgnC(P.diff)], ['Working days left', P.leftDays], ['Still needed in this range', hmc(P.need)], ['Needed per remaining working day', P.leftDays ? hmc(P.per) : '-']].forEach(([a, b]) => out.push([a, '', '', '', '', '', '', String(b), '']));
+  [['Required per working day', hmc(P.perDay)], ['Working days in this range', P.workAll], [`Working days till ${asOf}`, P.workTill], ['Required in this range', hmc(P.reqAll)], [`Required till ${asOf}`, hmc(P.reqTill)], [`In office till ${asOf}`, hmc(P.wTill)], [`Surplus / Deficit till ${asOf}`, sgnC(P.diff)], ['Working days left', P.leftDays], ['Still needed in this range', hmc(P.need)], ['Needed per remaining working day', P.leftDays ? hmc(P.per) : '-']].forEach(([a, b]) => out.push([a, '', '', '', '', '', '', String(b), '']));
   const csv = '\ufeff' + out.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\r\n');
   const name = `Punch-data-${(st().initial || 'my').replace(/[^A-Za-z0-9]/g, '')}-${dkey(rg.start)}-to-${dkey(rg.end)}-${dlStamp()}.csv`;
   const b64 = btoa(unescape(encodeURIComponent(csv)));
@@ -1115,7 +1115,7 @@ async function punchPdf(rg) {
     const doc = new J.jsPDF({ unit: 'pt', format: 'a4' }), W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), FOOT = 84;
     doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.text(`Punch in / out - ${who}`, 36, 40);
     doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(90);
-    doc.text(`${rangeLabel(rg)}  ·  Required: ${hm(dailyMin()).replace(' 00m', '')} per working day  ·  surplus (+) / deficit (-) = worked minus required`, 36, 56, { maxWidth: W - 72 });
+    doc.text(`${rangeLabel(rg)}  ·  Required: ${hm(dailyMin()).replace(' 00m', '')} per working day  ·  surplus (+) / deficit (-) = in office minus required`, 36, 56, { maxWidth: W - 72 });
     doc.setTextColor(0);
     let x = 36; doc.setFontSize(8.5); [[[255, 255, 255], 'Working day'], [ALT, 'Working day (alternate row)'], [LEAVE, 'Leave'], [OFF, 'Holiday / weekend']].forEach(([f, l]) => { doc.setFillColor(...f); doc.setDrawColor(190); doc.rect(x, 65, 14, 9, 'FD'); doc.setTextColor(60); doc.text(l, x + 18, 72); x += 18 + doc.getTextWidth(l) + 16; }); doc.setTextColor(0);
     const L1 = v => String(v || '').replace(/[^\x20-\xFF\u2013\u2014\u00B7]/g, '').replace(/\s+/g, ' ').trim(); // PDF fonts: Latin only (no emoji)
@@ -1125,13 +1125,13 @@ async function punchPdf(rg) {
     const P = punchSummary(rows, sum), asOf = P.asOf ? fmtD(P.asOf) : '-';
     const sm = [['Required per working day', hm(P.perDay), 'Working days in this range', String(P.workAll)],
       ['Required in this range', hm(P.reqAll), `Working days till ${asOf}`, String(P.workTill)],
-      [`Required till ${asOf}`, hm(P.reqTill), `Worked till ${asOf}`, hm(P.wTill)],
+      [`Required till ${asOf}`, hm(P.reqTill), `In office till ${asOf}`, hm(P.wTill)],
       [`Surplus / Deficit till ${asOf}`, `${P.diff >= 0 ? '+' : '-'}${hm(Math.abs(P.diff))}`, 'Working days left', String(P.leftDays)],
       ['Still needed in this range', hm(P.need), 'Needed per remaining day', P.leftDays ? hm(P.per) : '-']];
     doc.autoTable({ startY: 82, margin: { left: 36, right: 36 }, body: sm, theme: 'grid', styles: { fontSize: Math.min(9, fs), cellPadding: compact ? 1.6 : 3, lineColor: [225, 228, 235], lineWidth: .4 },
       columnStyles: { 0: { fillColor: [241, 245, 249], textColor: 60 }, 1: { fontStyle: 'bold', halign: 'right' }, 2: { fillColor: [241, 245, 249], textColor: 60 }, 3: { fontStyle: 'bold', halign: 'right' } },
       didParseCell: h => { if (h.row.index === 3 && h.column.index === 1) h.cell.styles.textColor = P.diff >= 0 ? [21, 128, 61] : [185, 28, 28]; } });
-    doc.autoTable({ startY: doc.lastAutoTable.finalY + 8, margin: { left: 36, right: 36, bottom: FOOT + 8 }, head: [['Date', 'Status', 'Punch in', 'Punch out', 'Worked', 'Surplus / Deficit', 'Note']], body,
+    doc.autoTable({ startY: doc.lastAutoTable.finalY + 8, margin: { left: 36, right: 36, bottom: FOOT + 8 }, head: [['Date', 'Status', 'Punch in', 'Punch out', 'In office', 'Surplus / Deficit', 'Note']], body,
       styles: { fontSize: fs, cellPadding: compact ? 1.4 : Math.max(2, fs * .35), lineColor: [225, 228, 235], lineWidth: .4, overflow: 'linebreak' }, headStyles: { fillColor: BLUE, textColor: 255, fontStyle: 'bold' },
       columnStyles: { 0: { cellWidth: 70, fontStyle: 'bold' }, 1: { cellWidth: 72 }, 2: { cellWidth: 62 }, 3: { cellWidth: 62 }, 4: { cellWidth: 56 }, 5: { cellWidth: 70, fontStyle: 'bold', halign: 'right' } },
       didParseCell: h => { if (h.section !== 'body') return; const r = rows[h.row.index]; if (!r) { h.cell.styles.fontStyle = 'bold'; h.cell.styles.fillColor = [226, 232, 240]; return; }
@@ -1156,7 +1156,7 @@ async function punchPdf(rg) {
 }
 function exportCsv() {
   const sum = summarize(rep.start, rep.end);
-  const rows = [['Date', 'Day', 'Type', 'Reason', 'In-Out', 'Worked (h:mm)', 'Counted (h:mm)', 'Target (h:mm)', 'Note']];
+  const rows = [['Date', 'Day', 'Type', 'Reason', 'In-Out', 'In office (h:mm)', 'Counted (h:mm)', 'Target (h:mm)', 'Note']];
   sum.days.forEach(d => rows.push([d.key, DOW[d.date.getDay()], TYPE_LABEL[d.type], d.rec?.reason || '',
     d.rec && d.rec.in && d.rec.out ? `${ts12(d.rec.in)}-${ts12(d.rec.out)}` : '', hmc(d.worked), hmc(d.credit), hmc(d.target), d.rec?.note || '']));
   rows.push(['TOTAL', '', '', '', '', hmc(sum.worked), hmc(sum.credit), hmc(sum.target), '']);
@@ -1513,7 +1513,7 @@ function renderSettings() {
     <p class="muted small"><b>Your office time</b> above is only shown for your information (on Today: "Your time 11:00 AM – 7:00 PM").<br><b>All calculations</b> — Left, Hours, Balance, Surplus / Deficit — use the office rule: <b>${hm(dailyMin())} per working day</b> and the average of the period you choose (today, week, 10 days or month).</p>
     <div class="switch"><span><b>Warn me if I need more than ${hm(dailyMin())} today</b><br><span class="muted small">Shown on Today when the average needs extra time today</span></span><input type="checkbox" id="sNeed" ${s.needHint !== false ? 'checked' : ''}></div>
     <button class="btn sm ghost" data-act="copySch" style="color:var(--muted)">Copy ${DOW[weekStartDay()]} time to all days…</button>
-    <p class="muted small">Worked time is always counted from Punch In to Punch Out.</p>
+    <p class="muted small">Time in office is always counted from Punch In to Punch Out.</p>
   </div>
   <div class="card"><h3><span>Features ${ib('invig')}</span></h3>
     <div class="switch"><span><b>📚 Classes</b><br><span class="muted small">Class routine tab, class reminders, CR/ACR</span></span><input type="checkbox" id="sClassesOn" ${s.classesOn !== false ? 'checked' : ''}></div>
@@ -2661,7 +2661,7 @@ const N_MONTH_BASE = 8500;
 const monthWord = () => st().payMode === 'days' ? 'Pay period' : 'Month';
 function monthSummaryText(P) {
   const q = summarize(P.start, P.end), bal = q.credit - q.target, lv = q.counts.cl + q.counts.ml + q.counts.ol;
-  return { q, bal, l1: `${anyCounted() ? 'Counted' : 'Worked'} ${hm(q.credit)} of ${hm(q.target)} required · ${bal >= 0 ? 'Surplus +' : 'Deficit −'}${hm(Math.abs(bal))}`,
+  return { q, bal, l1: `${anyCounted() ? 'Counted' : 'In office'} ${hm(q.credit)} of ${hm(q.target)} required · ${bal >= 0 ? 'Surplus +' : 'Deficit −'}${hm(Math.abs(bal))}`,
     l2: `${q.counts.work} working days${lv ? ` · ${lv} day${lv === 1 ? '' : 's'} leave` : ''} · tap for the report or PDF` };
 }
 async function scheduleMonthSummary() {
@@ -2684,7 +2684,7 @@ function monthSummaryOpen(startKey) {
   closeModal(); go('history');
   openModal(`<h2>📊 ${monthWord()} summary</h2><div class="muted small">${rangeLabel(P)}</div>
     <div class="stats" style="margin-top:10px">
-      <div class="stat"><div class="v">${hm(t.q.credit)}</div><div class="k">${anyCounted() ? 'Counted' : 'Worked'}</div></div>
+      <div class="stat"><div class="v">${hm(t.q.credit)}</div><div class="k">${anyCounted() ? 'Counted' : 'In office'}</div></div>
       <div class="stat"><div class="v">${hm(t.q.target)}</div><div class="k">Required</div></div>
       <div class="stat"><div class="v ${t.bal >= 0 ? 'plus' : 'minus'}">${t.bal >= 0 ? '+' : '−'}${hm(Math.abs(t.bal))}</div><div class="k">${t.bal >= 0 ? 'Surplus' : 'Deficit'}</div></div>
       <div class="stat"><div class="v">${t.q.counts.work}</div><div class="k">Working days</div></div>
@@ -2789,6 +2789,8 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 31, ver: '1.1.28', date: '18 Dec 2026', items: [
+    '🏫 "Worked" is now "In office" everywhere: Day by day, Report, PDF and Excel/CSV.'] },
   { id: 30, ver: '1.1.27', date: '18 Dec 2026', items: [
     '▶ Punch In / ■ Punch Out right from the notification: "Office time" and "Forgot to punch in?" have a Punch In button, "Today\'s need complete" has Punch Out.',
     '📊 Month-end summary: the morning after the month (pay period) ends you get worked, required and surplus / deficit. Tap it for the report or a PDF. Turn it off in Settings → Notifications.'] },
@@ -2948,7 +2950,7 @@ const HELP = {
   twin: ['Average you need per day', 'Left box: your <b>10 days block</b> (or this week). Right box: <b>this month</b>.<br><br>The big number is how many hours you need <b>on average on each remaining working day</b> (today counts while you have not finished it) so that the period ends at exactly 6h × working days. Example: 15h left and 5 working days left → 3h a day.<br><br>"Surplus" / "deficit" so far = what you worked up to now minus what was needed up to now. When a period is already complete, the box shows ✓ and the extra hours.'],
   myHours: ['By your office hours', 'Shows how your worked time compares with <b>your own</b> office time for each weekday (Settings → Schedule, e.g. Sat 2:30 – 6:30 PM = 4h).<br><br>It is only for your information. The real office balance, Hours, Left and Surplus / Deficit always use the office rule of 6h per working day and the average of the chosen period.'],
   balToday: ['Balance till today', 'Compares what you have done with what was needed <b>up to today</b> (today\'s full target included) for this week, 10-day block or month.<br><b>Behind</b> = still owed so far, <b>Extra</b> = ahead. Below it: how much is still needed to finish the whole period and about how much per remaining working day.'],
-  balance: ['Balance', '<b>Extra / Still needed in this range</b> = worked − required for the whole selected range.<br>For the current range, <b>Balance as of (date)</b> compares only the days up to that date.'],
+  balance: ['Balance', '<b>Extra / Still needed in this range</b> = in office − required for the whole selected range.<br>For the current range, <b>Balance as of (date)</b> compares only the days up to that date.'],
   periods: ['Report period', '<b>Weekly</b> = current week (starts the day after your weekend). <b>Monthly</b> = 26 → 25. <b>26–05 / 06–15 / 16–25</b> = 10-day blocks. <b>Manual</b> = choose any dates. ‹ › moves to the previous / next period.'],
   countAll: ['Count off-days', 'By default only working days count: weekend, leave and holiday have no target and add no hours.<br>Turn on Weekend, Leave or Holiday separately to count that kind of day as a full working day (e.g. 6h) in both done and required hours.'],
   routine: ['My weekly routine', 'Your classes for each weekday. Tap ✎ Edit to change or delete a class, or <b>＋ Add class</b> to add one by hand.'],
@@ -3249,7 +3251,7 @@ const parentOf = sel => () => { const e = $(sel); return e ? e.parentElement : n
 const TOURS = [
   { id: 'home', icon: '⏱', title: 'Today', steps: [
     { sel: '#punchBtn', text: 'Tap <b>Punch In</b> when you reach office. Tap again to <b>Punch Out</b> when you leave.' },
-    { sel: '.ring-wrap', text: 'The timer shows how long you worked today. It keeps running even if the app is closed — also in the notification bar.' },
+    { sel: '.ring-wrap', text: 'The timer shows how long you have been in office today. It keeps running even if the app is closed — also in the notification bar.' },
     { sel: '#dlLeftBox', text: 'Inside the ring: the big number is time <b>done</b> today; <b>left</b> = how much more you need, <b>extra</b> = more than needed. The line below says when you will be complete.' },
     { sel: '#needHint', text: 'One line shows what is left for the period. Tap it to open and choose <b>Today, Week, 10 days or Month</b> — office counts 6h per working day; the timer follows the average you choose.' },
     { sel: '#stSel', text: 'On leave or holiday? Tap <b>🏢 Working ▾</b> and choose <b>Casual / Medical / Other Leave or Holiday</b>, then <b>Submit</b>. The number shows how many leaves are left this year.' },
@@ -3262,8 +3264,8 @@ const TOURS = [
     { sel: () => $('.cal .d:not(.out)'), text: 'Tap any day to <b>edit</b> punch times, mark leave/holiday or write a note.' },
     { sel: parentOf('[data-act=histPrev]'), text: 'Go to the <b>previous or next month</b> here.' },
     { sel: '[data-act=holidays]', text: 'Add the <b>holiday list</b> from the academic calendar — those days need no punch.' },
-    { sel: parentOf('[data-act=repKind]'), text: 'Choose <b>week, month, a block or your own range</b> to see worked hours and balance.' },
-    { sel: () => $('.stat'), text: 'Worked hours, hours needed and your balance (+ ahead / − behind) for that range.' },
+    { sel: parentOf('[data-act=repKind]'), text: 'Choose <b>week, month, a block or your own range</b> to see hours in office and balance.' },
+    { sel: () => $('.stat'), text: 'Hours in office, hours needed and your balance (+ ahead / − behind) for that range.' },
     { sel: '[data-act=exportCsv]', text: 'Export the report as a <b>CSV</b> file (opens in Excel).' }] },
   { id: 'classes', icon: '📚', title: 'Classes', steps: [
     { sel: '[data-act=uploadPdf]', text: 'Upload the <b>official routine PDF</b>. Your classes come automatically and you get alerts 5 & 2 min before each class.' },
