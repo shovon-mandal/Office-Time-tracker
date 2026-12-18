@@ -239,6 +239,21 @@ function needTodayMin(kind) {
   return { need: Math.max(0, targetMin(tk) + extra), deficit, kind, left };
 }
 // ONE place for "what is left in a period and how much per day" — used by Today, Balance, Report, Next day, widget
+// two boxes under the timer: average needed per working day for the 10-days block (or week) and for the month
+function twinBox(kind) {
+  const r = periodOf(kind), pl = aheadPlan(r), q = pl.q, tk = todayKey();
+  const title = kind === 'seg' ? `${segLabel()} block` : kind === 'week' ? 'This week' : (st().payMode === 'days' ? 'Pay period' : 'This month');
+  const sur = Math.round(q.creditToDate - q.targetToDate);
+  if (pl.need <= 0) return `<div class="tw ok"><div class="tw-h">${title}</div><div class="tw-v">✓ Complete</div><div class="tw-s">${hm(q.credit - q.target)} extra already</div></div>`;
+  if (!pl.days) return `<div class="tw bad"><div class="tw-h">${title}</div><div class="tw-v">${hm(pl.need)}</div><div class="tw-s">short · no working day left</div></div>`;
+  return `<div class="tw ${pl.avg <= dailyMin() ? 'ok' : 'warn'}"><div class="tw-h">${title}</div><div class="tw-v">${hm(pl.avg)}<small>/day</small></div>
+    <div class="tw-s">${pl.days} working day${pl.days === 1 ? '' : 's'} left</div>
+    <div class="tw-b ${sur >= 0 ? 'plus' : 'minus'}">${sur >= 0 ? 'Surplus +' : 'Deficit −'}${hm(Math.abs(sur))}</div></div>`;
+}
+function twinHTML() {
+  const a = hasBlocks() ? 'seg' : 'week';
+  return `<div class="tw-cap">Average you need per working day ${ib('twin')}</div><div class="tw-row">${twinBox(a)}${twinBox('month')}</div>`;
+}
 function aheadPlan(r) {
   const tk = todayKey(), q = summarize(r.start, r.end), n0 = q.target - q.credit, need = n0 < 1 ? 0 : n0;
   const fut = q.days.filter(d => d.key > tk && needsWork(d)).length;
@@ -618,6 +633,7 @@ function renderHome() {
         <div class="ringleft" id="dlLeftBox"><span id="dlLeftLbl"></span> <b id="dlLeft"></b></div></div>
     </div>
     <div class="muted small" id="finishAt" style="margin:-4px 0 10px"></div><div class="small" id="myTime"></div>
+    <div class="twin" id="twin"></div>
 
     ${status !== 'work' && !rec.present && !S.active && !rec.in ? `<div class="banner" style="text-align:center;margin:0">${{ holiday: '🎉', cl: '🏖', ml: '🩺', weekend: '😊' }[status] || ''} <b>${TYPE_LABEL[status]}${reasonOf(k) ? ' — ' + esc(reasonOf(k)) : ''}</b><br><span class="small">No punch needed today.</span></div>
       <button class="btn block" style="margin-top:8px" data-act="present">🏢 Present / office today anyway</button>` : `
@@ -732,6 +748,7 @@ function tick(full) {
   // progress (refresh every 30s or on full render)
   if (full || !tick._p || Date.now() - tick._p > 30000) {
     tick._p = Date.now();
+    const tw = $('#twin'); if (tw) tw.innerHTML = twinHTML();
     const wk = weekOf(now), cy = cycleOf(now), sg = segOf(now);
     const sw = summarize(wk.start, wk.end), sc = summarize(cy.start, cy.end), ssg = summarize(sg.start, sg.end);
     const todayNeed = Math.max(0, tgt - w);
@@ -2695,6 +2712,7 @@ const CHANGELOG = [
     '🕐 Downloads and reports show only the first punch in and the last punch out of each day. Extra punch outs are shown only on that same day (Today).',
     '🗓 Every PDF says "Generated on <date> at <time>" at the bottom.',
     '📋 Days → Day by day shows the same as the PDF: In / Out time, worked and surplus (+) / deficit (−), with a total. "Required: 6h per working day" is written once on top.',
+    '🎯 Two boxes under the timer: average hours you need per working day for the 10 days block and for this month, with surplus / deficit so far.',
     '🕘 "By your office hours" card is cleaner: three boxes on top, the per-day list in a table with a small bar for each day.',
     '📊 Punch-data PDF / CSV now has a summary: required per day, working days in the range and till today, required till today, worked till today, surplus / deficit, still needed and per-day need.',
     '🕘 Your own office time (Settings → Schedule) is shown only for information — e.g. "Your time 11:00 AM – 7:00 PM". Every calculation uses the office rule of 6h per working day and the average of the chosen period.'] },
@@ -2835,6 +2853,7 @@ const HELP = {
   holidays: ['Holiday list', 'Add holidays once (e.g. from the academic calendar). Those days automatically become holidays: no punch needed, no class reminders.<br><br>Add one date or a range (Semester break), or paste many lines at once like <i>16 Dec 2026 Govt holiday</i>.'],
   dayByDay: ['Day by day', 'Every day of the selected period with punch in–out time, leave/holiday and hours. Tap a row to edit that day. <b>CSV</b> exports the table (opens in Excel/Sheets).'],
   invig: ['Exam duty (invigilation)', 'Turn on to get a <b>Duty</b> tab. Upload the invigilator list (Excel or PDF) — and the faculty list if it is separate. You see your duties (date, time, room, Chief Invigilator, who is with you), can search by date, room or teacher, see the CI list, add your duties to the calendar and get reminders at 9 PM the evening before, and 1 hour, 15 minutes and 1 minute before.'],
+  twin: ['Average you need per day', 'Left box: your <b>10 days block</b> (or this week). Right box: <b>this month</b>.<br><br>The big number is how many hours you need <b>on average on each remaining working day</b> (today counts while you have not finished it) so that the period ends at exactly 6h × working days. Example: 15h left and 5 working days left → 3h a day.<br><br>"Surplus" / "deficit" so far = what you worked up to now minus what was needed up to now. When a period is already complete, the box shows ✓ and the extra hours.'],
   myHours: ['By your office hours', 'Shows how your worked time compares with <b>your own</b> office time for each weekday (Settings → Schedule, e.g. Sat 2:30 – 6:30 PM = 4h).<br><br>It is only for your information. The real office balance, Hours, Left and Surplus / Deficit always use the office rule of 6h per working day and the average of the chosen period.'],
   balToday: ['Balance till today', 'Compares what you have done with what was needed <b>up to today</b> (today\'s full target included) for this week, 10-day block or month.<br><b>Behind</b> = still owed so far, <b>Extra</b> = ahead. Below it: how much is still needed to finish the whole period and about how much per remaining working day.'],
   balance: ['Balance', '<b>Extra / Still needed in this range</b> = worked − required for the whole selected range.<br>For the current range, <b>Balance as of (date)</b> compares only the days up to that date.'],
