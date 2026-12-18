@@ -975,11 +975,17 @@ function reportHTML() {
       <tr class="tot"><td><b>Total</b></td><td></td><td class="r"><b>${hm(wk)}</b><br><span class="muted small">of ${hm(rq)}</span></td><td class="r"><b class="${tot >= 0 ? 'plus' : 'minus'}">${sgn(tot)}</b></td></tr>
       </tbody></table>`; })()}
   </div>
-    ${(() => { const rows = sum.days.filter(d => d.key <= tk && (d.worked > 0 || (d.type === 'work' && schedMin(pkey(d.key).getDay())))).map(d => { const g = schedMin(pkey(d.key).getDay()), df = d.worked - (g || 0);
-        return `<div class="row between small" style="padding:3px 0;border-bottom:1px solid var(--line)"><span>${DOW[pkey(d.key).getDay()]} ${fmtD(pkey(d.key))}</span><span>${g ? `your time ${hm(g)} · ` : ''}worked <b>${hm(d.worked)}</b>${g ? ` <span style="color:var(${df >= 0 ? '--ok' : '--warn'})">(${df >= 0 ? '+' : '−'}${hm(Math.abs(df))})</span>` : ''}</span></div>`; }).join('');
-      const ds = sum.days.filter(d => d.key <= tk), gT = ds.reduce((a, d) => a + (d.type === 'work' ? (schedMin(pkey(d.key).getDay()) || 0) : 0), 0), wT = ds.reduce((a, d) => a + d.worked, 0), dT = wT - gT;
-      return rows ? `<div class="card"><h3><span>🕘 By your office hours</span><span class="sub">up to ${asOf}</span></h3><div style="text-align:left"><div style="font-size:15px;margin-top:4px">Your time <b>${hm(gT)}</b> · worked <b>${hm(wT)}</b> · <b style="color:var(${dT >= 0 ? '--ok' : '--warn'})">${dT >= 0 ? '+' : '−'}${hm(Math.abs(dT))}</b></div>
-        <details open style="margin-top:6px"><summary class="small">Per day</summary><div style="margin-top:6px">${rows}</div></details></div></div>` : ''; })()}
+    ${(() => { const ds = sum.days.filter(d => d.key <= tk && (d.worked > 0 || (d.type === 'work' && schedMin(pkey(d.key).getDay()))));
+      if (!ds.length) return '';
+      const gT = ds.reduce((a, d) => a + (d.type === 'work' ? (schedMin(pkey(d.key).getDay()) || 0) : 0), 0), wT = ds.reduce((a, d) => a + d.worked, 0), dT = wT - gT;
+      const rows = ds.map(d => { const dt = pkey(d.key), g = d.type === 'work' ? schedMin(dt.getDay()) || 0 : 0, df = d.worked - g, pct = g ? Math.min(100, Math.round(d.worked / g * 100)) : 100;
+        return `<tr><td><b>${DOW[dt.getDay()]} ${fmtD(dt)}</b>${d.type !== 'work' ? `<div><span class="pill ${d.type}">${TYPE_LABEL[d.type]}</span></div>` : ''}<div class="ohbar"><i class="${df >= 0 ? 'ok' : 'low'}" style="width:${pct}%"></i></div></td>
+          <td class="r muted">${g ? hm(g) : '—'}</td><td class="r"><b>${hm(d.worked)}</b></td><td class="r"><b class="${df >= 0 ? 'plus' : 'minus'}">${sgn(df)}</b></td></tr>`; }).join('');
+      return `<div class="card ohcard"><h3><span>🕘 Your office hours ${ib('myHours')}</span><span class="sub">till ${asOf}</span></h3>
+        <div class="muted small" style="margin:-4px 0 10px">Compared with the office time <b>you</b> set for each weekday (Settings → Schedule). For your information only — the office balance above uses ${hm(dailyMin()).replace(' 00m', '')} per working day.</div>
+        <div class="stats"><div class="stat"><div class="v">${hm(gT)}</div><div class="k">Your time</div></div><div class="stat"><div class="v">${hm(wT)}</div><div class="k">Worked</div></div><div class="stat"><div class="v ${dT >= 0 ? 'plus' : 'minus'}">${sgn(dT)}</div><div class="k">${dT >= 0 ? 'Above your time' : 'Below your time'}</div></div></div>
+        <details class="morebox" style="margin-top:6px"><summary>Per day (${ds.length} days)</summary>
+          <table class="t dbd oh" style="margin-top:6px"><thead><tr><th>Date</th><th class="r">Your time</th><th class="r">Worked</th><th class="r">+ / −</th></tr></thead><tbody>${rows}</tbody></table></details></div>`; })()}
 `;
   return html;
 }
@@ -2689,6 +2695,7 @@ const CHANGELOG = [
     '🕐 Downloads and reports show only the first punch in and the last punch out of each day. Extra punch outs are shown only on that same day (Today).',
     '🗓 Every PDF says "Generated on <date> at <time>" at the bottom.',
     '📋 Days → Day by day shows the same as the PDF: In / Out time, worked and surplus (+) / deficit (−), with a total. "Required: 6h per working day" is written once on top.',
+    '🕘 "By your office hours" card is cleaner: three boxes on top, the per-day list in a table with a small bar for each day.',
     '📊 Punch-data PDF / CSV now has a summary: required per day, working days in the range and till today, required till today, worked till today, surplus / deficit, still needed and per-day need.',
     '🕘 Your own office time (Settings → Schedule) is shown only for information — e.g. "Your time 11:00 AM – 7:00 PM". Every calculation uses the office rule of 6h per working day and the average of the chosen period.'] },
   { id: 27, ver: '1.1.15', date: '18 Dec 2026', items: [
@@ -2828,6 +2835,7 @@ const HELP = {
   holidays: ['Holiday list', 'Add holidays once (e.g. from the academic calendar). Those days automatically become holidays: no punch needed, no class reminders.<br><br>Add one date or a range (Semester break), or paste many lines at once like <i>16 Dec 2026 Govt holiday</i>.'],
   dayByDay: ['Day by day', 'Every day of the selected period with punch in–out time, leave/holiday and hours. Tap a row to edit that day. <b>CSV</b> exports the table (opens in Excel/Sheets).'],
   invig: ['Exam duty (invigilation)', 'Turn on to get a <b>Duty</b> tab. Upload the invigilator list (Excel or PDF) — and the faculty list if it is separate. You see your duties (date, time, room, Chief Invigilator, who is with you), can search by date, room or teacher, see the CI list, add your duties to the calendar and get reminders at 9 PM the evening before, and 1 hour, 15 minutes and 1 minute before.'],
+  myHours: ['By your office hours', 'Shows how your worked time compares with <b>your own</b> office time for each weekday (Settings → Schedule, e.g. Sat 2:30 – 6:30 PM = 4h).<br><br>It is only for your information. The real office balance, Hours, Left and Surplus / Deficit always use the office rule of 6h per working day and the average of the chosen period.'],
   balToday: ['Balance till today', 'Compares what you have done with what was needed <b>up to today</b> (today\'s full target included) for this week, 10-day block or month.<br><b>Behind</b> = still owed so far, <b>Extra</b> = ahead. Below it: how much is still needed to finish the whole period and about how much per remaining working day.'],
   balance: ['Balance', '<b>Extra / Still needed in this range</b> = worked − required for the whole selected range.<br>For the current range, <b>Balance as of (date)</b> compares only the days up to that date.'],
   periods: ['Report period', '<b>Weekly</b> = current week (starts the day after your weekend). <b>Monthly</b> = 26 → 25. <b>26–05 / 06–15 / 16–25</b> = 10-day blocks. <b>Manual</b> = choose any dates. ‹ › moves to the previous / next period.'],

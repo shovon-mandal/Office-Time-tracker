@@ -408,3 +408,11 @@ html[data-fs=l] #app, html[data-fs=l] #modal { zoom: 1.12; }
 .t.dbd td:first-child { white-space: normal; max-width: 120px; }
 .t.dbd td, .t.dbd th { padding: 7px 3px; font-size: 12.5px; }
 .t.dbd td:nth-child(2) { padding-left: 6px; }
+.t.oh td { vertical-align: middle; }
+.ohbar { height: 4px; border-radius: 4px; background: var(--line); margin-top: 5px; width: 92px; overflow: hidden; }
+.ohbar i { display: block; height: 100%; border-radius: 4px; }
+.ohbar i.ok { background: var(--ok); } .ohbar i.low { background: var(--warn); }
+.ohcard .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ohcard .stats .stat { min-width: 0; padding: 10px 8px; }
+.ohcard .stats .v { font-size: clamp(15px, 4.2vw, 19px); }
+.ohcard .stats .k { font-size: 11.5px; }
