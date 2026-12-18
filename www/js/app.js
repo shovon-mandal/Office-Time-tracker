@@ -963,16 +963,16 @@ function reportHTML() {
   </div>
   <div class="card">
     <h3><span>📋 Day by day ${ib('dayByDay')}</span><button class="btn sm" data-act="punchDl">⬇ Download</button></h3>
-    <div class="muted small" style="margin:-4px 0 8px">Same as the PDF: punch in, punch out, worked, required (office ${hm(dailyMin())}/day) and surplus (+) / deficit (−). Tap a day to edit.</div>
+    <div class="reqline">Required: <b>${hm(dailyMin()).replace(' 00m', '')} per working day</b> · <span class="plus">+ more</span> / <span class="minus">− less</span> than that</div>
     ${(() => { const { rows } = punchRows({ start: rep.start, end: rep.end }), tot = rows.reduce((a, x) => a + (x.sur || 0), 0), wk = rows.reduce((a, x) => a + x.worked, 0), rq = rows.reduce((a, x) => a + x.target, 0);
-      return `<table class="t dbd"><thead><tr><th>Date</th><th>In / Out</th><th class="r">Worked<br><span class="muted">Required</span></th><th class="r">+ / −</th></tr></thead><tbody>
+      return `<table class="t dbd"><thead><tr><th>Date</th><th>In / Out</th><th class="r">Worked</th><th class="r">+ / −</th></tr></thead><tbody>
       ${rows.map(x => { const rec = S.days[x.key] || {}, ph = rec.photos && rec.photos.length;
         return `<tr data-act="editDay" data-k="${x.key}" class="${['cl', 'ml', 'ol'].includes(x.type) ? 'lv' : ['holiday', 'weekend'].includes(x.type) ? 'off' : ''}">
         <td><b>${DOW[x.date.getDay()]} ${fmtD(x.date)}</b>${ph ? ' 📎' : ''}${x.type !== 'work' ? `<div><span class="pill ${x.type}">${TYPE_LABEL[x.type]}</span></div>` : ''}${x.note ? `<div class="muted small">${esc(x.note)}</div>` : ''}</td>
-        <td>${x.in ? `${x.in}<br>${x.out || '—'}` : '<span class="muted">—</span>'}</td>
-        <td class="r">${x.worked ? `<b>${hm(x.worked)}</b>` : '—'}<br><span class="muted">${x.target ? hm(x.target) : '—'}</span></td>
+        <td>${x.in ? `<span class="io">In</span> ${x.in}<br><span class="io">Out</span> ${x.out || '—'}` : '<span class="muted">—</span>'}</td>
+        <td class="r">${x.worked ? `<b>${hm(x.worked)}</b>` : '—'}</td>
         <td class="r"><b class="${x.sur == null ? 'muted' : x.sur >= 0 ? 'plus' : 'minus'}">${x.sur == null ? '—' : sgn(x.sur)}</b></td></tr>`; }).join('')}
-      <tr class="tot"><td><b>Total</b></td><td></td><td class="r"><b>${hm(wk)}</b><br><span class="muted">${hm(rq)}</span></td><td class="r"><b class="${tot >= 0 ? 'plus' : 'minus'}">${sgn(tot)}</b></td></tr>
+      <tr class="tot"><td><b>Total</b></td><td></td><td class="r"><b>${hm(wk)}</b><br><span class="muted small">of ${hm(rq)}</span></td><td class="r"><b class="${tot >= 0 ? 'plus' : 'minus'}">${sgn(tot)}</b></td></tr>
       </tbody></table>`; })()}
   </div>
     ${(() => { const rows = sum.days.filter(d => d.key <= tk && (d.worked > 0 || (d.type === 'work' && schedMin(pkey(d.key).getDay())))).map(d => { const g = schedMin(pkey(d.key).getDay()), df = d.worked - (g || 0);
@@ -1053,19 +1053,19 @@ async function punchPdf(rg) {
     const doc = new J.jsPDF({ unit: 'pt', format: 'a4' }), W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), FOOT = 84;
     doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.text(`Punch in / out - ${who}`, 36, 40);
     doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(90);
-    doc.text(`${rangeLabel(rg)}  ·  worked ${hm(sum.worked)}  ·  required ${hm(sum.target)}  ·  surplus / deficit so far ${bal >= 0 ? '+' : '-'}${hm(Math.abs(bal))}`, 36, 56, { maxWidth: W - 72 });
+    doc.text(`${rangeLabel(rg)}  ·  Required: ${hm(dailyMin()).replace(' 00m', '')} per working day (${hm(sum.target)} in total)  ·  worked ${hm(sum.worked)}  ·  surplus / deficit so far ${bal >= 0 ? '+' : '-'}${hm(Math.abs(bal))}`, 36, 56, { maxWidth: W - 72 });
     doc.setTextColor(0);
     let x = 36; doc.setFontSize(8.5); [[[255, 255, 255], 'Working day'], [ALT, 'Working day (alternate row)'], [LEAVE, 'Leave'], [OFF, 'Holiday / weekend']].forEach(([f, l]) => { doc.setFillColor(...f); doc.setDrawColor(190); doc.rect(x, 65, 14, 9, 'FD'); doc.setTextColor(60); doc.text(l, x + 18, 72); x += 18 + doc.getTextWidth(l) + 16; }); doc.setTextColor(0);
     const L1 = v => String(v || '').replace(/[^\x20-\xFF\u2013\u2014\u00B7]/g, '').replace(/\s+/g, ' ').trim(); // PDF fonts: Latin only (no emoji)
     const sg = m => m == null ? '-' : `${m >= 0 ? '+' : '-'}${hm(Math.abs(m))}`;
-    const body = rows.map(r => [`${DOW[r.date.getDay()]} ${fmtD(r.date)}`, L1(TYPE_LABEL[r.type]), r.in || '-', r.out || '-', r.worked ? hm(r.worked) : '-', r.target ? hm(r.target) : '-', sg(r.sur), L1(r.note)]);
-    body.push(['Total', '', '', '', hm(sum.worked), hm(sum.target), sg(bal), '']);
-    doc.autoTable({ startY: 82, margin: { left: 36, right: 36, bottom: FOOT + 8 }, head: [['Date', 'Status', 'Punch in', 'Punch out', 'Worked', `Required (${hm(dailyMin()).replace(' 00m', '')}/day)`, 'Surplus / Deficit', 'Note']], body,
+    const body = rows.map(r => [`${DOW[r.date.getDay()]} ${fmtD(r.date)}`, L1(TYPE_LABEL[r.type]), r.in || '-', r.out || '-', r.worked ? hm(r.worked) : '-', sg(r.sur), L1(r.note)]);
+    body.push(['Total', '', '', '', hm(sum.worked), sg(bal), '']);
+    doc.autoTable({ startY: 82, margin: { left: 36, right: 36, bottom: FOOT + 8 }, head: [['Date', 'Status', 'Punch in', 'Punch out', 'Worked', 'Surplus / Deficit', 'Note']], body,
       styles: { fontSize: fs, cellPadding: compact ? 1.4 : Math.max(2, fs * .35), lineColor: [225, 228, 235], lineWidth: .4, overflow: 'linebreak' }, headStyles: { fillColor: BLUE, textColor: 255, fontStyle: 'bold' },
-      columnStyles: { 0: { cellWidth: 66, fontStyle: 'bold' }, 1: { cellWidth: 66 }, 2: { cellWidth: 58 }, 3: { cellWidth: 58 }, 4: { cellWidth: 52 }, 5: { cellWidth: 52 }, 6: { cellWidth: 62, fontStyle: 'bold', halign: 'right' } },
+      columnStyles: { 0: { cellWidth: 70, fontStyle: 'bold' }, 1: { cellWidth: 72 }, 2: { cellWidth: 62 }, 3: { cellWidth: 62 }, 4: { cellWidth: 56 }, 5: { cellWidth: 70, fontStyle: 'bold', halign: 'right' } },
       didParseCell: h => { if (h.section !== 'body') return; const r = rows[h.row.index]; if (!r) { h.cell.styles.fontStyle = 'bold'; h.cell.styles.fillColor = [226, 232, 240]; return; }
         h.cell.styles.fillColor = ['cl', 'ml', 'ol'].includes(r.type) ? LEAVE : ['holiday', 'weekend'].includes(r.type) ? OFF : (h.row.index % 2 ? ALT : [255, 255, 255]);
-        if (h.column.index === 6 && r.sur != null) h.cell.styles.textColor = r.sur >= 0 ? [21, 128, 61] : [185, 28, 28]; } });
+        if (h.column.index === 5 && r.sur != null) h.cell.styles.textColor = r.sur >= 0 ? [21, 128, 61] : [185, 28, 28]; } });
     const y0 = H - FOOT, mc = q.getModuleCount(), size = 60, cell = size / mc;
     doc.setPage(1); doc.setDrawColor(210); doc.setLineWidth(.6); doc.line(36, y0, W - 36, y0);
     doc.setTextColor(60); doc.setFontSize(9); doc.text(stamp, 36, y0 + 16);
@@ -2668,7 +2668,7 @@ const CHANGELOG = [
     '⬇ Download punch data (Days → Report or Day by day): today, this week, 10 days block, this month, the report range or any dates — as a one-page PDF or Excel/CSV, with a Surplus / Deficit column (+ more than required, − less).',
     '🕐 Downloads and reports show only the first punch in and the last punch out of each day. Extra punch outs are shown only on that same day (Today).',
     '🗓 Every PDF says "Generated on <date> at <time>" at the bottom.',
-    '📋 Days → Day by day shows the same as the PDF: punch in / out, worked, required (office 6h a day) and surplus (+) / deficit (−), with a total.'] },
+    '📋 Days → Day by day shows the same as the PDF: In / Out time, worked and surplus (+) / deficit (−), with a total. "Required: 6h per working day" is written once on top.'] },
   { id: 27, ver: '1.1.15', date: '18 Dec 2026', items: [
     '📎 Leave evidence: write what the photo is (default "Leave form"); after upload it shows "1 photo uploaded" — Details opens the rest.',
     '🧹 Cleaner screens: Days has one Report (the extra "This month" card is gone — same numbers are in Report → Monthly); report extra numbers are under "More numbers".',

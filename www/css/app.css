@@ -400,3 +400,11 @@ html[data-fs=l] #app, html[data-fs=l] #modal { zoom: 1.12; }
 .t.dbd tr.tot td { border-top: 2px solid var(--line); background: color-mix(in srgb, var(--primary) 8%, transparent); }
 .t.dbd b.plus { color: var(--ok); } .t.dbd b.minus { color: var(--bad, #ef4444); }
 .t.dbd .pill { font-size: 10.5px; padding: 1px 6px; }
+.reqline { font-size: 13px; color: var(--muted); margin: -4px 0 8px; padding: 7px 10px; border-radius: 10px; background: color-mix(in srgb, var(--primary) 8%, transparent); }
+.reqline b { color: var(--text); } .reqline .plus { color: var(--ok); font-weight: 700; } .reqline .minus { color: var(--bad, #ef4444); font-weight: 700; }
+.t.dbd .io { display: inline-block; min-width: 26px; font-size: 10px; font-weight: 700; letter-spacing: .3px; color: var(--muted); text-transform: uppercase; }
+.t.dbd { width: 100%; }
+.t.dbd td:not(:first-child), .t.dbd th:not(:first-child) { white-space: nowrap; }
+.t.dbd td:first-child { white-space: normal; max-width: 120px; }
+.t.dbd td, .t.dbd th { padding: 7px 3px; font-size: 12.5px; }
+.t.dbd td:nth-child(2) { padding-left: 6px; }
