@@ -859,7 +859,7 @@ function editDay(k) {
     <label class="lbl">Reason / Holiday name</label><input id="edReason" value="${esc(reason)}" placeholder="optional">
     <div class="grid2"><div><label class="lbl">Punch in</label><input type="time" id="edIn" value="${vIn}"></div>
     <div><label class="lbl">Punch out ${isActive ? '(running)' : ''}</label><input type="time" id="edOut" value="${vOut}" ${isActive ? 'disabled' : ''}></div></div>
-    ${outHistoryHTML(r)}
+    ${k === todayKey() ? outHistoryHTML(r) : ''}
     <label class="lbl">Target for this day (h:mm) — leave empty for default ${hm(weekdayTarget(d.getDay()))}</label><input ${DUR_ATTR} id="edTarget" value="${vTarget}" placeholder="${(weekdayTarget(d.getDay()) / 60).toFixed(2).replace(/\.?0+$/, '')}">
     ${vIn || vOut ? '<button class="btn sm" id="edClear" style="margin-top:8px">Clear time</button>' : ''}
     <label class="lbl">Note</label><textarea id="edNote">${esc(note)}</textarea>
@@ -956,12 +956,13 @@ function reportHTML() {
     ${(() => { if (!ongoing) return ''; const pl = aheadPlan(rep), needAll = pl.need;
       return needAll <= 0 ? `<div class="stat" style="margin-bottom:8px">✅ This range is already complete (+${hm(sum.credit - sum.target)}).</div>`
         : `<div class="stat" style="margin-bottom:8px;text-align:left"><div class="k">Still to do in this range</div><div style="font-size:15px;margin-top:4px">${pl.days ? `${daysWord(pl)} left · ` : ''}<b>${hm(needAll)}</b> needed</div>${pl.days ? `<div style="font-size:15px">➜ Average <b>${hm(pl.avg)}</b> per day${pl.avg > 14 * 60 ? ' (more than one day can hold)' : ''}</div>` : '<div class="small muted">No working day left in this range.</div>'}<div class="small muted" style="margin-top:2px">Office counts ${hm(dailyMin())}/day</div></div>`; })()}
+    <button class="btn block" data-act="punchDl" style="margin-bottom:10px">⬇ Download punch in / out data</button>
     <div class="muted small" style="margin:-4px 0 8px">${ib('balance')} How balance is calculated</div>
     ${future ? '<div class="muted small" style="margin-bottom:6px">This range is in the future.</div>' : ''}
     ${progressHTML('Progress', '', sum.credit, sum.target, ongoing ? { toDate: sum.targetToDate } : {})}
   </div>
   <div class="card">
-    <h3><span>📋 Day by day ${ib('dayByDay')}</span><button class="btn sm" data-act="exportCsv">⇩ CSV</button></h3>
+    <h3><span>📋 Day by day ${ib('dayByDay')}</span><button class="btn sm" data-act="punchDl">⬇ Download</button></h3>
     <table class="t"><thead><tr><th>Date</th><th>Time</th><th class="r">Hours</th></tr></thead><tbody>
     ${sum.days.map(d => {
     const ses = d.rec && d.rec.in ? `${ts12(d.rec.in)}–${d.rec.out ? ts12(d.rec.out) : (S.active && d.key === dkey(new Date(S.active.in)) ? 'running' : '?')}` : '';
@@ -985,6 +986,94 @@ function attachReport() {
   if (f) { const upd = () => { if (f.value && t.value && f.value <= t.value) { rep.start = pkey(f.value); rep.end = pkey(t.value); renderReport(); } }; f.onchange = upd; t.onchange = upd; }
 }
 function renderReport() { const y = scrollY; renderHistory(); window.scrollTo(0, y); }
+// ---- Download punch data: first punch in + last punch out per day (never the extra punch outs) ----
+let pdlPick = { r: 'month', fmt: 'pdf' };
+function punchDlRange(key) {
+  const n = new Date(), d0 = new Date(n.getFullYear(), n.getMonth(), n.getDate());
+  if (key === 'today') return { start: d0, end: d0 };
+  if (key === 'seg') return segOf(n);
+  if (key === 'week') return weekOf(n);
+  if (key === 'report') return { start: rep.start, end: rep.end };
+  if (key === 'custom') { const a = pkey(pdlPick.from || dkey(d0)), b = pkey(pdlPick.to || dkey(d0)); return a <= b ? { start: a, end: b } : { start: b, end: a }; }
+  return cycleOf(n);
+}
+function punchDlModal() {
+  const opts = [['today', 'Today (1 day)'], ['week', 'This week'], ...(hasBlocks() ? [['seg', `This ${segLabel()} block`]] : []), ['month', st().payMode === 'days' ? 'This pay period' : 'This month'], ['report', `Report range (${rangeLabel(rep)})`], ['custom', 'Choose dates']];
+  if (!opts.some(o => o[0] === pdlPick.r)) pdlPick.r = 'month';
+  const r = punchDlRange(pdlPick.r);
+  const draw = () => {
+    openModal(`<h2>⬇ Download punch data</h2><div class="muted small">For each day: <b>first punch in</b> and <b>last punch out</b>, worked hours, status and note.</div>
+      <label class="lbl" style="margin-top:12px">Which days?</label>
+      <div class="chips">${opts.map(([k2, l]) => `<button class="chip sm ${pdlPick.r === k2 ? 'on' : ''}" data-pr="${k2}">${esc(l)}</button>`).join('')}</div>
+      ${pdlPick.r === 'custom' ? `<div class="grid2" style="margin-top:8px"><input type="date" id="pdFrom" value="${pdlPick.from || dkey(r.start)}"><input type="date" id="pdTo" value="${pdlPick.to || dkey(r.end)}"></div>` : ''}
+      <div class="stat" style="margin-top:10px;text-align:left"><div class="k">Range</div><div style="font-size:15px;margin-top:2px"><b>${rangeLabel(punchDlRange(pdlPick.r))}</b></div></div>
+      <label class="lbl" style="margin-top:12px">File type</label>
+      <div class="chips"><button class="chip sm ${pdlPick.fmt === 'pdf' ? 'on' : ''}" data-pf="pdf">📄 PDF (to print / share)</button><button class="chip sm ${pdlPick.fmt === 'csv' ? 'on' : ''}" data-pf="csv">📊 Excel / CSV</button></div>
+      <div class="grid2" style="margin-top:14px"><button class="btn" id="pdNo">Cancel</button><button class="btn primary" id="pdGo">${pdlPick.fmt === 'pdf' ? 'Make PDF' : '⬇ Download'}</button></div>`);
+    $$('#sheet [data-pr]').forEach(b => b.onclick = () => { pdlPick.r = b.dataset.pr; draw(); });
+    $$('#sheet [data-pf]').forEach(b => b.onclick = () => { pdlPick.fmt = b.dataset.pf; draw(); });
+    ['pdFrom', 'pdTo'].forEach(id => { const e = $('#' + id); if (e) e.onchange = () => { pdlPick[id === 'pdFrom' ? 'from' : 'to'] = e.value; draw(); }; });
+    $('#pdNo').onclick = closeModal;
+    $('#pdGo').onclick = () => { const rg = punchDlRange(pdlPick.r); closeModal(); pdlPick.fmt === 'pdf' ? punchPdf(rg) : punchCsv(rg); };
+  };
+  draw();
+}
+function punchRows(rg) {
+  const sum = summarize(rg.start, rg.end);
+  return { sum, rows: sum.days.map(d => { const r = d.rec || {}, live = S.active && d.key === dkey(new Date(S.active.in));
+    return { key: d.key, date: d.date, type: d.type, in: r.in ? ts12(r.in) : '', out: r.out && !live ? ts12(r.out) : live ? 'running' : '', worked: d.worked, target: d.target, note: [reasonOf(d.key), r.note].filter(Boolean).join(' · ') }; }) };
+}
+async function punchCsv(rg) {
+  const { sum, rows } = punchRows(rg);
+  const out = [['Date', 'Day', 'Status', 'First punch in', 'Last punch out', 'Worked (h:mm)', 'Required (h:mm)', 'Note']];
+  rows.forEach(x => out.push([x.key, DOWL[x.date.getDay()], TYPE_LABEL[x.type], x.in, x.out, x.worked ? hmc(x.worked) : '', x.target ? hmc(x.target) : '', x.note]));
+  out.push(['TOTAL', '', '', '', '', hmc(sum.worked), hmc(sum.target), '']);
+  const csv = '\ufeff' + out.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+  const name = `Punch-data-${(st().initial || 'my').replace(/[^A-Za-z0-9]/g, '')}-${dkey(rg.start)}-to-${dkey(rg.end)}-${dlStamp()}.csv`;
+  const b64 = btoa(unescape(encodeURIComponent(csv)));
+  if (isNative && NT && NT.saveToDownloads) { try { const r = await NT.saveToDownloads({ name, data: b64, mime: 'text/csv' }); return toast(`⬇ Saved: ${r.where}`, 4500); } catch { } }
+  shareBinary(name, b64, 'text/csv');
+}
+async function punchPdf(rg) {
+  toast('Making PDF…');
+  let J; try { J = await loadPdfMaker(); } catch (e) { return toast(e.message || 'PDF error'); }
+  const { sum, rows } = punchRows(rg), who = `${st().name || ''}${st().initial ? ' (' + st().initial + ')' : ''}`.trim();
+  const nowD = new Date(), stamp = `Made on ${fmtDL(nowD)} at ${ts12(nowD.getTime())}`;
+  const q = window.qrcode(0, 'M'); q.addData(`https://github.com/${REPO}/releases/latest/download/FacultyDay.apk`); q.make();
+  const ALT = [244, 246, 250], OFF = [236, 253, 245], LEAVE = [254, 243, 199], BLUE = [37, 99, 235];
+  const bal = sum.credit - sum.target;
+  const build = (fs, compact) => {
+    const doc = new J.jsPDF({ unit: 'pt', format: 'a4' }), W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), FOOT = 84;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.text(`Punch in / out - ${who}`, 36, 40);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(90);
+    doc.text(`${rangeLabel(rg)}  ·  first punch in and last punch out of each day  ·  worked ${hm(sum.worked)}  ·  required ${hm(sum.target)}  ·  ${bal >= 0 ? 'extra' : 'short'} ${hm(Math.abs(bal))}`, 36, 56, { maxWidth: W - 72 });
+    doc.setTextColor(0);
+    let x = 36; doc.setFontSize(8.5); [[[255, 255, 255], 'Working day'], [ALT, 'Working day (alternate row)'], [LEAVE, 'Leave'], [OFF, 'Holiday / weekend']].forEach(([f, l]) => { doc.setFillColor(...f); doc.setDrawColor(190); doc.rect(x, 65, 14, 9, 'FD'); doc.setTextColor(60); doc.text(l, x + 18, 72); x += 18 + doc.getTextWidth(l) + 16; }); doc.setTextColor(0);
+    const L1 = v => String(v || '').replace(/[^\x20-\xFF\u2013\u2014\u00B7]/g, '').replace(/\s+/g, ' ').trim(); // PDF fonts: Latin only (no emoji)
+    const body = rows.map(r => [`${DOW[r.date.getDay()]} ${fmtD(r.date)}`, L1(TYPE_LABEL[r.type]), r.in || '-', r.out || '-', r.worked ? hm(r.worked) : '-', r.target ? hm(r.target) : '-', L1(r.note)]);
+    body.push(['Total', '', '', '', hm(sum.worked), hm(sum.target), `${bal >= 0 ? '+' : '-'}${hm(Math.abs(bal))} ${bal >= 0 ? 'extra' : 'short'}`]);
+    doc.autoTable({ startY: 82, margin: { left: 36, right: 36, bottom: FOOT + 8 }, head: [['Date', 'Status', 'First punch in', 'Last punch out', 'Worked', 'Required', 'Note']], body,
+      styles: { fontSize: fs, cellPadding: compact ? 1.4 : Math.max(2, fs * .35), lineColor: [225, 228, 235], lineWidth: .4, overflow: 'linebreak' }, headStyles: { fillColor: BLUE, textColor: 255, fontStyle: 'bold' },
+      columnStyles: { 0: { cellWidth: 70, fontStyle: 'bold' }, 1: { cellWidth: 72 }, 2: { cellWidth: 66 }, 3: { cellWidth: 66 }, 4: { cellWidth: 58 }, 5: { cellWidth: 58 } },
+      didParseCell: h => { if (h.section !== 'body') return; const r = rows[h.row.index]; if (!r) { h.cell.styles.fontStyle = 'bold'; h.cell.styles.fillColor = [226, 232, 240]; return; }
+        h.cell.styles.fillColor = ['cl', 'ml', 'ol'].includes(r.type) ? LEAVE : ['holiday', 'weekend'].includes(r.type) ? OFF : (h.row.index % 2 ? ALT : [255, 255, 255]); } });
+    const y0 = H - FOOT, mc = q.getModuleCount(), size = 60, cell = size / mc;
+    doc.setPage(1); doc.setDrawColor(210); doc.setLineWidth(.6); doc.line(36, y0, W - 36, y0);
+    doc.setTextColor(60); doc.setFontSize(9); doc.text(stamp, 36, y0 + 16);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(...BLUE); doc.text('FacultyDay', 36, y0 + 33);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(60);
+    doc.text('Developed by Shovon Mandal, Lecturer, Department of CSE', 36, y0 + 47);
+    doc.text('Northern University of Business and Technology Khulna  ·  shovon-mandal.github.io', 36, y0 + 60);
+    const qx = W - 36 - size, qy = y0 + 10; doc.setFillColor(0);
+    for (let a = 0; a < mc; a++) for (let c = 0; c < mc; c++) if (q.isDark(a, c)) doc.rect(qx + c * cell, qy + a * cell, cell + .05, cell + .05, 'F');
+    doc.setFontSize(7.5); doc.text('Scan to download', qx - 6, qy + 26, { align: 'right' }); doc.text('the FacultyDay app', qx - 6, qy + 36, { align: 'right' });
+    return doc;
+  };
+  let doc = null;
+  fit: for (const compact of [false, true]) for (let fs = compact ? 7 : 10, lo = compact ? 3 : 6; fs >= lo; fs -= .5) { doc = build(fs, compact); if (doc.internal.getNumberOfPages() === 1) break fit; }
+  // a very long custom range may need more pages: keep them all (footer is on page 1)
+  pdfViewer(doc.output('datauristring').split(',')[1], `Punch-data-${(st().initial || 'my').replace(/[^A-Za-z0-9]/g, '')}-${dkey(rg.start)}-to-${dkey(rg.end)}`, 'Punch in / out');
+}
 function exportCsv() {
   const sum = summarize(rep.start, rep.end);
   const rows = [['Date', 'Day', 'Type', 'Reason', 'In-Out', 'Worked (h:mm)', 'Counted (h:mm)', 'Target (h:mm)', 'Note']];
@@ -2566,6 +2655,9 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 28, ver: '1.1.16', date: '18 Dec 2026', items: [
+    '⬇ Download punch data (Days → Report or Day by day): today, this week, 10 days block, this month, the report range or any dates — as a one-page PDF or Excel/CSV.',
+    '🕐 Downloads and reports show only the first punch in and the last punch out of each day. Extra punch outs are shown only on that same day (Today).'] },
   { id: 27, ver: '1.1.15', date: '18 Dec 2026', items: [
     '📎 Leave evidence: write what the photo is (default "Leave form"); after upload it shows "1 photo uploaded" — Details opens the rest.',
     '🧹 Cleaner screens: Days has one Report (the extra "This month" card is gone — same numbers are in Report → Monthly); report extra numbers are under "More numbers".',
@@ -2825,6 +2917,7 @@ document.addEventListener('click', async e => {
     case 'repPrev': rep = { kind: rep.kind, ...periodContaining(rep.kind, addDays(rep.start, -1)) }; return renderReport();
     case 'repNext': rep = { kind: rep.kind, ...periodContaining(rep.kind, addDays(rep.end, 1)) }; return renderReport();
     case 'exportCsv': return exportCsv();
+    case 'punchDl': return punchDlModal();
     case 'uploadPdf': return uploadPdf(el.dataset.part || null);
     case 'addClass': return classForm(null);
     case 'payPreset': { const v = el.dataset.v, S0 = st();
