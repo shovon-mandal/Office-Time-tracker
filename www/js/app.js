@@ -106,6 +106,7 @@ function normalize(d) {
   if (out.settings.segMode === 'days' && !(out.settings.segStarts || []).length) out.settings.segMode = 'default';
   if (!out.settings.countSplit) { out.settings.countSplit = true; out.settings.countWeekend = out.settings.countLeave = out.settings.countHoliday = false; out.settings.countAll = false; } // separate switches, all off
   if (!out.settings.countAllOff2) { out.settings.countAllOff2 = true; out.settings.countAllDefault = true; out.settings.countAll = false; } // default: weekends not counted (option to turn on)
+  if (!out.settings.autoKindMig) { out.settings.autoKindMig = true; out.settings.hintKind = 'auto'; }
   if (!out.settings.target6fix) { out.settings.target6fix = true; out.settings.targetFromSchedule = false; out.settings.dayTargets = {}; } // targets back to weekly ÷ working days
   if (!out.settings.invigDefault2) { out.settings.invigOn = true; out.settings.invigDefault2 = true; } // duty tab is on by default (one-time switch-on)
   out.meta = { ...DEFAULTS.meta, ...(d.meta || {}) };
@@ -130,6 +131,8 @@ function normalize(d) {
 }
 let saveTimer = null;
 function save() {
+  if (typeof _autoK !== 'undefined') _autoK.t = 0;
+  if (typeof tick === 'function') tick._n = null;
   { const ks = Object.keys(S.days).filter(k => S.days[k] && (S.days[k].in || S.days[k].status)).sort(); if (ks[0] && (!S.meta.since || ks[0] < S.meta.since)) S.meta.since = ks[0]; }
   localStorage.setItem(KEY, JSON.stringify(S));
   clearTimeout(saveTimer);
@@ -227,7 +230,7 @@ const myWeekTotal = () => [0, 1, 2, 3, 4, 5, 6].filter(d => !st().weekend.includ
 const needsWork = d => d.target - (d.credit - d.worked) > 0;
 // how much is needed today so the period balance (office 6h average) is back to zero
 function needTodayMin(kind) {
-  const now = new Date(), tk = todayKey(); kind = effKind(kind || st().hintKind || 'seg');
+  const now = new Date(), tk = todayKey(); kind = kind === 'auto' ? autoKind() : effKind(kind || st().hintKind || 'seg');
   if (kind === 'today') return { need: targetMin(tk), deficit: 0, kind, left: 1 };
   const r = kind === 'week' ? weekOf(now) : kind === 'seg' ? segOf(now) : cycleOf(now);
   let deficit = 0;
@@ -377,7 +380,16 @@ function segOf(date, idx) {
 function daysInfo(r) { let n = 0, wk = 0; for (let d = new Date(r.start); d <= r.end; d = addDays(d, 1)) { n++; if (dayType(dkey(d)) === 'work') wk++; } return { n, wk }; }
 const daysTxt = r => { const x = daysInfo(r); return `${x.n} day${x.n === 1 ? '' : 's'} · ${x.wk} working`; };
 const hasBlocks = () => segsOf(cycleOf(new Date())).length > 1;
-const effKind = k => (k === 'seg' && !hasBlocks()) ? 'month' : k;   // no blocks inside the pay period → use the whole period
+// 'auto' = whichever needs more per day right now: the 10-days block (or week) or the month — changes by itself
+let _autoK = { t: 0, k: 'month', d: '' };
+function autoKind() {
+  const now = Date.now(), tk = todayKey();
+  if (now - _autoK.t < 20000 && _autoK.d === tk + (S.active ? 'a' : '') + (recOf(tk).out || '')) return _autoK.k;
+  const a = hasBlocks() ? 'seg' : 'week', na = needTodayMin(a).need, nm = needTodayMin('month').need;
+  _autoK = { t: now, k: na > nm + 0.5 ? a : 'month', d: tk + (S.active ? 'a' : '') + (recOf(tk).out || '') };
+  return _autoK.k;
+}
+const effKind = k => k === 'auto' ? autoKind() : (k === 'seg' && !hasBlocks()) ? 'month' : k;   // no blocks inside the pay period → use the whole period
 const kindChips = () => [['today', 'Today'], ['week', 'Week'], ...(hasBlocks() ? [['seg', segLabel()]] : []), ['month', payLabel()]];
 function segLabel() { const c = cycleOf(new Date()), g = segsOf(c); if (g.length <= 1) return payLabel(); const n = Math.round((Math.round((c.end - c.start) / 86400000) + 1) / g.length); return n === 7 ? 'Week block' : `${n} days`; }
 function payLabel() { if (st().payMode !== 'days') return 'Month'; const N = +st().payDays || 15; return N === 1 ? 'Day' : N === 7 ? 'Pay week' : `${N}-day pay`; }
@@ -630,7 +642,7 @@ function renderHome() {
       <circle class="ring-disc" cx="60" cy="60" r="46"/><circle class="ring-bg" cx="60" cy="60" r="52" fill="none" stroke-width="7"/>
       <circle id="ring" class="ring-fg" cx="60" cy="60" r="52" fill="none" stroke-width="7" stroke-dasharray="326.7" stroke-dashoffset="326.7"/></svg>
       <div class="ring-center"><div class="ring-pct" id="ringPct"></div><div class="clock" id="clk">00:00:00</div><div class="clock-sub" id="clkSub">today</div><div class="delta" id="dlt"></div>
-        <div class="ringleft" id="dlLeftBox"><span id="dlLeftLbl"></span> <b id="dlLeft"></b></div></div>
+        <div class="ringleft" id="dlLeftBox"><span id="dlLeftLbl"></span> <b id="dlLeft"></b></div><div class="ringnext" id="ringNext"></div></div>
     </div>
     <div class="muted small" id="finishAt" style="margin:-4px 0 10px"></div><div class="small" id="myTime"></div>
     <div class="twin" id="twin"></div>
@@ -744,11 +756,13 @@ function tick(full) {
   const ring = $('#ring'); const p = realT && tgt > 0 ? Math.min(1, w / tgt) : 1;
   ring.style.strokeDashoffset = (326.7 * (1 - p)).toFixed(1); ring.classList.toggle('over', diff >= 0);
   const rp = $('#ringPct'); if (rp) rp.textContent = realT && tgt > 0 ? `${Math.min(999, Math.round((w / tgt) * 100))}% of today` : '';
-  $('#finishAt').textContent = !realT ? '' : `Need ${hm(tgt)} today (${{ today: 'Today', week: 'Week', seg: segLabel(), month: payLabel() }[hk] || segLabel()} avg)${S.active && diff < 0 ? ` · complete at ${ts12(now.getTime() + (-diff) * 60000)}` : ''}`;
+  $('#finishAt').textContent = !realT ? '' : `Need ${hm(tgt)} today (${{ today: 'Today', week: 'Week', seg: segLabel(), month: payLabel() }[hk] || segLabel()} avg${st().hintKind === 'auto' ? ' · higher one' : ''})${S.active && diff < 0 ? ` · complete at ${ts12(now.getTime() + (-diff) * 60000)}` : ''}`;
   // progress (refresh every 30s or on full render)
   if (full || !tick._p || Date.now() - tick._p > 30000) {
     tick._p = Date.now();
     const tw = $('#twin'); if (tw) tw.innerHTML = twinHTML();
+    const rn = $('#ringNext'); if (rn) { const po = !S.active && recOf(k).out, nx0 = po ? upcomingItems()[0] : null;
+      rn.innerHTML = nx0 ? `<span class="rn-l">Next</span> ${nx0.icon} <b>${esc(nx0.title)}</b><br><span class="rn-w">${esc(whenLabel(nx0.at, nx0.end))}${/AM|PM/.test(whenLabel(nx0.at, nx0.end)) || nx0.allDay ? '' : ' · ' + ts12(nx0.at)}</span>` : ''; }
     const wk = weekOf(now), cy = cycleOf(now), sg = segOf(now);
     const sw = summarize(wk.start, wk.end), sc = summarize(cy.start, cy.end), ssg = summarize(sg.start, sg.end);
     const todayNeed = Math.max(0, tgt - w);
@@ -756,7 +770,7 @@ function tick(full) {
     if (nh) {
       const n = needTodayMin(hk), my = targetMin(k), outDone = !S.active && recOf(k).out;
       const KL = { today: 'Today', week: 'Week', seg: segLabel(), month: payLabel() };
-      const sel = `<div class="chips" style="justify-content:flex-start;margin-bottom:6px">${kindChips().map(([a, l]) => `<button class="chip sm ${hk === a ? 'on' : ''}" data-act="hintKind" data-v="${a}">${l}</button>`).join('')}</div>`;
+      const sel = `<div class="chips" style="justify-content:flex-start;margin-bottom:6px">${[['auto', '⚡ Highest (auto)'], ...kindChips()].map(([a, l]) => `<button class="chip sm ${(st().hintKind === 'auto' ? a === 'auto' : hk === a) ? 'on' : ''}" data-act="hintKind" data-v="${a}">${l}</button>`).join('')}</div>${st().hintKind === 'auto' ? `<div class="muted small" style="margin:-2px 0 6px">Auto picks whichever needs more today — now: <b>${{ week: 'Week', seg: segLabel(), month: payLabel() }[hk]}</b>.</div>` : ''}`;
       const r0 = hk === 'today' ? { start: new Date(now.getFullYear(), now.getMonth(), now.getDate()), end: new Date(now.getFullYear(), now.getMonth(), now.getDate()) } : hk === 'week' ? weekOf(now) : hk === 'seg' ? segOf(now) : cycleOf(now);
       const q = summarize(r0.start, r0.end), need = Math.max(0, q.target - q.credit), dl = q.days.filter(d => (d.key > k || (d.key === k && !outDone)) && needsWork(d)).length;
       const tl = Math.max(0, Math.round(n.need) - w);
@@ -2712,6 +2726,8 @@ const CHANGELOG = [
     '🕐 Downloads and reports show only the first punch in and the last punch out of each day. Extra punch outs are shown only on that same day (Today).',
     '🗓 Every PDF says "Generated on <date> at <time>" at the bottom.',
     '📋 Days → Day by day shows the same as the PDF: In / Out time, worked and surplus (+) / deficit (−), with a total. "Required: 6h per working day" is written once on top.',
+    '⚡ The timer now uses whichever average needs more today (10 days block or month) — it switches by itself. You can still pick one under Details.',
+    '⏭ After punch out the timer ring shows your next class or duty.',
     '🎯 Two boxes under the timer: average hours you need per working day for the 10 days block and for this month, with surplus / deficit so far.',
     '🕘 "By your office hours" card is cleaner: three boxes on top, the per-day list in a table with a small bar for each day.',
     '📊 Punch-data PDF / CSV now has a summary: required per day, working days in the range and till today, required till today, worked till today, surplus / deficit, still needed and per-day need.',
