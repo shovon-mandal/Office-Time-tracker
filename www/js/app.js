@@ -244,18 +244,22 @@ function needTodayMin(kind) {
 // ONE place for "what is left in a period and how much per day" — used by Today, Balance, Report, Next day, widget
 // two boxes under the timer: average needed per working day for the 10-days block (or week) and for the month
 function twinBox(kind) {
+  const x = `<button class="tw-x" data-act="twinHide" data-v="${kind === 'month' ? 'm' : 'a'}" aria-label="Hide">✕</button>`;
   const r = periodOf(kind), pl = aheadPlan(r), q = pl.q, tk = todayKey();
   const title = kind === 'seg' ? `${segLabel()} block` : kind === 'week' ? 'This week' : (st().payMode === 'days' ? 'Pay period' : 'This month');
   const sur = Math.round(q.creditToDate - q.targetToDate);
-  if (pl.need <= 0) return `<div class="tw ok"><div class="tw-h">${title}</div><div class="tw-v">✓ Complete</div><div class="tw-s">${hm(q.credit - q.target)} extra already</div></div>`;
-  if (!pl.days) return `<div class="tw bad"><div class="tw-h">${title}</div><div class="tw-v">${hm(pl.need)}</div><div class="tw-s">short · no working day left</div></div>`;
-  return `<div class="tw ${pl.avg <= dailyMin() ? 'ok' : 'warn'}"><div class="tw-h">${title}</div><div class="tw-v">${hm(pl.avg)}<small>/day</small></div>
+  if (pl.need <= 0) return `<div class="tw ok">${x}<div class="tw-h">${title}</div><div class="tw-v">✓ Complete</div><div class="tw-s">${hm(q.credit - q.target)} extra already</div></div>`;
+  if (!pl.days) return `<div class="tw bad">${x}<div class="tw-h">${title}</div><div class="tw-v">${hm(pl.need)}</div><div class="tw-s">short · no working day left</div></div>`;
+  return `<div class="tw ${pl.avg <= dailyMin() ? 'ok' : 'warn'}">${x}<div class="tw-h">${title}</div><div class="tw-v">${hm(pl.avg)}<small>/day</small></div>
     <div class="tw-s">${pl.days} working day${pl.days === 1 ? '' : 's'} left</div>
     <div class="tw-b ${sur >= 0 ? 'plus' : 'minus'}">${sur >= 0 ? 'Surplus +' : 'Deficit −'}${hm(Math.abs(sur))}</div></div>`;
 }
 function twinHTML() {
-  const a = hasBlocks() ? 'seg' : 'week';
-  return `<div class="tw-cap">Average you need per working day ${ib('twin')}</div><div class="tw-row">${twinBox(a)}${twinBox('month')}</div>`;
+  const a = hasBlocks() ? 'seg' : 'week', h = st().twinHide || {}, show = [!h.a && twinBox(a), !h.m && twinBox('month')].filter(Boolean);
+  const hidden = [h.a && (a === 'seg' ? segLabel() + ' block' : 'Week'), h.m && (st().payMode === 'days' ? 'Pay period' : 'Month')].filter(Boolean);
+  const back = hidden.length ? `<button class="linkbtn tw-show" data-act="twinShow">Show ${hidden.join(' & ')} average ▾</button>` : '';
+  if (!show.length) return `<div class="tw-cap">${back}</div>`;
+  return `<div class="tw-cap">Average you need per working day ${ib('twin')}</div><div class="tw-row ${show.length === 1 ? 'one' : ''}">${show.join('')}</div>${back ? `<div class="tw-cap" style="margin-top:4px">${back}</div>` : ''}`;
 }
 function aheadPlan(r) {
   const tk = todayKey(), q = summarize(r.start, r.end), n0 = q.target - q.credit, need = n0 < 1 ? 0 : n0;
@@ -2728,6 +2732,7 @@ const CHANGELOG = [
     '📋 Days → Day by day shows the same as the PDF: In / Out time, worked and surplus (+) / deficit (−), with a total. "Required: 6h per working day" is written once on top.',
     '⚡ The timer now uses whichever average needs more today (10 days block or month) — it switches by itself. You can still pick one under Details.',
     '⏭ After punch out the timer ring shows your next class or duty.',
+    '✕ Each average box under the timer can be hidden; the other one moves to the middle. "Show … average" brings them back.',
     '🎯 Two boxes under the timer: average hours you need per working day for the 10 days block and for this month, with surplus / deficit so far.',
     '🕘 "By your office hours" card is cleaner: three boxes on top, the per-day list in a table with a small bar for each day.',
     '📊 Punch-data PDF / CSV now has a summary: required per day, working days in the range and till today, required till today, worked till today, surplus / deficit, still needed and per-day need.',
@@ -2942,6 +2947,8 @@ document.addEventListener('click', async e => {
     case 'perms': return permissionsScreen(false);
     case 'dutyUpload': return uploadDuty('duty');
     case 'togHint': { st().hintOpen = !st().hintOpen; save(); tick._p = 0; return tick(true); }
+    case 'twinHide': { st().twinHide = { ...(st().twinHide || {}), [el.dataset.v]: true }; save(); const tw = $('#twin'); if (tw) tw.innerHTML = twinHTML(); return; }
+    case 'twinShow': { st().twinHide = {}; save(); const tw = $('#twin'); if (tw) tw.innerHTML = twinHTML(); return; }
     case 'hintKind': { st().hintKind = el.dataset.v; save(); tick._p = 0; tick._n = null; return tick(true); }
     case 'balKind': { st().balKind = el.dataset.v; save(); const b = $('#balCard'); if (b) b.innerHTML = balanceCardInner(); tick._p = 0; return tick(true); }
     case 'whatsNew': return showWhatsNew(true);
