@@ -490,3 +490,5 @@ html[data-fs=l] #app, html[data-fs=l] #modal { zoom: 1.12; }
 .banner.okb { background: var(--ok-soft); color: var(--ok); }
 
 .swr { width: 20px !important; height: 20px; flex: 0 0 20px !important; margin: 0 10px 0 0; }
+
+.lfblank { margin-top: 10px; padding: 8px 10px; border: 1px dashed var(--line); border-radius: 12px; }

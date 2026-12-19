@@ -15,7 +15,7 @@ const WORDS = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'E
 export const daysWords = n => `${n <= 20 ? WORDS[n] : n < 30 ? 'Twenty-' + WORDS[n - 20].toLowerCase() : n === 30 ? 'Thirty' : String(n)} (${String(n).padStart(2, '0')})`;
 
 // ---------------- PDF ----------------
-const BLUE_FILL = [153, 204, 255], BLUE_LINE = [31, 56, 140], GREY_FILL = [191, 191, 191];
+const BLUE_FILL = [217, 217, 217], BLUE_LINE = [0, 0, 0], GREY_FILL = [191, 191, 191];
 function titleBox(doc, text, cx, y, w, h, fill, font = 'times', size = 14, spacing = 0.6) {
   doc.setFillColor(80, 80, 80); doc.rect(cx - w / 2 + 1.2, y + 1.2, w, h, 'F');               // shadow
   doc.setFillColor(...fill); doc.setDrawColor(...BLUE_LINE); doc.setLineWidth(0.5); doc.rect(cx - w / 2, y, w, h, 'FD');
@@ -32,12 +32,12 @@ function field(doc, label, x, y, lineTo, value) {
   doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(0);
   doc.text(label, x, y); const x1 = x + doc.getTextWidth(label) + 0.8;
   dotted(doc, x1, lineTo, y + 0.6);
-  if (value) { doc.setFont('times', 'normal'); doc.setFontSize(12.5); doc.setTextColor(10, 30, 110); doc.text(String(value), x1 + 3, y - 1, { maxWidth: lineTo - x1 - 3 }); doc.setTextColor(0); }
+  if (value) { doc.setFont('times', 'normal'); doc.setFontSize(12.5); doc.setTextColor(0, 0, 0); doc.text(String(value), x1 + 3, y - 1, { maxWidth: lineTo - x1 - 3 }); doc.setTextColor(0); }
 }
 function checkbox(doc, x, y, on) {
   doc.setFillColor(70, 70, 70); doc.rect(x + 0.6, y - 3.1, 3.3, 3.3, 'F');
   doc.setFillColor(255, 255, 255); doc.setDrawColor(0); doc.setLineWidth(0.35); doc.rect(x, y - 3.7, 3.3, 3.3, 'FD');
-  if (on) { doc.setDrawColor(10, 30, 110); doc.setLineWidth(0.7); doc.line(x + 0.5, y - 2.1, x + 1.4, y - 0.9); doc.line(x + 1.4, y - 0.9, x + 3.9, y - 4.6); doc.setLineWidth(0.2); doc.setDrawColor(0); }
+  if (on) { doc.setDrawColor(0, 0, 0); doc.setLineWidth(0.7); doc.line(x + 0.5, y - 2.1, x + 1.4, y - 0.9); doc.line(x + 1.4, y - 0.9, x + 3.9, y - 4.6); doc.setLineWidth(0.2); doc.setDrawColor(0); }
 }
 // paragraph with bold / underlined parts
 function rich(doc, segs, x, y, w, size, lh) {
@@ -74,7 +74,7 @@ export function leaveFormPDF(J, d, logoDataUrl) {
   checkbox(doc, 140, ty, d.type === 'ol'); doc.text('Others', 145.5, ty);
   checkbox(doc, L + 2, 116, false); doc.setFont('helvetica', 'normal'); doc.setFontSize(11.5); doc.text('Reason:', L + 7.5, 116);
   dotted(doc, L + 23, R - 10, 116.6);
-  if (d.reason) { doc.setFont('times', 'normal'); doc.setFontSize(12.5); doc.setTextColor(10, 30, 110); doc.text(d.reason, L + 26, 115, { maxWidth: R - L - 40 }); doc.setTextColor(0); }
+  if (d.reason) { doc.setFont('times', 'normal'); doc.setFontSize(12.5); doc.setTextColor(0, 0, 0); doc.text(d.reason, L + 26, 115, { maxWidth: R - L - 40 }); doc.setTextColor(0); }
   // signatures
   doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5);
   doc.text('Recommended by:', 70, 129); doc.text('Department', 70, 135); doc.text('Recommended by HRD:', 112, 129); doc.text('Approved by:', 160, 129);
@@ -105,20 +105,20 @@ const para = (runs, o = {}) => `<w:p><w:pPr>${o.jc ? `<w:jc w:val="${o.jc}"/>` :
 const tabDots = pos => `<w:tab w:val="left" w:leader="dot" w:pos="${pos}"/>`;
 const cellXml = (w, inner, o = {}) => `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${o.fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${o.fill}"/>` : ''}${o.nob ? '<w:tcBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/></w:tcBorders>' : ''}<w:vAlign w:val="${o.va || 'center'}"/></w:tcPr>${inner}</w:tc>`;
 function boxTitle(text, w, fill, font, sz, sp) {
-  return `<w:tbl><w:tblPr><w:tblW w:w="${w}" w:type="dxa"/><w:jc w:val="center"/><w:tblBorders><w:top w:val="single" w:sz="12" w:color="1F388C"/><w:left w:val="single" w:sz="12" w:color="1F388C"/><w:bottom w:val="thickThinMediumGap" w:sz="24" w:color="404040"/><w:right w:val="thickThinMediumGap" w:sz="24" w:color="404040"/></w:tblBorders></w:tblPr><w:tblGrid><w:gridCol w:w="${w}"/></w:tblGrid><w:tr>${cellXml(w, para(run(text, { f: font, b: 1, sz, sp }), { jc: 'center', before: 40, after: 40 }), { fill })}</w:tr></w:tbl>`;
+  return `<w:tbl><w:tblPr><w:tblW w:w="${w}" w:type="dxa"/><w:jc w:val="center"/><w:tblBorders><w:top w:val="single" w:sz="12" w:color="000000"/><w:left w:val="single" w:sz="12" w:color="000000"/><w:bottom w:val="thickThinMediumGap" w:sz="24" w:color="404040"/><w:right w:val="thickThinMediumGap" w:sz="24" w:color="404040"/></w:tblBorders></w:tblPr><w:tblGrid><w:gridCol w:w="${w}"/></w:tblGrid><w:tr>${cellXml(w, para(run(text, { f: font, b: 1, sz, sp }), { jc: 'center', before: 40, after: 40 }), { fill })}</w:tr></w:tbl>`;
 }
 function fieldsRow(l1, v1, l2, v2) {
-  const val = v => run(v ? '  ' + v + '  ' : '', { f: 'Times New Roman', sz: 25, c: '0A1E6E' });
+  const val = v => run(v ? '  ' + v + '  ' : '', { f: 'Times New Roman', sz: 25, c: '000000' });
   return para(`${run(l1, { b: 1 })}${val(v1)}<w:r><w:tab/></w:r>${run(l2, { b: 1 })}${val(v2)}<w:r><w:tab/></w:r>`, { before: 180, after: 0, tabs: tabDots(5900) + tabDots(9800) });
 }
 export function leaveFormDocx(d, logoB64) {
-  const box = on => run(on ? '☑' : '☐', { f: 'Segoe UI Symbol', sz: 26, b: 1, c: on ? '0A1E6E' : '000000' });
+  const box = on => run(on ? '☑' : '☐', { f: 'Segoe UI Symbol', sz: 26, b: 1, c: on ? '000000' : '000000' });
   const B = d.balance || {}, v = (k, c) => (B[k] && B[k][c] != null ? String(B[k][c]) : '');
   const tblRow = (cells, o = {}) => `<w:tr>${cells.map((c, i) => cellXml([2650, 1450, 1450, 1450][i], para(run(c, { f: 'Times New Roman', sz: o.head ? 16 : 19, b: o.head || i === 0 }), { jc: i ? 'center' : 'left' }), { fill: o.fill })).join('')}</w:tr>`;
   const bal = `<w:tbl><w:tblPr><w:tblW w:w="7000" w:type="dxa"/><w:tblBorders><w:top w:val="single" w:sz="6"/><w:left w:val="single" w:sz="6"/><w:bottom w:val="single" w:sz="6"/><w:right w:val="single" w:sz="6"/><w:insideH w:val="single" w:sz="6"/><w:insideV w:val="single" w:sz="6"/></w:tblBorders></w:tblPr><w:tblGrid><w:gridCol w:w="2650"/><w:gridCol w:w="1450"/><w:gridCol w:w="1450"/><w:gridCol w:w="1450"/></w:tblGrid>
-    ${tblRow(['Title', 'Casual Leave', 'Medical Leave', 'Earned Leave'], { head: 1, fill: '99CCFF' })}
+    ${tblRow(['Title', 'Casual Leave', 'Medical Leave', 'Earned Leave'], { head: 1, fill: 'D9D9D9' })}
     ${tblRow(['Total Leave for current Year', v('total', 'cl'), v('total', 'ml'), ''])}${tblRow(['Leave already availed', v('availed', 'cl'), v('availed', 'ml'), ''])}
-    ${tblRow(['Balance', v('bal', 'cl'), v('bal', 'ml'), ''])}${tblRow(['Leave applied for', v('applied', 'cl'), v('applied', 'ml'), ''])}${tblRow(['Net Balance', v('net', 'cl'), v('net', 'ml'), ''], { fill: '99CCFF' })}</w:tbl>`;
+    ${tblRow(['Balance', v('bal', 'cl'), v('bal', 'ml'), ''])}${tblRow(['Leave applied for', v('applied', 'cl'), v('applied', 'ml'), ''])}${tblRow(['Net Balance', v('net', 'cl'), v('net', 'ml'), ''], { fill: 'D9D9D9' })}</w:tbl>`;
   const outer = `<w:tbl><w:tblPr><w:tblW w:w="9900" w:type="dxa"/><w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders><w:tblCellMar><w:left w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="7200"/><w:gridCol w:w="2700"/></w:tblGrid><w:tr>
     ${cellXml(7200, bal + para(''), { nob: 1 })}${cellXml(2700, para(run('Authourized Signature', { f: 'Times New Roman', b: 1, sz: 21 }), { jc: 'center' }) + para(run('Human Resources Department', { f: 'Times New Roman', sz: 21 }), { jc: 'center' }), { nob: 1 })}</w:tr></w:tbl>`;
   const sigCell = (w, top, lines) => cellXml(w, top.map(t => para(run(t, { sz: 20 }), { after: 40 })).join('') + para('', { before: 500 }) + para(run(lines, { sz: 20 })), { nob: 1, va: 'top' });
@@ -127,15 +127,15 @@ export function leaveFormDocx(d, logoB64) {
     ${sigCell(2400, ['Recommended by:', 'Department'], '_________________')}${sigCell(2500, ['Recommended by HRD:', ''], '_________________')}${sigCell(2300, ['Approved by:', ''], '________________')}</w:tr></w:tbl>`;
   const notes = NOTES.map((segs, i) => para(run(String(i + 1).padStart(2, '0') + '.', { f: 'Times New Roman', sz: 17, b: i === 2 }) + '<w:r><w:tab/></w:r>' + segs.map(([t, s = '']) => run(t, { f: 'Times New Roman', sz: 17, b: s.includes('b'), u: s.includes('u') })).join(''), { jc: 'both', ind: 900, hang: 400, after: 60 })).join('');
   const body = `${logoB64 ? para(`<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="5940000" cy="787500"/><wp:docPr id="1" name="Logo"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="1" name="logo.jpg"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rLogo"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="5940000" cy="787500"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`, { jc: 'center', after: 200 }) : ''}
-    ${boxTitle(`LEAVE APPLICATION FORM-${d.year}`, 5600, '99CCFF', 'Times New Roman', 30, 20)}
+    ${boxTitle(`LEAVE APPLICATION FORM-${d.year}`, 5600, 'D9D9D9', 'Times New Roman', 30, 20)}
     ${para('', { after: 120 })}
     ${fieldsRow('Name:', d.name, 'ID:NUBTK', d.id)}${fieldsRow('Designation:', d.designation, 'Dept.', d.dept)}${fieldsRow('Date Applied for:', d.dates, 'Total day(s):', d.total)}
     ${para('', { after: 160 })}
-    <w:tbl><w:tblPr><w:tblW w:w="2000" w:type="dxa"/><w:tblBorders><w:top w:val="single" w:sz="12" w:color="1F388C"/><w:left w:val="single" w:sz="12" w:color="1F388C"/><w:bottom w:val="thickThinMediumGap" w:sz="24" w:color="404040"/><w:right w:val="thickThinMediumGap" w:sz="24" w:color="404040"/></w:tblBorders></w:tblPr><w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid><w:tr>${cellXml(2000, para(run('Types of leave', { f: 'Times New Roman', b: 1, sz: 23 }), { jc: 'center', before: 30, after: 30 }), { fill: 'BFBFBF' })}</w:tr></w:tbl>
+    <w:tbl><w:tblPr><w:tblW w:w="2000" w:type="dxa"/><w:tblBorders><w:top w:val="single" w:sz="12" w:color="000000"/><w:left w:val="single" w:sz="12" w:color="000000"/><w:bottom w:val="thickThinMediumGap" w:sz="24" w:color="404040"/><w:right w:val="thickThinMediumGap" w:sz="24" w:color="404040"/></w:tblBorders></w:tblPr><w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid><w:tr>${cellXml(2000, para(run('Types of leave', { f: 'Times New Roman', b: 1, sz: 23 }), { jc: 'center', before: 30, after: 30 }), { fill: 'BFBFBF' })}</w:tr></w:tbl>
     ${para(`${box(d.type === 'cl')}${run(' Casual leave', { b: 1 })}<w:r><w:tab/></w:r>${box(d.type === 'ml')}${run(' Medical leave', { b: 1 })}<w:r><w:tab/></w:r>${box(d.type === 'ol')}${run(' Others', { b: 1 })}`, { before: 240, tabs: '<w:tab w:val="left" w:pos="3700"/><w:tab w:val="left" w:pos="6900"/>' })}
-    ${para(`${box(false)}${run(' Reason: ')}${run(d.reason ? '  ' + d.reason + '  ' : '', { f: 'Times New Roman', sz: 25, c: '0A1E6E' })}<w:r><w:tab/></w:r>`, { before: 200, tabs: tabDots(8800) })}
+    ${para(`${box(false)}${run(' Reason: ')}${run(d.reason ? '  ' + d.reason + '  ' : '', { f: 'Times New Roman', sz: 25, c: '000000' })}<w:r><w:tab/></w:r>`, { before: 200, tabs: tabDots(8800) })}
     ${para('', { after: 200 })}${sig}${para('', { after: 200 })}
-    ${boxTitle('LEAVE BALANCE POSITION', 5000, '99CCFF', 'Arial', 23, 30)}
+    ${boxTitle('LEAVE BALANCE POSITION', 5000, 'D9D9D9', 'Arial', 23, 30)}
     ${para(run('[This part is for office use and should be filled up before leave is granted]', { sz: 21 }), { jc: 'center', before: 120, after: 60 })}
     ${outer}
     ${para(run('Note:', { sz: 21 }), { before: 60, after: 60 })}${notes}

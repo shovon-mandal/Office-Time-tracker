@@ -1866,6 +1866,7 @@ function leaveFormModal(o = {}) {
       <label class="lbl">Date (under your signature)</label><input type="date" id="lfApp" value="${f.appDate}">
       <label class="switch" style="margin-top:8px"><span class="small"><b>Fill the "Leave balance position" table</b><br><span class="muted">That part is for office use — leave it off unless the office asks you to fill it.</span></span><input type="checkbox" id="lfFill" ${f.fill ? 'checked' : ''}></label>
       <div class="grid2" style="margin-top:12px"><button class="btn primary" id="lfPdf">📄 PDF</button><button class="btn primary" id="lfDoc">📝 Word</button></div>
+      <div class="lfblank"><div class="small"><b>⬜ Blank form</b> <span class="muted">— nothing filled in, to write by hand</span></div><div class="grid2" style="margin-top:6px"><button class="btn" id="lfBPdf">📄 Blank PDF</button><button class="btn" id="lfBDoc">📝 Blank Word</button></div></div>
       <button class="btn block" style="margin-top:8px" id="lfX">Close</button>`);
     const grab = () => { f.from = $('#lfFrom').value || f.from; f.to = $('#lfTo').value || f.from; if (f.to < f.from) f.to = f.from; f.reason = $('#lfReason').value.trim(); f.name = $('#lfName').value.trim(); f.id = $('#lfId').value.trim(); f.designation = $('#lfDes').value.trim(); f.dept = $('#lfDept').value.trim(); f.appDate = $('#lfApp').value || todayKey(); f.fill = $('#lfFill').checked; };
     $$('#sheet [data-lft]').forEach(b => b.onclick = () => { grab(); f.t = b.dataset.lft; draw(); });
@@ -1885,16 +1886,19 @@ function leaveFormModal(o = {}) {
       }
       return out;
     };
-    const fname = ext => `Leave-Form-${(st().initial || 'my').replace(/[^A-Za-z0-9]/g, '')}-${f.from}.${ext}`;
-    $('#lfPdf').onclick = async () => {
-      const d = data(); toast('Making PDF…'); let J; try { J = await loadPdfMaker(); } catch (e) { return toast(e.message || 'PDF error'); }
-      const b64 = LFmod.leaveFormPDF(J, d, await lfHeaderDataUrl()); pdfViewer(b64, fname('pdf').replace(/\.pdf$/, ''), 'Leave application form');
+    const fname = (ext, blank) => blank ? `Leave-Form-Blank-${new Date().getFullYear()}.${ext}` : `Leave-Form-${(st().initial || 'my').replace(/[^A-Za-z0-9]/g, '')}-${f.from}.${ext}`;
+    const blankData = () => ({ year: new Date().getFullYear(), name: '', id: '', designation: '', dept: '', dates: '', total: '', type: '', reason: '', appDate: '' });
+    const makePdf = async blank => {
+      const d = blank ? blankData() : data(); toast('Making PDF…'); let J; try { J = await loadPdfMaker(); } catch (e) { return toast(e.message || 'PDF error'); }
+      const b64 = LFmod.leaveFormPDF(J, d, await lfHeaderDataUrl()); pdfViewer(b64, fname('pdf', blank).replace(/\.pdf$/, ''), blank ? 'Blank leave form' : 'Leave application form');
     };
-    $('#lfDoc').onclick = async () => {
-      const d = data(), hd = await lfHeaderDataUrl(), b64 = LFmod.leaveFormDocx(d, hd ? hd.split(',')[1] : ''), name = fname('docx'), mime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    const makeDoc = async blank => {
+      const d = blank ? blankData() : data(), hd = await lfHeaderDataUrl(), b64 = LFmod.leaveFormDocx(d, hd ? hd.split(',')[1] : ''), name = fname('docx', blank), mime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
       if (isNative && NT && NT.saveToDownloads) { try { const r = await NT.saveToDownloads({ name, data: b64, mime }); return savedBox(r, name, b64, mime); } catch { } }
       shareBinary(name, b64, mime);
     };
+    $('#lfPdf').onclick = () => makePdf(false); $('#lfDoc').onclick = () => makeDoc(false);
+    $('#lfBPdf').onclick = () => makePdf(true); $('#lfBDoc').onclick = () => makeDoc(true);
   };
   if (!LFmod) return import('./leave-form.js').then(m => { LFmod = m; draw(); }).catch(() => toast('Could not open the form'));
   draw();
@@ -3115,6 +3119,9 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 37, ver: '1.1.34', date: '19 Dec 2026', items: [
+    '⬜ Leave form: download a blank form (PDF or Word) to fill in by hand.',
+    '🖨 The leave form is now black and white, ready to print.'] },
   { id: 36, ver: '1.1.33', date: '19 Dec 2026', items: [
     '📄 Official NUBTK leave application form (A4), filled in for you: name, ID, designation, dept., dates, total days, type of leave and reason. Make it as PDF or Word. Open it from Days → 🏖 Leave (📄 on each leave), or from Today on a leave day.',
     '👤 Settings → Profile: Designation and Department.'] },
