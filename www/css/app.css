@@ -465,3 +465,18 @@ html[data-fs=l] #app, html[data-fs=l] #modal { zoom: 1.12; }
 /* report period groups */
 .repgrp { border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; margin-top: 8px; }
 .repgrp-h { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 6px; display: flex; align-items: center; gap: 4px; }
+
+/* chief invigilator highlight */
+:root { --ci: #be185d; --ci-soft: #fce7f3; }
+[data-theme="dark"] { --ci: #f472b6; --ci-soft: #83184355; }
+.citag { display: inline-block; background: var(--ci); color: #fff; font-size: 11px; font-weight: 800; border-radius: 6px; padding: 1px 7px; margin-right: 6px; }
+.cirow { margin-top: 6px; padding: 5px 6px; border-radius: 10px; background: var(--ci-soft); border: 1px solid var(--ci); font-size: 12.5px; }
+.pill.cichip { background: var(--ci-soft); color: var(--ci); border: 1px solid var(--ci); font-weight: 700; }
+/* report: one foldable group */
+.repwrap { border: 1px solid var(--line); border-radius: 14px; padding: 8px 10px; margin-top: 6px; background: var(--card2); }
+.repwrap-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.repwrap .repgrp { background: var(--card); }
+.repgrp-h .foldbtn { margin-left: auto; }
+.repgrp.closed > :not(.repgrp-h) { display: none; }
+.repgrp.closed .repgrp-h { margin-bottom: 0; }
+.foldbtn { font: inherit; font-size: 11px; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--primary); background: transparent; border: 1px solid currentColor; border-radius: 999px; padding: 2px 8px; white-space: nowrap; cursor: pointer; }

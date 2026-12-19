@@ -640,7 +640,7 @@ function renderHome() {
   const punchedOut = rec.out && !S.active;
   view.innerHTML = `${updBanner}${banner}
   <div class="card punch" style="position:relative">
-    <div class="topline"><span class="tl-st ${status}">${{ work: '🏢', cl: '🏖', ml: '🩺', ol: '📝', holiday: '🎉', weekend: '😊' }[status] || ''} <b>${TYPE_LABEL[status]}${reasonOf(k) ? ' · ' + esc(reasonOf(k)) : ''}${rec.present && status !== 'work' ? ' · Present' : ''}</b></span>${sch[0] && status === 'work' ? `<span class="tl-dot">·</span><span>Your time ${m12(t2m(sch[0]))} – ${m12(t2m(sch[1]))} <span class="muted">(info only)</span></span>` : ''}<span class="tl-i">${ib('punch')}</span></div>
+    <div class="topline"><span class="tl-st ${status}">${{ work: '🏢', cl: '🏖', ml: '🩺', ol: '📝', holiday: '🎉', weekend: '😊' }[status] || ''} <b>${TYPE_LABEL[status]}${reasonOf(k) ? ' · ' + esc(reasonOf(k)) : ''}${rec.present && status !== 'work' ? ' · Present' : ''}</b></span>${sch[0] && status === 'work' ? `<span class="tl-dot">·</span><span>Your target ${m12(t2m(sch[0]))} – ${m12(t2m(sch[1]))} ${ib('myTarget')}</span>` : ''}<span class="tl-i">${ib('punch')}</span></div>
     <div class="ring-wrap">
       <svg viewBox="0 0 120 120"><defs><linearGradient id="rgGo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#60a5fa"/><stop offset="1" stop-color="#a78bfa"/></linearGradient><linearGradient id="rgOk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#34d399"/><stop offset="1" stop-color="#22c55e"/></linearGradient></defs>
       <circle class="ring-disc" cx="60" cy="60" r="46"/><circle class="ring-bg" cx="60" cy="60" r="52" fill="none" stroke-width="7"/>
@@ -975,16 +975,21 @@ function reportHTML() {
   const avg = sum.counts.work ? sum.worked / Math.max(1, sum.days.filter(d => d.type === 'work' && d.key <= tk && d.worked > 0).length) : 0;
   const html = `
   <div class="card"><h3><span>📊 Report</span><span class="sub">${rangeLabel(rep)} · ${daysTxt(rep)}</span></h3>
-    <div class="repgrp"><div class="repgrp-h">${ib('periods')} Period</div><div class="seg" style="flex-wrap:wrap;overflow:visible;margin:0">
+    ${(() => { const F = st().repFold || {}; const hb = (k, closed) => `<button class="foldbtn" data-act="repFold" data-k="${k}">${closed ? 'Expand ▾' : 'Hide ▴'}</button>`;
+      const kindName = rep.kind === 'week' ? 'Weekly' : rep.kind === 'custom' ? 'Manual dates' : rep.kind === 'seg' ? `${segLabel()} block` : (st().payMode === 'days' ? 'Pay period' : 'Monthly');
+      return `<div class="repwrap ${F.all ? 'closed' : ''}"><div class="repwrap-h"><span>📅 <b>${rangeLabel(rep)}</b> <span class="muted small">· ${esc(kindName)}</span></span>${hb('all', F.all)}</div>
+      ${F.all ? `<div class="row between" style="margin-top:6px"><button class="btn sm" data-act="repPrev" ${rep.kind === 'custom' ? 'disabled' : ''}>‹ Previous</button><button class="btn sm" data-act="repNext" ${rep.kind === 'custom' ? 'disabled' : ''}>Next ›</button></div>` : `
+    <div class="repgrp ${F.period ? 'closed' : ''}"><div class="repgrp-h">${ib('periods')} Period ${hb('period', F.period)}</div><div class="seg" style="flex-wrap:wrap;overflow:visible;margin:0">
       <button class="chip ${rep.kind === 'week' ? 'on' : ''}" data-act="repKind" data-k="week">Weekly</button>
       <button class="chip ${rep.kind === 'cycle' ? 'on' : ''}" data-act="repKind" data-k="cycle">${st().payMode === 'days' ? 'Pay period' : 'Monthly'}</button>
       <button class="chip ${rep.kind === 'custom' ? 'on' : ''}" data-act="repCustom">Manual dates</button>
     </div></div>
-    ${segLabels.length < 2 ? '' : `<div class="repgrp"><div class="repgrp-h">${esc(segLabel())} blocks</div><div class="seg" style="flex-wrap:wrap;overflow:visible;margin:0">${segLabels.map(s => `<button class="chip ${curSeg === s.i ? 'on' : ''}" data-act="repSeg" data-i="${s.i}">${s.label} <span class="small" style="opacity:.75">${daysInfo(s.s).n}d</span></button>`).join('')}</div></div>`}
-    ${rep.kind === 'custom' ? `<div class="grid2" style="margin-top:8px"><input type="date" id="rcFrom" value="${dkey(rep.start)}"><input type="date" id="rcTo" value="${dkey(rep.end)}"></div>` : ''}
-    <div class="row between" style="margin-top:10px">
+    ${segLabels.length < 2 ? '' : `<div class="repgrp ${F.blocks ? 'closed' : ''}"><div class="repgrp-h">${esc(segLabel())} blocks ${hb('blocks', F.blocks)}</div><div class="seg" style="flex-wrap:wrap;overflow:visible;margin:0">${segLabels.map(s => `<button class="chip ${curSeg === s.i ? 'on' : ''}" data-act="repSeg" data-i="${s.i}">${s.label} <span class="small" style="opacity:.75">${daysInfo(s.s).n}d</span></button>`).join('')}</div></div>`}
+    <div class="repgrp ${F.date ? 'closed' : ''}"><div class="repgrp-h">Selected dates ${hb('date', F.date)}</div><div>
+    ${rep.kind === 'custom' ? `<div class="grid2" style="margin-top:2px"><input type="date" id="rcFrom" value="${dkey(rep.start)}"><input type="date" id="rcTo" value="${dkey(rep.end)}"></div>` : ''}
+    <div class="row between" style="margin-top:6px">
       <button class="btn sm" data-act="repPrev" ${rep.kind === 'custom' ? 'disabled' : ''}>‹</button><b>${rangeLabel(rep)}</b><button class="btn sm" data-act="repNext" ${rep.kind === 'custom' ? 'disabled' : ''}>›</button>
-    </div>
+    </div></div></div>`}</div>`; })()}
     <div class="muted small" style="margin-top:8px">${ib('countAll')} Counting: <b>${anyCounted() ? 'working days + ' + [st().countWeekend && 'weekend', st().countLeave && 'leave', st().countHoliday && 'holiday'].filter(Boolean).join(' + ') + ` (${hm(dailyMin())} each)` : 'working days only'}</b> — change in Settings → Job settings.</div>
   </div>
   <div class="card">
@@ -1029,11 +1034,11 @@ function reportHTML() {
       const rows = ds.map(d => { const dt = pkey(d.key), g = d.type === 'work' ? schedMin(dt.getDay()) || 0 : 0, df = d.worked - g, pct = g ? Math.min(100, Math.round(d.worked / g * 100)) : 100;
         return `<tr><td><b>${DOW[dt.getDay()]} ${fmtD(dt)}</b>${d.type !== 'work' ? `<div><span class="pill ${d.type}">${TYPE_LABEL[d.type]}</span></div>` : ''}<div class="ohbar"><i class="${df >= 0 ? 'ok' : 'low'}" style="width:${pct}%"></i></div></td>
           <td class="r muted">${g ? hm(g) : '—'}</td><td class="r"><b>${hm(d.worked)}</b></td><td class="r"><b class="${df >= 0 ? 'plus' : 'minus'}">${sgn(df)}</b></td></tr>`; }).join('');
-      return `<div class="card ohcard"><h3><span>🕘 Your office hours ${ib('myHours')}</span><span class="sub">till ${asOf}</span></h3>
-        <div class="muted small" style="margin:-4px 0 10px">Compared with the office time <b>you</b> set for each weekday (Settings → Schedule). For your information only — the office balance above uses ${hm(dailyMin()).replace(' 00m', '')} per working day.</div>
-        <div class="stats"><div class="stat"><div class="v">${hm(gT)}</div><div class="k">Your time</div></div><div class="stat"><div class="v">${hm(wT)}</div><div class="k">In office</div></div><div class="stat"><div class="v ${dT >= 0 ? 'plus' : 'minus'}">${sgn(dT)}</div><div class="k">${dT >= 0 ? 'Above your time' : 'Below your time'}</div></div></div>
+      return `<div class="card ohcard"><h3><span>🎯 Your target ${ib('myHours')}</span><span class="sub">till ${asOf}</span></h3>
+        <div class="muted small" style="margin:-4px 0 10px">Compared with the target <b>you</b> set from your office hours for each weekday (Settings → Schedule). For your information only — the office balance above uses ${hm(dailyMin()).replace(' 00m', '')} per working day.</div>
+        <div class="stats"><div class="stat"><div class="v">${hm(gT)}</div><div class="k">Your target</div></div><div class="stat"><div class="v">${hm(wT)}</div><div class="k">In office</div></div><div class="stat"><div class="v ${dT >= 0 ? 'plus' : 'minus'}">${sgn(dT)}</div><div class="k">${dT >= 0 ? 'Above your target' : 'Below your target'}</div></div></div>
         <details class="morebox" style="margin-top:6px"><summary>Per day (${ds.length} days)</summary>
-          <table class="t dbd oh" style="margin-top:6px"><thead><tr><th>Date</th><th class="r">Your time</th><th class="r">In office</th><th class="r">+ / −</th></tr></thead><tbody>${rows}</tbody></table></details></div>`; })()}
+          <table class="t dbd oh" style="margin-top:6px"><thead><tr><th>Date</th><th class="r">Your target</th><th class="r">In office</th><th class="r">+ / −</th></tr></thead><tbody>${rows}</tbody></table></details></div>`; })()}
 `;
   return html;
 }
@@ -1571,7 +1576,7 @@ function renderSettings() {
       <div style="text-align:right"><div class="k">Office needs (avg ${hm(dailyMin())}/day)</div><div class="v ${myWeekTotal() >= s.weeklyHours * 60 - 0.5 ? 'plus' : 'minus'}">${hm(s.weeklyHours * 60)}</div></div>
     </div>
     ${myWeekTotal() < s.weeklyHours * 60 - 0.5 ? `<div class="banner" style="margin-bottom:8px">⚠️ Your weekly times add up to ${hm(myWeekTotal())}, ${hm(s.weeklyHours * 60 - myWeekTotal())} less than the office needs.</div>` : ''}
-    <p class="muted small"><b>Your office time</b> above is only shown for your information (on Today: "Your time 11:00 AM – 7:00 PM").<br><b>All calculations</b> — Left, Hours, Balance, Surplus / Deficit — use the office rule: <b>${hm(dailyMin())} per working day</b> and the average of the period you choose (today, week, 10 days or month).</p>
+    <p class="muted small"><b>Your office time</b> above is only shown for your information (on Today: "Your target 11:00 AM – 7:00 PM").<br><b>All calculations</b> — Left, Hours, Balance, Surplus / Deficit — use the office rule: <b>${hm(dailyMin())} per working day</b> and the average of the period you choose (today, week, 10 days or month).</p>
     <div class="switch"><span><b>Warn me if I need more than ${hm(dailyMin())} today</b><br><span class="muted small">Shown on Today when the average needs extra time today</span></span><input type="checkbox" id="sNeed" ${s.needHint !== false ? 'checked' : ''}></div>
     <button class="btn sm ghost" data-act="copySch" style="color:var(--muted)">Copy ${DOW[weekStartDay()]} time to all days…</button>
     <p class="muted small">Time in office is always counted from Punch In to Punch Out.</p>
@@ -2278,6 +2283,8 @@ function facInfo(ini) {
   if (f) return { name: f.name, phone: (f.phones || [])[0] || f.phone || '', designation: f.designation || '' };
   return { name: '', phone: '' };
 }
+const ciChip = ini => facChip(ini).replace('<span class="pill"', '<span class="pill cichip"');
+const ciRow = list => `<div class="cirow"><span class="citag">⭐ CI</span>${list.map(ciChip).join('')}</div>`;
 const facChip = ini => { const i = facInfo(ini); return `<span class="pill" style="margin:2px 4px 2px 0">${esc(ini)}${i.name ? ' · ' + esc(i.name) : ''}${i.phone ? ` <a data-act="dial" data-num="${esc(i.phone)}" style="text-decoration:none">📞</a>` : ''}</span>`; };
 const dutyDateLbl = d => { const x = pkey(d.date); return `${DOW[x.getDay()]}, ${pad(x.getDate())} ${MON[x.getMonth()]}`; };
 function myDuties() {
@@ -2305,15 +2312,15 @@ function dutyCard(d, opts = {}) {
   return `<div class="cls ${past ? 'done' : ''} ${opts.next || ds === 'now' ? 'now' : ''}" style="border-left-color:${slotColor(d)}">
     <div class="room"><b>${esc(d.room)}</b><span>Room</span></div>
     <div class="info"><div class="l1">${slotTag(d)}${dutyDateLbl(d)} · ${esc(d.time || d.shiftDisplay || '')}</div>
-      <div class="l2">${d.ci ? '<b style="color:var(--hol)">⭐ Chief Invigilator</b>' : 'Invigilator'}${d.shift ? ' · ' + esc(d.shift) : ''}${past ? ' · <b class="donetag">✅ Completed</b>' : ds === 'now' ? ' · <b style="color:var(--ok)">● Running now</b>' : opts.next ? ' · <b style="color:var(--ok)">Next duty</b>' : ''}${manFlag(d)}${d.clash && d.clash.length ? ` · <span style="color:var(--bad)">clash: ${esc(d.clash.join(', '))}</span>` : ''}</div>
+      <div class="l2">${d.ci ? '<span class="citag">⭐ Chief Invigilator</span>' : 'Invigilator'}${d.shift ? ' · ' + esc(d.shift) : ''}${past ? ' · <b class="donetag">✅ Completed</b>' : ds === 'now' ? ' · <b style="color:var(--ok)">● Running now</b>' : opts.next ? ' · <b style="color:var(--ok)">Next duty</b>' : ''}${manFlag(d)}${d.clash && d.clash.length ? ` · <span style="color:var(--bad)">clash: ${esc(d.clash.join(', '))}</span>` : ''}</div>
       ${d.with && d.with.length ? `<div class="small" style="margin-top:6px"><span class="muted">With:</span> ${d.with.map(facChip).join('')}</div>` : ''}
-      ${!d.ci && d.ciList && d.ciList.length ? `<div class="small"><span class="muted">CI:</span> ${d.ciList.map(facChip).join('')}</div>` : ''}
+      ${!d.ci && d.ciList && d.ciList.length ? ciRow(d.ciList) : ''}
       ${editMode.duty && d.id ? `<div class="acts"><button class="call" data-act="editDuty" data-id="${d.id}">✎ Edit</button></div>` : ''}
     </div></div>`;
 }
 function slotCard(g) {
   return `<div class="cls" style="border-left-color:${slotColor(g)}"><div class="room"><b>${esc(g.room)}</b><span>Room</span></div><div class="info"><div class="l1">${slotTag(g)}${dutyDateLbl(g)} · ${esc(g.time || g.shiftDisplay || '')}</div>
-    <div class="small" style="margin-top:4px">${g.facs.map(f => facChip(f) + (editMode.duty ? (() => { const o = S.invig.duties.find(x => x.date === g.date && x.slot === g.slot && x.room === g.room && x.fac === f); return o ? `<button class="call" data-act="editDuty" data-id="${o.id}" style="padding:2px 6px">✎</button> ` : ''; })() : '')).join('')}</div>${g.ciList && g.ciList.length ? `<div class="small"><span class="muted">CI:</span> ${g.ciList.map(facChip).join('')}</div>` : ''}</div></div>`;
+    <div class="small" style="margin-top:4px">${g.facs.map(f => ((g.ciList || []).includes(f) ? ciChip(f) : facChip(f)) + (editMode.duty ? (() => { const o = S.invig.duties.find(x => x.date === g.date && x.slot === g.slot && x.room === g.room && x.fac === f); return o ? `<button class="call" data-act="editDuty" data-id="${o.id}" style="padding:2px 6px">✎</button> ` : ''; })() : '')).join('')}</div>${g.ciList && g.ciList.length ? ciRow(g.ciList) : ''}</div></div>`;
 }
 function balanceCardInner() {
   const now = new Date(), kind = effKind(st().balKind || 'month');
@@ -2959,6 +2966,10 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 34, ver: '1.1.31', date: '19 Dec 2026', items: [
+    '🎯 "Your time" is now "Your target" — the office hours you gave in Settings → Schedule. Tap (i) to see how it differs from the office rule (6h per working day).',
+    '⭐ Chief Invigilator (CI) is highlighted in its own colour on every exam duty.',
+    '📅 Report: Period, blocks and the selected dates are in one group — hide or show all with one tap, or each part on its own.'] },
   { id: 33, ver: '1.1.30', date: '19 Dec 2026', items: [
     '⚙️ Settings are in groups (Most used, Phone & backup, Look & help, More), each with a short line of what is inside. Tap ↕ Reorder to move them or star the ones you use most.',
     '📝 Exam Duty → By date: pick the day from a dropdown (with ‹ › arrows). Each time slot (R1, R2 …) has its own colour and name, also in My duties.',
@@ -3125,7 +3136,8 @@ const HELP = {
   dayByDay: ['Day by day', 'Every day of the selected period with punch in–out time, leave/holiday and hours. Tap a row to edit that day. <b>CSV</b> exports the table (opens in Excel/Sheets).'],
   invig: ['Exam duty (invigilation)', 'Turn on to get a <b>Duty</b> tab. Upload the invigilator list (Excel or PDF) — and the faculty list if it is separate. You see your duties (date, time, room, Chief Invigilator, who is with you), can search by date, room or teacher, see the CI list, add your duties to the calendar and get reminders at 9 PM the evening before, and 1 hour, 15 minutes and 1 minute before.'],
   twin: ['Average you need per day', 'Left box: your <b>10 days block</b> (or this week). Right box: <b>this month</b>.<br><br>The big number is how many hours you need <b>on average on each remaining working day</b> (today counts while you have not finished it) so that the period ends at exactly 6h × working days. Example: 15h left and 5 working days left → 3h a day.<br><br>"Surplus" / "deficit" so far = what you worked up to now minus what was needed up to now. When a period is already complete, the box shows ✓ and the extra hours.'],
-  myHours: ['By your office hours', 'Shows how your worked time compares with <b>your own</b> office time for each weekday (Settings → Schedule, e.g. Sat 2:30 – 6:30 PM = 4h).<br><br>It is only for your information. The real office balance, Hours, Left and Surplus / Deficit always use the office rule of 6h per working day and the average of the chosen period.'],
+  myTarget: ['Your target', 'Your target is the office hours <b>you</b> gave for each weekday in Settings → Schedule (e.g. 11:00 AM – 7:00 PM = 8h).<br><br>It is only for your information. The office counts <b>6h per working day</b> — Left, Hours, Balance and Surplus / Deficit always use that rule and the average of the chosen period, not your target.'],
+  myHours: ['Your target', 'Shows how your time in office compares with <b>your target</b> — the office hours you gave for each weekday (Settings → Schedule, e.g. Sat 2:30 – 6:30 PM = 4h).<br><br>It is only for your information. The real office balance, Hours, Left and Surplus / Deficit always use the office rule of 6h per working day and the average of the chosen period.'],
   balToday: ['Balance till today', 'Compares what you have done with what was needed <b>up to today</b> (today\'s full target included) for this week, 10-day block or month.<br><b>Behind</b> = still owed so far, <b>Extra</b> = ahead. Below it: how much is still needed to finish the whole period and about how much per remaining working day.'],
   balance: ['Balance', '<b>Extra / Still needed in this range</b> = in office − required for the whole selected range.<br>For the current range, <b>Balance as of (date)</b> compares only the days up to that date.'],
   periods: ['Report period', '<b>Weekly</b> = current week (starts the day after your weekend). <b>Monthly</b> = 26 → 25. <b>26–05 / 06–15 / 16–25</b> = 10-day blocks. <b>Manual</b> = choose any dates. ‹ › moves to the previous / next period.'],
@@ -3185,6 +3197,7 @@ document.addEventListener('click', async e => {
   const a = el.dataset.act;
   switch (a) {
     case 'tutorials': return tutorialMenu();
+    case 'repFold': { const F = st().repFold || (st().repFold = {}); F[el.dataset.k] = !F[el.dataset.k]; save(); return renderReport(); }
     case 'setReorder': { setReorder = !setReorder; const y = scrollY; renderSettings(); return window.scrollTo(0, y); }
     case 'setReset': { delete st().setLayout; save(); const y = scrollY; renderSettings(); return window.scrollTo(0, y); }
     case 'setMv': case 'setStar': { const c0 = el.closest('.card'), t0 = c0 ? c0.getBoundingClientRect().top : 0; a === 'setMv' ? setMove(el.dataset.k, +el.dataset.d) : setStar(el.dataset.k); renderSettings();
