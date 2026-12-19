@@ -1036,7 +1036,7 @@ function reportHTML() {
       return `<table class="t dbd"><thead><tr><th>Date</th><th>In / Out</th><th class="r">In office</th><th class="r">+ / −</th></tr></thead><tbody>
       ${(st().dbdDesc ? rows.slice().reverse() : rows).map(x => { const rec = S.days[x.key] || {}, ph = rec.photos && rec.photos.length;
         return `<tr data-act="editDay" data-k="${x.key}" class="${['cl', 'ml', 'ol'].includes(x.type) ? 'lv' : ['holiday', 'weekend'].includes(x.type) ? 'off' : ''}">
-        <td><b>${fmtD(x.date)}</b>${ph ? ' 📎' : ''}<div class="dbd-dow">${DOWL[x.date.getDay()]}</div>${x.type !== 'work' ? `<div><span class="pill ${x.type}">${TYPE_LABEL[x.type]}</span></div>` : ''}${x.note ? `<div class="muted small">${esc(x.note)}</div>` : ''}</td>
+        <td><b>${fmtD(x.date)}</b>${ph ? ' 📎' : ''}<div class="dbd-dow">${DOWL[x.date.getDay()]}</div>${x.type !== 'work' ? `<div><span class="pill ${x.type}">${TYPE_LABEL[x.type]}</span></div>` : ''}${x.note ? ` <button class="info-i" data-act="dayNote" data-k="${x.key}" aria-label="Show note">i</button>` : ''}</td>
         <td>${x.in ? `<span class="io">In</span> ${x.in}<br><span class="io">Out</span> ${x.out || '—'}` : '<span class="muted">—</span>'}</td>
         <td class="r">${x.worked ? `<b>${hm(x.worked)}</b>` : '—'}</td>
         <td class="r"><b class="${x.sur == null ? 'muted' : x.sur >= 0 ? 'plus' : 'minus'}">${x.sur == null ? '—' : sgn(x.sur)}</b></td></tr>`; }).join('')}
@@ -3149,6 +3149,8 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 44, ver: '1.1.41', date: '19 Dec 2026', items: [
+    '📝 Day by day: a day\'s note is hidden behind an ⓘ button — tap it to read the note. Saves space.'] },
   { id: 43, ver: '1.1.40', date: '19 Dec 2026', items: [
     '🏖 The leave screen is now called "Leave Management".'] },
   { id: 42, ver: '1.1.39', date: '19 Dec 2026', items: [
@@ -3456,6 +3458,7 @@ document.addEventListener('click', async e => {
     case 'notPresent': { delete dayRec(todayKey()).present; save(); return renderHome(); }
     case 'holidays': return holidayManager();
     case 'leaves': return leaveManager();
+    case 'dayNote': { const k = el.dataset.k, n = (S.days[k] || {}).note || ''; const dt = pkey(k); openModal(`<h2>📝 Note</h2><div class="muted small">${DOWL[dt.getDay()]}, ${fmtD(dt)} ${dt.getFullYear()}</div><div style="white-space:pre-wrap;margin:12px 0">${esc(n)}</div><button class="btn block" id="dnClose">Close</button>`); $('#dnClose').onclick = closeModal; return; }
     case 'dbdSort': { st().dbdDesc = !st().dbdDesc; save(); return renderReport(); }
     case 'leaveForm': { const k = el.dataset.k || todayKey(), r = leaveRuns().find(x => x.keys.includes(k)); return leaveFormModal(r ? { t: r.t, from: r.from, to: r.to, note: r.note, keys: r.keys } : { t: dayType(k), from: k, to: k, note: (S.days[k] || {}).reason || '' }); }
     case 'pickReason': { homePick.reason = el.dataset.v; return renderHome(); }
