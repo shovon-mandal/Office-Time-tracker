@@ -917,24 +917,27 @@ function editDay(k) {
   const origIn = isActive ? S.active.in : r.in, origOut = isActive ? null : r.out;
   let status = dayType(k);
   let vIn = tm(origIn), vOut = tm(origOut), reason = reasonOf(k) || '', note = r.note || '';
-  let vTarget = r.target != null ? hmc(r.target) : '', moveTo = '';
+  let vTarget = r.target != null ? hmc(r.target) : '', moveTo = '', lvTo = '', showPunch = false;
   const wasLeave = ['cl', 'ml', 'ol'].includes(dayType(k));
   const draw = () => {
     openModal(`<h2>${fmtDL(d)}</h2><div class="muted small">${TYPE_LABEL[dayType(k)]} · target ${hm(targetMin(k))}</div>
     <label class="lbl">Status</label>
     <div class="chips">${['work', 'cl', 'ml', 'ol', 'holiday', 'weekend'].map(s => `<button class="chip ${s} ${status === s ? 'on' : ''}" data-st="${s}">${{ work: 'Working', cl: 'CL', ml: 'ML', ol: 'Other', holiday: 'Holiday', weekend: 'Weekend 😊' }[s]}</button>`).join('')}</div>
     ${wasLeave && ['cl', 'ml', 'ol'].includes(status) ? `<label class="lbl">Move this leave to another date <span class="muted">(optional)</span></label><input type="date" id="edMove" value="${moveTo}"><div class="muted small">This day goes back to normal and the leave moves to the date you pick.</div>` : ''}
-    <label class="lbl">Reason / Holiday name</label><input id="edReason" value="${esc(reason)}" placeholder="optional">
-    <div class="grid2"><div><label class="lbl">Punch in</label><input type="time" id="edIn" value="${vIn}"></div>
+    ${!wasLeave && ['cl', 'ml', 'ol'].includes(status) ? `<div class="grid2"><div><label class="lbl">Leave from</label><input type="date" value="${k}" disabled></div><div><label class="lbl">To <span class="muted">(optional)</span></label><input type="date" id="edLvTo" value="${lvTo}" min="${k}"></div></div><div class="muted small">For more than one day, pick the last day. Only working days are counted.</div>` : ''}
+    <label class="lbl">${['cl', 'ml', 'ol'].includes(status) ? 'Leave reason' : 'Reason / Holiday name'}</label><input id="edReason" value="${esc(reason)}" placeholder="optional">
+    ${['cl', 'ml', 'ol', 'holiday', 'weekend'].includes(status) && !vIn && !vOut && !isActive && !showPunch ? `<button class="btn sm" id="edShowPunch" style="margin-top:10px">🕘 Add punch time / target (optional)</button>` : `
+    <div class="grid2"><div><label class="lbl">Punch in${['cl', 'ml', 'ol'].includes(status) ? ' <span class="muted">(optional)</span>' : ''}</label><input type="time" id="edIn" value="${vIn}"></div>
     <div><label class="lbl">Punch out ${isActive ? '(running)' : ''}</label><input type="time" id="edOut" value="${vOut}" ${isActive ? 'disabled' : ''}></div></div>
     ${k === todayKey() ? outHistoryHTML(r) : ''}
     <label class="lbl">Target for this day (h:mm) — leave empty for default ${hm(weekdayTarget(d.getDay()))}</label><input ${DUR_ATTR} id="edTarget" value="${vTarget}" placeholder="${(weekdayTarget(d.getDay()) / 60).toFixed(2).replace(/\.?0+$/, '')}">
-    ${vIn || vOut ? '<button class="btn sm" id="edClear" style="margin-top:8px">Clear time</button>' : ''}
+    ${vIn || vOut ? '<button class="btn sm" id="edClear" style="margin-top:8px">Clear time</button>' : ''}`}
     <label class="lbl">Note</label><textarea id="edNote">${esc(note)}</textarea>
     <button class="btn sm block" id="edPhotos" style="margin-top:8px">📎 Leave form / notice photo${photosOf(k).length ? ` (${photosOf(k).length})` : ' — optional'}</button>
     <div class="grid2" style="margin-top:14px"><button class="btn" id="edCancel">Cancel</button><button class="btn primary" id="edSave">Save</button></div>`);
     $$('#sheet [data-st]').forEach(b => b.onclick = () => { collect(); status = b.dataset.st; draw(); });
     if ($('#edClear')) $('#edClear').onclick = () => { collect(); vIn = ''; vOut = ''; draw(); };
+    if ($('#edShowPunch')) $('#edShowPunch').onclick = () => { collect(); showPunch = true; draw(); };
     $('#edCancel').onclick = closeModal;
     $('#edPhotos').onclick = () => { collect(); photosModal(k, draw); };
     $('#edSave').onclick = async () => {
@@ -951,6 +954,8 @@ function editDay(k) {
       if (reason.trim() !== (reasonOf(k) || '')) changes.push(`Reason: <b>${esc(reason.trim()) || '—'}</b>`);
       if (note !== (r.note || '')) changes.push('Note updated');
       const mvOk = moveTo && moveTo !== k && ['cl', 'ml', 'ol'].includes(status);
+      const rangeOk = !wasLeave && lvTo && lvTo > k && ['cl', 'ml', 'ol'].includes(status);
+      if (rangeOk) changes.push(`Leave till: <b>${fmtDL(pkey(lvTo))}</b>`);
       if (mvOk) changes.push(`Leave moved to: <b>${fmtDL(pkey(moveTo))}</b>`);
       if (!changes.length) { closeModal(); return toast('No changes'); }
       if (!(await confirmBox('Save changes?', `${fmtDL(d)}<br><br>${changes.join('<br>')}`, 'Yes, save'))) return draw();
@@ -967,9 +972,11 @@ function editDay(k) {
         if (nIn && nIn !== origIn) rec.ins = [...(rec.ins || []), { at: nIn, type: 'edit', when: Date.now() }];
       }
       rec.edited = true;
+      let extra = 0;
+      if (rangeOk) { const nx = dkey(addDays(d, 1)); let rr = applyLeave(status, nx, lvTo, rec.reason, true); if (rr.punched && await confirmBox('Mark punched days as leave?', `${rr.punched} day${rr.punched === 1 ? ' has' : 's have'} a punch time. Mark ${rr.punched === 1 ? 'it' : 'them'} as leave too? The punch times are kept.`, 'Yes, mark as leave')) rr = applyLeave(status, nx, lvTo, rec.reason, true, true); extra = rr.added; }
       if (mvOk) { const tg = dayRec(moveTo); tg.status = status; tg.reason = rec.reason; tg.edited = true; rec.status = 'auto'; rec.reason = ''; }
       if (!rec.in && !rec.out && rec.status === 'auto' && !rec.note && !rec.reason && rec.target == null && !(rec.photos && rec.photos.length)) delete S.days[k];
-      save(); closeModal(); render(); scheduleAll(); toast(mvOk ? `Saved ✓ · leave moved to ${fmtD(pkey(moveTo))}` : 'Saved ✓');
+      save(); closeModal(); render(); scheduleAll(); toast(mvOk ? `Saved ✓ · leave moved to ${fmtD(pkey(moveTo))}` : extra ? `Saved ✓ · ${extra + 1} days of leave` : 'Saved ✓');
     };
   };
   const collect = () => {
@@ -977,6 +984,7 @@ function editDay(k) {
     if (i) vIn = i.value; if (o && !o.disabled) vOut = o.value; if (rr) reason = rr.value; if (n) note = n.value;
     const tg = $('#edTarget'); if (tg) vTarget = tg.value;
     const mv = $('#edMove'); if (mv) moveTo = mv.value;
+    const lt = $('#edLvTo'); if (lt) lvTo = lt.value;
   };
   draw();
 }
@@ -3189,6 +3197,8 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 48, ver: '1.1.45', date: '19 Dec 2026', items: [
+    '🏖 Calendar → tap a day → CL / ML / Other: punch in/out is hidden (optional), and you get a "To" date to take leave for several days at once.'] },
   { id: 47, ver: '1.1.44', date: '19 Dec 2026', items: [
     '🛠 Day by day: the ⓘ button now shows the details for leave and holidays too (leave reason, holiday name and your note).',
     '🎉 Calendar: holidays and leave get their own emoji — 🎉 Holiday, 😎 CL, 🤒 ML, 🌴 Other.'] },
