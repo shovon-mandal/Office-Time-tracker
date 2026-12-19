@@ -470,7 +470,7 @@ html[data-fs=l] #app, html[data-fs=l] #modal { zoom: 1.12; }
 :root { --ci: #be185d; --ci-soft: #fce7f3; }
 [data-theme="dark"] { --ci: #f472b6; --ci-soft: #83184355; }
 .citag { display: inline-block; background: var(--ci); color: #fff; font-size: 11px; font-weight: 800; border-radius: 6px; padding: 1px 7px; margin-right: 6px; }
-.cirow { margin-top: 6px; padding: 5px 6px; border-radius: 10px; background: var(--ci-soft); border: 1px solid var(--ci); font-size: 12.5px; }
+.cirow { margin-top: 6px; padding: 0; background: none; border: 0; font-size: 12.5px; }
 .pill.cichip { background: var(--ci-soft); color: var(--ci); border: 1px solid var(--ci); font-weight: 700; }
 /* report: one foldable group */
 .repwrap { border: 1px solid var(--line); border-radius: 14px; padding: 8px 10px; margin-top: 6px; background: var(--card2); }

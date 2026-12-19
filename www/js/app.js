@@ -3215,6 +3215,8 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 51, ver: '1.1.48', date: '19 Dec 2026', items: [
+    '📝 Exam duty: the Chief Invigilator line no longer sits in a big pink box — just the ⭐ CI tag and the pink name.'] },
   { id: 50, ver: '1.1.47', date: '19 Dec 2026', items: [
     '📄 Settings → Leave form: the NUBTK form stays the default, and anyone can upload their own Word (.docx) form with {NAME}, {DATES}, {TOTAL}… fields — the app fills it in.'] },
   { id: 49, ver: '1.1.46', date: '19 Dec 2026', items: [
