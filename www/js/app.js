@@ -621,7 +621,9 @@ function dmyInputs(root = document) {
     const w = document.createElement('span'); w.className = 'dmywrap'; inp.parentNode.insertBefore(w, inp); w.appendChild(inp);
     const t = document.createElement('span'); t.className = 'dmytxt'; w.appendChild(t);
     const upd = () => { t.textContent = dmy(inp.value) || 'dd/mm/yyyy'; t.classList.toggle('empty', !inp.value); };
-    inp.addEventListener('input', upd); inp.addEventListener('change', upd); upd();
+    inp.addEventListener('input', upd); inp.addEventListener('change', upd); inp.addEventListener('blur', upd); upd();
+    const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+    Object.defineProperty(inp, 'value', { configurable: true, get() { return desc.get.call(this); }, set(v) { desc.set.call(this, v); upd(); } });
   });
 }
 new MutationObserver(ms => { if (ms.some(m => m.addedNodes.length)) dmyInputs(); }).observe(document.body, { childList: true, subtree: true });
@@ -1938,12 +1940,12 @@ let LFmod = null;
 const LV_NAME = { cl: 'Casual Leave', ml: 'Medical Leave', ol: 'Other Leave' };
 let lvPick = { t: 'cl', skip: true };
 // put one leave on each day of a range; weekends / holidays / days with a punch are skipped
-function applyLeave(t, from, to, note, skipOff) {
+function applyLeave(t, from, to, note, skipOff, force) {
   let a = pkey(from), b = pkey(to || from); if (b < a) [a, b] = [b, a];
   const r = { added: 0, off: 0, punched: 0 };
   for (let d = new Date(a); d <= b; d = addDays(d, 1)) {
     const k = dkey(d), x = S.days[k] || {};
-    if (x.in || (S.active && dkey(new Date(S.active.in)) === k)) { r.punched++; continue; }
+    if (!force && (x.in || (S.active && dkey(new Date(S.active.in)) === k))) { r.punched++; continue; }
     if (skipOff && autoType(k) !== 'work') { r.off++; continue; }
     const rec = dayRec(k); rec.status = t; if (note) rec.reason = note; r.added++;
   }
@@ -1959,6 +1961,31 @@ function leaveRuns() {
     else out.push({ t: x.status, from: k, to: k, note: x.reason || '', keys: [k], n: 1 });
   });
   return out;
+}
+function leaveEdit(r) {
+  const f = { t: r.t, from: r.from, to: r.to, note: r.note || '', skip: true };
+  const draw = () => {
+    openModal(`<h2>✏️ Edit leave</h2><div class="muted small">Now: ${LV_NAME[r.t]} · ${fmtD(pkey(r.from))}${r.to !== r.from ? ' – ' + fmtD(pkey(r.to)) : ''} · ${r.n} day${r.n === 1 ? '' : 's'}</div>
+      <label class="lbl" style="margin-top:10px">Type</label><div class="chips">${['cl', 'ml', 'ol'].map(t => `<button class="chip ${t} ${f.t === t ? 'on' : ''}" data-let="${t}">${t === 'ol' ? 'Other' : t.toUpperCase()}</button>`).join('')}</div>
+      <div class="grid2"><div><label class="lbl">From</label><input type="date" id="leFrom" value="${f.from}"></div><div><label class="lbl">To</label><input type="date" id="leTo" value="${f.to}"></div></div>
+      <label class="lbl">Note</label><input id="leNote" value="${esc(f.note)}" placeholder="e.g. Family program">
+      <label class="switch" style="margin-top:6px"><span class="small">Skip weekends and holidays</span><input type="checkbox" id="leSkip" ${f.skip ? 'checked' : ''}></label>
+      <div class="grid2" style="margin-top:14px"><button class="btn" id="leCancel">Cancel</button><button class="btn primary" id="leSave">Save</button></div>`);
+    const collect = () => { f.from = $('#leFrom').value; f.to = $('#leTo').value; f.note = $('#leNote').value.trim(); f.skip = $('#leSkip').checked; };
+    $$('#sheet [data-let]').forEach(b => b.onclick = () => { collect(); f.t = b.dataset.let; draw(); });
+    $('#leCancel').onclick = () => leaveManager();
+    $('#leSave').onclick = async () => {
+      collect(); if (!f.from) return toast('Pick a date');
+      const to = f.to && f.to >= f.from ? f.to : f.from;
+      const old = r.keys.map(k => ({ k, st: S.days[k] && S.days[k].status, rs: S.days[k] && S.days[k].reason }));
+      r.keys.forEach(clearLeaveDay);
+      let res = applyLeave(f.t, f.from, to, f.note, f.skip);
+      if (res.punched && await confirmBox('Mark punched days as leave?', `${res.punched} day${res.punched === 1 ? ' has' : 's have'} a punch time. Mark ${res.punched === 1 ? 'it' : 'them'} as leave too? The punch times are kept.`, 'Yes, mark as leave')) res = applyLeave(f.t, f.from, to, f.note, f.skip, true);
+      if (!res.added) { old.forEach(o => { const d = dayRec(o.k); d.status = o.st; d.reason = o.rs || ''; }); save(); toast('No working day in those dates — not changed', 3500); return leaveManager(); }
+      save(); scheduleAll(); render(); leaveManager(); toast(`✓ Leave updated · ${res.added} day${res.added === 1 ? '' : 's'}`, 3500);
+    };
+  };
+  draw();
 }
 function clearLeaveDay(k) {
   const x = S.days[k]; if (!x) return;
@@ -1980,17 +2007,18 @@ function leaveManager() {
     <textarea id="lvBulk" rows="4" placeholder="CL 10 Jan 2027 Family program&#10;ML 15-01-2027 to 17-01-2027 Fever&#10;Other 2 Feb 2027 Adjustment"></textarea>
     <button class="btn block" style="margin-top:6px" id="lvBulkAdd">＋ Add all lines</button>
     <div class="row between" style="align-items:center"><div class="daytitle">This leave year &amp; upcoming (${runs.length})</div>${runs.length > 1 ? `<button class="btn sm" id="lvSort">${st().lvAsc ? '↑ Oldest first' : '↓ Newest first'}</button>` : ''}</div>
-    ${runs.length ? runs.map((r, i) => `<div class="li"><span class="pill ${r.t}" style="min-width:44px;text-align:center">${r.t === 'ol' ? 'Other' : r.t.toUpperCase()}</span><div class="grow"><b>${r.from === r.to ? `${DOW[pkey(r.from).getDay()]} ${fmtD(pkey(r.from))}` : `${fmtD(pkey(r.from))} – ${fmtD(pkey(r.to))}`} · ${r.n} day${r.n === 1 ? '' : 's'}</b><span>${esc(r.note || LV_NAME[r.t])}${r.from < ya ? ' · started last leave year' : ''}</span></div><button class="call" data-lvform="${i}" title="Leave form">📄</button><button class="call" data-lvdel="${i}">✕</button></div>`).join('') : '<div class="empty">No leave yet</div>'}
+    ${runs.length ? runs.map((r, i) => `<div class="li"><span class="pill ${r.t}" style="min-width:44px;text-align:center">${r.t === 'ol' ? 'Other' : r.t.toUpperCase()}</span><div class="grow"><b>${r.from === r.to ? `${DOW[pkey(r.from).getDay()]} ${fmtD(pkey(r.from))}` : `${fmtD(pkey(r.from))} – ${fmtD(pkey(r.to))}`} · ${r.n} day${r.n === 1 ? '' : 's'}</b><span>${esc(r.note || LV_NAME[r.t])}${r.from < ya ? ' · started last leave year' : ''}</span></div><button class="call" data-lvedit="${i}" title="Edit">✏️</button><button class="call" data-lvform="${i}" title="Leave form">📄</button><button class="call" data-lvdel="${i}">✕</button></div>`).join('') : '<div class="empty">No leave yet</div>'}
     <button class="btn block" style="margin-top:14px" id="lvClose">Done</button>`);
   const done = msg => { save(); scheduleAll(); render(); leaveManager(); if (msg) toast(msg, 4000); };
   const say = (r, n) => `✓ ${r.added} day${r.added === 1 ? '' : 's'} of leave added${n ? ` from ${n} lines` : ''}${r.off ? ` · ${r.off} weekend/holiday skipped` : ''}${r.punched ? ` · ${r.punched} day${r.punched === 1 ? '' : 's'} with a punch skipped` : ''}`;
   $$('#sheet [data-lvt]').forEach(b => b.onclick = () => { lvPick.t = b.dataset.lvt; leaveManager(); });
   $('#lvSkip').onchange = e => { lvPick.skip = e.target.checked; };
   if ($('#lvSort')) $('#lvSort').onclick = () => { st().lvAsc = !st().lvAsc; save(); leaveManager(); };
-  $('#lvAdd').onclick = () => {
+  $('#lvAdd').onclick = async () => {
     const f = $('#lvFrom').value, t = $('#lvTo').value; if (!f) return toast('Pick a date');
-    const r = applyLeave(lvPick.t, f, t || f, $('#lvNote').value.trim(), lvPick.skip);
-    if (!r.added) return toast(r.punched ? 'Those days already have a punch — not changed' : 'No working day in that range', 3500);
+    const note = $('#lvNote').value.trim(); let r = applyLeave(lvPick.t, f, t || f, note, lvPick.skip);
+    if (r.punched && await confirmBox('Mark punched days as leave?', `${r.punched} day${r.punched === 1 ? ' has' : 's have'} a punch time. Mark ${r.punched === 1 ? 'it' : 'them'} as leave too? The punch times are kept.`, 'Yes, mark as leave')) { const r2 = applyLeave(lvPick.t, f, t || f, note, lvPick.skip, true); r = { ...r2, punched: 0 }; }
+    if (!r.added) { leaveManager(); return toast(r.punched ? 'Those days have a punch — not changed' : 'No working day in that range', 3500); }
     done(say(r));
   };
   $('#lvBulkAdd').onclick = () => {
@@ -2004,6 +2032,7 @@ function leaveManager() {
     if (!tot.added) return toast(bad ? 'No dates found. Use e.g. "CL 10 Jan 2027 Family program"' : 'No working day in those dates', 3500);
     done(say(tot, n) + (bad ? ` · ${bad} line${bad === 1 ? '' : 's'} not understood` : ''));
   };
+  $$('#sheet [data-lvedit]').forEach(b => b.onclick = () => { const r = runs[+b.dataset.lvedit]; if (r) leaveEdit(r); });
   $$('#sheet [data-lvdel]').forEach(b => b.onclick = async () => {
     const r = runs[+b.dataset.lvdel]; if (!r) return;
     if (!(await confirmBox('Remove this leave?', `${LV_NAME[r.t]} · ${r.n} day${r.n === 1 ? '' : 's'}. Those days go back to normal.`, 'Remove', true))) return leaveManager();
@@ -3149,6 +3178,9 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 45, ver: '1.1.42', date: '19 Dec 2026', items: [
+    '✏️ Leave Management: every leave has an Edit button — change the type, dates or note.',
+    '🏖 Adding leave on a day that already has a punch now asks you, instead of skipping it.'] },
   { id: 44, ver: '1.1.41', date: '19 Dec 2026', items: [
     '📝 Day by day: a day\'s note is hidden behind an ⓘ button — tap it to read the note. Saves space.'] },
   { id: 43, ver: '1.1.40', date: '19 Dec 2026', items: [
