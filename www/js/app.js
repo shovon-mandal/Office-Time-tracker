@@ -806,16 +806,17 @@ function tick(full) {
       const sumLine = hk === 'today' ? (!my ? 'No office today' : pl.need > 0 ? `<b>${hm(pl.need)}</b> left today` : 'Today complete ✅')
         : pl.need <= 0 ? `${KL[hk]} complete ✅` : `${KL[hk]}: <b>${hm(pl.need)}</b> left${pl.days && pl.avg > 0 ? ` · <b>${hm(pl.avg)}</b>/day` : ''}`;
       const open = !!st().hintOpen;
-      nh.innerHTML = st().needHint === false ? '' : `<div class="stat hintbox ${open ? 'open' : ''}" style="margin:0 0 10px;text-align:left"><div class="row between hint-sum" data-act="togHint"><span>📅 ${sumLine}${open ? '' : '<small class="hint-tap">Tap to see details or change the average</small>'}</span><span class="chev">${open ? 'Hide ▴' : 'Details ▾'}</span></div>${open ? `<div style="margin-top:8px">${sel}${body}</div>` : ''}</div>`;
+      nh.innerHTML = st().needHint === false ? '' : `<div class="stat hintbox ${open ? 'open' : ''}" style="margin:0 0 10px;text-align:left"><div class="row between hint-sum" data-act="togHint"><span>📅 ${open ? '<b>Average for today\'s need</b>' : sumLine}${open ? '' : '<small class="hint-tap">Tap to see details or change the average</small>'}</span><span class="chev">${open ? 'Hide ▴' : 'Details ▾'}</span></div>${open ? `<div style="margin-top:8px">${sel}<div class="muted small">This sets the average used for "Need … today" above. The full numbers are in Balance till today below.</div></div>` : ''}</div>`;
     }
     const bc = $('#balCard'); if (bc) bc.innerHTML = balanceCardInner();
     const ps = st().progressShow;
+    const shownK = effKind(st().balKind || 'auto');
     if ($('#progs')) $('#progs').innerHTML =
-      (ps.today ? progressHTML('Today', `need by ${{ today: 'Today', week: 'Week', seg: segLabel(), month: payLabel() }[hk] || ''} average`, creditMin(k), tgt) : '') +
-      (ps.week ? progressHTML('This week', rangeLabel(wk), sw.credit, sw.target, { toDate: sw.targetToDate, plan: aheadPlan(wk) }) : '') +
-      (ps.seg && hasBlocks() ? progressHTML(segLabel(), rangeLabel(sg), ssg.credit, ssg.target, { toDate: ssg.targetToDate, plan: aheadPlan(sg) }) : '') +
-      (ps.month ? progressHTML('This month', rangeLabel(cy), sc.credit, sc.target, { toDate: sc.targetToDate, plan: aheadPlan(cy), extra: `${sc.counts.work} working days` }) : '') ||
-      '<div class="empty">Select which progress bars to show using the buttons above</div>';
+      (ps.today && shownK !== 'today' ? progressHTML('Today', `need by ${{ today: 'Today', week: 'Week', seg: segLabel(), month: payLabel() }[hk] || ''} average`, creditMin(k), tgt) : '') +
+      (ps.week && shownK !== 'week' ? progressHTML('This week', rangeLabel(wk), sw.credit, sw.target, { toDate: sw.targetToDate, plan: aheadPlan(wk) }) : '') +
+      (ps.seg && hasBlocks() && shownK !== 'seg' ? progressHTML(segLabel(), rangeLabel(sg), ssg.credit, ssg.target, { toDate: ssg.targetToDate, plan: aheadPlan(sg) }) : '') +
+      (ps.month && shownK !== 'month' ? progressHTML('This month', rangeLabel(cy), sc.credit, sc.target, { toDate: sc.targetToDate, plan: aheadPlan(cy), extra: `${sc.counts.work} working days` }) : '') ||
+      '<div class="empty">Pick other periods above (the one shown at the top is not repeated here)</div>';
   }
 }
 setInterval(() => tick(false), 1000);
@@ -2508,14 +2509,9 @@ function balanceCardInner() {
   return `<h3><span>⚖️ Balance till today ${ib('balToday')}</span><span class="sub">${rangeLabel(r)}</span></h3>
     <div class="chips" style="justify-content:flex-start;margin-bottom:6px">${[['auto', '⚡ Highest (auto)'], ...kindChips()].map(([a, l]) => `<button class="chip sm ${(isAuto ? a === 'auto' : kind === a) ? 'on' : ''}" data-act="balKind" data-v="${a}">${l}</button>`).join('')}</div>${isAuto ? `<div class="muted small" style="margin:-2px 0 8px">Auto picks whichever needs more today — now: <b>${{ week: 'Week', seg: segLabel(), month: payLabel() }[kind] || kind}</b>.</div>` : ''}
     ${progressHTML({ today: 'Today', week: 'This week', seg: segLabel(), month: st().payMode === 'days' ? 'This pay period' : 'This month' }[kind], kind === 'today' ? '' : rangeLabel(r), sum.credit, sum.target, kind === 'today' ? {} : { toDate: sum.targetToDate })}
-    <div class="stats" style="margin-bottom:8px">
-      <div class="stat"><div class="v">${hm(sum.creditToDate)}</div><div class="k">Done up to ${fmtD(now)}</div></div>
-      <div class="stat"><div class="v">${hm(sum.targetToDate)}</div><div class="k">${sum.todayOpen ? 'Needed so far' : `Needed up to ${fmtD(now)}`}</div></div>
-      <div class="stat"><div class="v ${bal >= 0 ? 'plus' : 'minus'}">${bal >= 0 ? '+' : '−'}${hm(Math.abs(bal))}</div><div class="k">${bal >= 0 ? 'Extra so far' : 'Behind so far'}</div></div>
-    </div>
     ${(() => { const tDone = !(S.active && dkey(new Date(S.active.in)) === tk) && recOf(tk).out, past = sum.days.filter(d => (d.key < tk || (d.key === tk && tDone)) && d.target > 0); if (!past.length) return ''; const avg = past.reduce((a, d) => a + d.credit, 0) / past.length, per = dailyMin(), dv = avg - per;
       return `<div class="stat" style="margin-bottom:8px;display:flex;justify-content:space-between;align-items:center"><div><div class="k">Your average per day (${past.length} day${past.length === 1 ? '' : 's'})</div><div class="v ${dv >= 0 ? 'plus' : 'minus'}">${hm(avg)}</div><div class="k" style="color:var(${dv >= 0 ? '--ok' : '--warn'})">${dv >= 0 ? '+' : '−'}${hm(Math.abs(dv))}/day vs office ${hm(per)}</div></div><div style="text-align:right"><div class="k">Needed per day · ${{ today: 'today', week: 'this week', seg: `${segLabel()} avg`, month: st().payMode === 'days' ? 'this pay period' : 'this month' }[kind]}</div><div class="v">${kind === 'today' ? hm(targetMin(tk)) : pl.days ? hm(pl.avg) : needAll > 0 ? '—' : '0h 00m'}</div><div class="k">${kind === 'today' ? 'office day' : pl.days ? `for ${pl.days} working day${pl.days === 1 ? '' : 's'} left` : needAll > 0 ? 'no working day left' : 'complete ✓'}</div></div></div>`; })()}
-    <div class="muted small">${kind === 'today' && !targetMin(tk) ? `No office today (${TYPE_LABEL[dayType(tk)]}).` : needAll > 0 ? `To finish ${periodWord(kind)}: <b>${hm(needAll)}</b> more${kind === 'today' ? '' : perDayText(pl, true)}.` : `✅ ${kind === 'today' ? 'Today' : kind === 'week' ? 'Week' : kind === 'seg' ? segLabel() + ' block' : payLabel()} complete (+${hm(sum.credit - sum.target)}).`}</div>
+    <div class="muted small">${kind === 'today' && !targetMin(tk) ? `No office today (${TYPE_LABEL[dayType(tk)]}).` : needAll > 0 ? '' : `✅ ${kind === 'today' ? 'Today' : kind === 'week' ? 'Week' : kind === 'seg' ? segLabel() + ' block' : payLabel()} complete (+${hm(sum.credit - sum.target)}).`}</div>
     <button class="linkbtn" data-act="allProg" style="margin-top:8px">${st().allProg ? 'Hide all periods ▴' : 'Show all periods (Today · Week · 10 days · Month) ▾'}</button>
     ${st().allProg ? `<div class="nu-body"><div class="muted small" style="margin-bottom:6px">${anyCounted() ? 'Counting ' + [st().countWeekend && 'weekend', st().countLeave && 'leave', st().countHoliday && 'holiday'].filter(Boolean).join(' + ') + ' as 6h' : 'Working days only'} ${ib('progress')}</div><div class="chips">${kindChips().map(([k2, l]) => `<button class="chip sm ${st().progressShow[k2] ? 'on' : ''}" data-act="togProg" data-p="${k2}">${l}</button>`).join('')}</div><div id="progs"></div></div>` : ''}`;
 }
@@ -3216,6 +3212,8 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 53, ver: '1.1.51', date: '19 Dec 2026', items: [
+    '🧹 Balance till today: no repeated numbers — the three boxes and the "To finish…" line said the same as the progress bar, and Show all periods no longer repeats the period shown on top. The Need today box now only picks the average (its numbers were repeated below).'] },
   { id: 52, ver: '1.1.49', date: '19 Dec 2026', items: [
     '⚖️ "Hours" is now "Balance till today", with the same ⚡ Highest (auto) button as Need today — it opens on whichever needs more (10 days block or month). Tap any other period to choose yourself.'] },
   { id: 51, ver: '1.1.48', date: '19 Dec 2026', items: [
