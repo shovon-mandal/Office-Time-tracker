@@ -446,3 +446,22 @@ html[data-fs=l] #app, html[data-fs=l] #modal { zoom: 1.12; }
 .obdots span { width: 22px; height: 5px; border-radius: 5px; background: var(--line); }
 .obdots span.on { background: var(--primary); } .obdots span.done { background: color-mix(in srgb, var(--primary) 50%, var(--line)); }
 .obdots b { margin-left: 6px; font-weight: 600; }
+
+/* settings groups + reorder */
+.setbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 4px 2px 2px; flex-wrap: wrap; }
+.setgrp { font-size: 12px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--primary); margin: 16px 4px 6px; }
+.setempty { margin: 0 4px 8px; }
+.setdesc { font-size: 12px; color: var(--muted); margin: 2px 0 6px; }
+.card.cz.closed > .setdesc { display: block !important; margin-bottom: 0; }
+.setmv { display: flex; gap: 6px; margin: 8px 0 2px; }
+.card.cz.closed > .setmv { display: flex !important; }
+.card.reord { outline: 1px dashed var(--line); }
+
+/* exam duty time slots */
+.slottag { display: inline-block; color: #fff; font-size: 11px; font-weight: 800; border-radius: 6px; padding: 1px 6px; margin-right: 6px; vertical-align: 1px; }
+.slothead { display: flex; align-items: center; gap: 8px; margin: 12px 2px 6px; padding-bottom: 4px; border-bottom: 2px solid var(--sc); font-weight: 700; font-size: 14px; }
+.slothead .muted { margin-left: auto; }
+
+/* report period groups */
+.repgrp { border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; margin-top: 8px; }
+.repgrp-h { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 6px; display: flex; align-items: center; gap: 4px; }

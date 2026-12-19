@@ -563,7 +563,7 @@ function applyCollapse() {
     const sp = h.querySelector('span'), id = c.dataset.cz || (base + ':' + czSlug(sp ? sp.textContent : h.textContent)); c.dataset.cz = id;
     c.classList.add('cz'); const def = base === 'settings' ? false : true;
     c.classList.toggle('closed', !(id in cz ? cz[id] : def));
-    if (!c.querySelector(':scope > .cz-peek')) { let t = ''; try { t = czPeek(id, c); } catch { } if (t) { const pk = document.createElement('div'); pk.className = 'cz-peek'; pk.innerHTML = t; h.after(pk); } }
+    if (!c.querySelector(':scope > .cz-peek')) { let t = ''; try { t = czPeek(id, c); } catch { } if (t) { const pk = document.createElement('div'); pk.className = 'cz-peek'; pk.innerHTML = t; const nx = h.nextElementSibling; (nx && nx.classList.contains('setdesc') ? nx : h).after(pk); } }
   });
 }
 // one important line shown when a card is folded
@@ -885,6 +885,9 @@ function renderHistory() {
     ${(() => { const up = S.holidays.filter(h => (h.to || h.from) >= todayKey()).sort((a, b) => a.from.localeCompare(b.from)).slice(0, 4); return up.length ? up.map(h => `<div class="li"><div class="avatar">${pkey(h.from).getDate()}<br>${MON[pkey(h.from).getMonth()]}</div><div class="grow"><b>${esc(h.name)}</b><span>${hRange(h)}</span></div></div>`).join('') : '<div class="muted small">No upcoming holidays. Add your academic calendar holiday list once — those days become holidays automatically.</div>'; })()}
     <button class="btn block" style="margin-top:8px" data-act="holidays">📅 Manage holiday list</button>
   </div>
+  <div class="card"><h3><span>🏖 Leave</span><span class="sub">${(L => `CL ${L.cl.rem} left · ML ${L.ml.rem} left`)(leaveInfo())}</span></h3>
+    <button class="btn block" data-act="leaves">🏖 Add leave for many days · see all leave</button>
+  </div>
   ${reportHTML()}`;
   attachReport();
 }
@@ -972,12 +975,12 @@ function reportHTML() {
   const avg = sum.counts.work ? sum.worked / Math.max(1, sum.days.filter(d => d.type === 'work' && d.key <= tk && d.worked > 0).length) : 0;
   const html = `
   <div class="card"><h3><span>📊 Report</span><span class="sub">${rangeLabel(rep)} · ${daysTxt(rep)}</span></h3>
-    <div class="seg" style="align-items:center;flex-wrap:wrap;overflow:visible">
-      ${ib('periods')}<button class="chip ${rep.kind === 'week' ? 'on' : ''}" data-act="repKind" data-k="week">Weekly</button>
+    <div class="repgrp"><div class="repgrp-h">${ib('periods')} Period</div><div class="seg" style="flex-wrap:wrap;overflow:visible;margin:0">
+      <button class="chip ${rep.kind === 'week' ? 'on' : ''}" data-act="repKind" data-k="week">Weekly</button>
       <button class="chip ${rep.kind === 'cycle' ? 'on' : ''}" data-act="repKind" data-k="cycle">${st().payMode === 'days' ? 'Pay period' : 'Monthly'}</button>
-      ${segLabels.length < 2 ? '' : segLabels.map(s => `<button class="chip ${curSeg === s.i ? 'on' : ''}" data-act="repSeg" data-i="${s.i}">${s.label} <span class="small" style="opacity:.75">${daysInfo(s.s).n}d</span></button>`).join('')}
-      <button class="chip ${rep.kind === 'custom' ? 'on' : ''}" data-act="repCustom">Manual</button>
-    </div>
+      <button class="chip ${rep.kind === 'custom' ? 'on' : ''}" data-act="repCustom">Manual dates</button>
+    </div></div>
+    ${segLabels.length < 2 ? '' : `<div class="repgrp"><div class="repgrp-h">${esc(segLabel())} blocks</div><div class="seg" style="flex-wrap:wrap;overflow:visible;margin:0">${segLabels.map(s => `<button class="chip ${curSeg === s.i ? 'on' : ''}" data-act="repSeg" data-i="${s.i}">${s.label} <span class="small" style="opacity:.75">${daysInfo(s.s).n}d</span></button>`).join('')}</div></div>`}
     ${rep.kind === 'custom' ? `<div class="grid2" style="margin-top:8px"><input type="date" id="rcFrom" value="${dkey(rep.start)}"><input type="date" id="rcTo" value="${dkey(rep.end)}"></div>` : ''}
     <div class="row between" style="margin-top:10px">
       <button class="btn sm" data-act="repPrev" ${rep.kind === 'custom' ? 'disabled' : ''}>‹</button><b>${rangeLabel(rep)}</b><button class="btn sm" data-act="repNext" ${rep.kind === 'custom' ? 'disabled' : ''}>›</button>
@@ -1438,6 +1441,63 @@ function periodSettingsHTML(s) {
     ${g.length > 1 ? `<div style="margin-top:6px">${g.map(x => `<div class="row between small" style="padding:2px 0"><span>${fmtD(x.start)} – ${fmtD(x.end)}</span><span class="muted">${daysTxt(x)}</span></div>`).join('')}</div>` : ''}
   </div>`;
 }
+// ---- Settings: groups, a short "what's inside" line on each card, and your own order ----
+const SET_GROUPS = [['top', '⭐ Most used'], ['phone', '📱 Phone, alerts & backup'], ['look', '🎨 Look & help'], ['more', '⚙️ More']];
+const SET_DEFAULT = { top: ['profile', 'job-settings', 'schedule-target', 'leave-per-year', 'holiday-list', 'notifications'], phone: ['widget-shortcuts', 'permissions', 'backup-restore'], look: ['text-size', 'animations', 'tutorial'], more: ['features', 'manual-changes', 'share-this-app'] };
+const SET_DESC = {
+  'profile': 'Your name, initial and teacher from the routine', 'job-settings': 'Office hours a day / week, weekend, pay month',
+  'schedule-target': 'Your own office time for each weekday', 'leave-per-year': 'CL / ML quota and when the leave year starts',
+  'holiday-list': 'Add holidays one by one or paste many', 'notifications': 'Class, punch, night and month-end reminders',
+  'widget-shortcuts': 'Home-screen widget, timer in the notification bar', 'permissions': 'Notifications, exact alarm, battery saver',
+  'backup-restore': 'Auto backup, save to file, restore on a new phone', 'text-size': 'Make all text smaller or bigger',
+  'animations': 'Page animations on / off and their style', 'tutorial': 'Step-by-step tours and the ? help button',
+  'features': 'Turn the Classes and Exam Duty tabs on / off', 'manual-changes': 'Show the "Added manually" / "Edited" tags',
+  'share-this-app': 'Send the download link to colleagues' };
+let setReorder = false;
+function setLayout() {
+  const L = st().setLayout && typeof st().setLayout === 'object' ? st().setLayout : SET_DEFAULT, out = {};
+  SET_GROUPS.forEach(([g]) => out[g] = (L[g] || []).slice());
+  return out;
+}
+function organizeSettings() {
+  const cards = {}, list = $$('#view > .card').filter(c => !c.dataset.nocz && !c.classList.contains('updcard'));
+  list.forEach(c => { const sp = c.querySelector(':scope > h3 > span'); if (!sp) return; const sl = czSlug(sp.textContent), k = sl.replace(/-i$/, ''); c.dataset.cz = 'settings:' + sl; c.dataset.sk = k; cards[k] = c; });
+  const L = setLayout(), placed = new Set(Object.values(L).flat());
+  Object.keys(cards).forEach(k => { if (!placed.has(k)) L.more.push(k); });
+  const anchor = $('#view > .card[data-nocz]'), parent = $('#view');
+  const bar = document.createElement('div'); bar.className = 'setbar';
+  bar.innerHTML = setReorder ? `<span class="small"><b>Reorder:</b> ▲ ▼ move a setting, ⭐ puts it in Most used</span><span class="row" style="gap:6px"><button class="btn sm ghost" data-act="setReset">Reset</button><button class="btn sm primary" data-act="setReorder">✓ Done</button></span>`
+    : `<span class="muted small">Tap a setting to open it</span><button class="btn sm" data-act="setReorder">↕ Reorder</button>`;
+  parent.insertBefore(bar, anchor);
+  SET_GROUPS.forEach(([g, title]) => {
+    const ks = L[g].filter(k => cards[k]); if (!ks.length && !setReorder) return;
+    const h = document.createElement('div'); h.className = 'setgrp'; h.textContent = title; parent.insertBefore(h, anchor);
+    if (!ks.length) { const e = document.createElement('div'); e.className = 'muted small setempty'; e.textContent = 'Empty — move a setting here with ▲ ▼'; parent.insertBefore(e, anchor); }
+    ks.forEach((k, i) => {
+      const c = cards[k]; parent.insertBefore(c, anchor);
+      if (SET_DESC[k] && !c.querySelector(':scope > .setdesc')) { const d = document.createElement('div'); d.className = 'setdesc'; d.textContent = SET_DESC[k]; c.querySelector(':scope > h3').after(d); }
+      if (setReorder) { const m = document.createElement('div'); m.className = 'setmv';
+        m.innerHTML = `<button class="btn sm" data-act="setMv" data-k="${k}" data-d="-1">▲</button><button class="btn sm" data-act="setMv" data-k="${k}" data-d="1">▼</button><button class="btn sm ${g === 'top' ? 'primary' : ''}" data-act="setStar" data-k="${k}">${g === 'top' ? '⭐ In Most used' : '☆ Most used'}</button>`;
+        const ds = c.querySelector(':scope > .setdesc'); (ds || c.querySelector(':scope > h3')).after(m); c.classList.add('reord'); }
+    });
+  });
+}
+function setMove(k, dir) {
+  const L = setLayout(), G = SET_GROUPS.map(x => x[0]);
+  let gi = G.findIndex(g => L[g].includes(k)); if (gi < 0) { L.more.push(k); gi = G.length - 1; }
+  const arr = L[G[gi]], i = arr.indexOf(k), j = i + dir;
+  if (j >= 0 && j < arr.length) { [arr[i], arr[j]] = [arr[j], arr[i]]; }
+  else if (dir < 0 && gi > 0) { arr.splice(i, 1); L[G[gi - 1]].push(k); }
+  else if (dir > 0 && gi < G.length - 1) { arr.splice(i, 1); L[G[gi + 1]].unshift(k); }
+  st().setLayout = L; save();
+}
+function setStar(k) {
+  const L = setLayout(), G = SET_GROUPS.map(x => x[0]);
+  G.forEach(g => { L[g] = L[g].filter(x => x !== k); });
+  if ((setLayout().top || []).includes(k)) { const home = G.find(g => g !== 'top' && SET_DEFAULT[g].includes(k)) || 'more'; L[home].unshift(k); }
+  else L.top.push(k);
+  st().setLayout = L; save();
+}
 function renderSettings() {
   const s = st();
   header('Settings', 'Job, schedule, backup');
@@ -1498,6 +1558,7 @@ function renderSettings() {
     <div><label class="lbl">Medical Leave (ML)</label><input type="number" min="0" data-lv="leaveML" value="${+s.leaveML || 0}"></div></div>
     <label class="lbl">Leave year starts on</label>
     <input type="date" data-lv="leaveStart" value="${(() => { const y = leaveYearOf(new Date()); return dkey(y.start); })()}">
+    <button class="btn block" data-act="leaves" style="margin-top:10px">🏖 Add leave for many days · see all leave</button>
     <div class="muted small" style="margin-top:6px">Current leave year: ${(y => `${fmtD(y.start)} ${y.start.getFullYear()} – ${fmtD(y.end)} ${y.end.getFullYear()}`)(leaveYearOf(new Date()))}. Other Leave (e.g. Adjustment) has no limit — just write what it is.</div>
   </div>
   <div class="card"><h3><span>Schedule & target ${ib('schedule')}</span></h3>
@@ -1563,6 +1624,7 @@ function renderSettings() {
     <button class="btn sm ghost" data-act="openSite" style="color:var(--primary);margin-top:4px">🌐 shovon-mandal.github.io</button>
     <div style="margin-top:4px">© December 2026</div>
   </div>`;
+  organizeSettings();
   const bind = (id, fn, ev = 'change') => { const el = $('#' + id); if (el) el.addEventListener(ev, fn); };
   const setTeacher = ini => { s.initial = ini; const n = reapplyInitial(); save(); scheduleClassNotifications(); if (S.routine) toast(`${n} classes loaded for ${ini}`); renderSettings(); };
   bind('sName', e => {
@@ -1760,6 +1822,83 @@ function holidayManager() {
   $$('#sheet [data-hdel]').forEach(b => b.onclick = () => { S.holidays = S.holidays.filter(h => h.id !== b.dataset.hdel); done(); });
   if ($('#hClear')) $('#hClear').onclick = () => { S.holidays = S.holidays.filter(h => (h.to || h.from) >= todayKey()); done(); };
   $('#hClose').onclick = closeModal;
+}
+
+// ---- Leave for many days at once (like the holiday list): a date range, or paste lines ----
+const LV_NAME = { cl: 'Casual Leave', ml: 'Medical Leave', ol: 'Other Leave' };
+let lvPick = { t: 'cl', skip: true };
+// put one leave on each day of a range; weekends / holidays / days with a punch are skipped
+function applyLeave(t, from, to, note, skipOff) {
+  let a = pkey(from), b = pkey(to || from); if (b < a) [a, b] = [b, a];
+  const r = { added: 0, off: 0, punched: 0 };
+  for (let d = new Date(a); d <= b; d = addDays(d, 1)) {
+    const k = dkey(d), x = S.days[k] || {};
+    if (x.in || (S.active && dkey(new Date(S.active.in)) === k)) { r.punched++; continue; }
+    if (skipOff && autoType(k) !== 'work') { r.off++; continue; }
+    const rec = dayRec(k); rec.status = t; if (note) rec.reason = note; r.added++;
+  }
+  return r;
+}
+// consecutive leave days (same type + note; weekends / holidays in between allowed) → one row
+function leaveRuns() {
+  const ks = Object.keys(S.days).filter(k => ['cl', 'ml', 'ol'].includes(S.days[k] && S.days[k].status)).sort(), out = [];
+  const gapOk = (from, to, t) => { for (let d = addDays(pkey(from), 1); dkey(d) < to; d = addDays(d, 1)) { const k = dkey(d); if (dayType(k) !== t && autoType(k) === 'work') return false; } return true; };
+  ks.forEach(k => {
+    const x = S.days[k], l = out[out.length - 1];
+    if (l && l.t === x.status && (l.note || '') === (x.reason || '') && gapOk(l.to, k, x.status)) { l.to = k; l.keys.push(k); l.n++; }
+    else out.push({ t: x.status, from: k, to: k, note: x.reason || '', keys: [k], n: 1 });
+  });
+  return out;
+}
+function clearLeaveDay(k) {
+  const x = S.days[k]; if (!x) return;
+  x.status = 'auto'; x.reason = '';
+}
+function leaveManager() {
+  const L = leaveInfo(), y = leaveYearOf(new Date()), ya = dkey(y.start);
+  const runs = leaveRuns().filter(r => r.to >= ya).reverse();
+  const tchip = t => `<button class="chip ${t} ${lvPick.t === t ? 'on' : ''}" data-lvt="${t}">${t === 'ol' ? 'Other' : t.toUpperCase()}${L[t].rem != null ? ` · ${L[t].rem} left` : ''}</button>`;
+  openModal(`<h2>🏖 Leave</h2>
+    <div class="stats" style="margin-bottom:8px"><div class="stat"><div class="v">${L.cl.rem}</div><div class="k">CL left (of ${+st().leaveCL || 0})</div></div><div class="stat"><div class="v">${L.ml.rem}</div><div class="k">ML left (of ${+st().leaveML || 0})</div></div><div class="stat"><div class="v">${L.ol.year}</div><div class="k">Other leave taken</div></div></div>
+    <div class="muted small">Leave year ${fmtD(y.start)} ${y.start.getFullYear()} – ${fmtD(y.end)} ${y.end.getFullYear()}</div>
+    <label class="lbl" style="margin-top:12px">Type</label><div class="chips">${['cl', 'ml', 'ol'].map(tchip).join('')}</div>
+    <div class="grid2"><div><label class="lbl">From</label><input type="date" id="lvFrom" value="${todayKey()}"></div><div><label class="lbl">To (optional)</label><input type="date" id="lvTo"></div></div>
+    <label class="lbl">Note</label><input id="lvNote" placeholder="e.g. Family program, fever, adjustment">
+    <label class="switch" style="margin-top:6px"><span class="small">Skip weekends and holidays (leave is counted only on working days)</span><input type="checkbox" id="lvSkip" ${lvPick.skip ? 'checked' : ''}></label>
+    <button class="btn primary block" style="margin-top:8px" id="lvAdd">＋ Add leave</button>
+    <label class="lbl" style="margin-top:14px">Add many at once — one per line (start with CL, ML or Other; without it the type above is used)</label>
+    <textarea id="lvBulk" rows="4" placeholder="CL 10 Jan 2027 Family program&#10;ML 15-01-2027 to 17-01-2027 Fever&#10;Other 2 Feb 2027 Adjustment"></textarea>
+    <button class="btn block" style="margin-top:6px" id="lvBulkAdd">＋ Add all lines</button>
+    <div class="daytitle">This leave year &amp; upcoming (${runs.length})</div>
+    ${runs.length ? runs.map((r, i) => `<div class="li"><span class="pill ${r.t}" style="min-width:44px;text-align:center">${r.t === 'ol' ? 'Other' : r.t.toUpperCase()}</span><div class="grow"><b>${r.from === r.to ? `${DOW[pkey(r.from).getDay()]} ${fmtD(pkey(r.from))}` : `${fmtD(pkey(r.from))} – ${fmtD(pkey(r.to))}`} · ${r.n} day${r.n === 1 ? '' : 's'}</b><span>${esc(r.note || LV_NAME[r.t])}${r.from < ya ? ' · started last leave year' : ''}</span></div><button class="call" data-lvdel="${i}">✕</button></div>`).join('') : '<div class="empty">No leave yet</div>'}
+    <button class="btn block" style="margin-top:14px" id="lvClose">Done</button>`);
+  const done = msg => { save(); scheduleAll(); render(); leaveManager(); if (msg) toast(msg, 4000); };
+  const say = (r, n) => `✓ ${r.added} day${r.added === 1 ? '' : 's'} of leave added${n ? ` from ${n} lines` : ''}${r.off ? ` · ${r.off} weekend/holiday skipped` : ''}${r.punched ? ` · ${r.punched} day${r.punched === 1 ? '' : 's'} with a punch skipped` : ''}`;
+  $$('#sheet [data-lvt]').forEach(b => b.onclick = () => { lvPick.t = b.dataset.lvt; leaveManager(); });
+  $('#lvSkip').onchange = e => { lvPick.skip = e.target.checked; };
+  $('#lvAdd').onclick = () => {
+    const f = $('#lvFrom').value, t = $('#lvTo').value; if (!f) return toast('Pick a date');
+    const r = applyLeave(lvPick.t, f, t || f, $('#lvNote').value.trim(), lvPick.skip);
+    if (!r.added) return toast(r.punched ? 'Those days already have a punch — not changed' : 'No working day in that range', 3500);
+    done(say(r));
+  };
+  $('#lvBulkAdd').onclick = () => {
+    const lines = $('#lvBulk').value.split(/\n+/).filter(x => x.trim()); const tot = { added: 0, off: 0, punched: 0 }; let n = 0, bad = 0;
+    lines.forEach(line => {
+      const m = line.match(/^\s*(cl|ml|ol|other|casual|medical)\b[\s:,-]*/i), t = m ? ({ cl: 'cl', casual: 'cl', ml: 'ml', medical: 'ml' }[m[1].toLowerCase()] || 'ol') : lvPick.t;
+      const p = parseHolidayLines(m ? line.slice(m[0].length) : line); if (!p.out.length) { bad++; return; }
+      const h = p.out[0], note = h.name === 'Holiday' ? '' : h.name, r = applyLeave(t, h.from, h.to || h.from, note, lvPick.skip);
+      tot.added += r.added; tot.off += r.off; tot.punched += r.punched; n++;
+    });
+    if (!tot.added) return toast(bad ? 'No dates found. Use e.g. "CL 10 Jan 2027 Family program"' : 'No working day in those dates', 3500);
+    done(say(tot, n) + (bad ? ` · ${bad} line${bad === 1 ? '' : 's'} not understood` : ''));
+  };
+  $$('#sheet [data-lvdel]').forEach(b => b.onclick = async () => {
+    const r = runs[+b.dataset.lvdel]; if (!r) return;
+    if (!(await confirmBox('Remove this leave?', `${LV_NAME[r.t]} · ${r.n} day${r.n === 1 ? '' : 's'}. Those days go back to normal.`, 'Remove', true))) return leaveManager();
+    r.keys.forEach(clearLeaveDay); done('Leave removed');
+  });
+  $('#lvClose').onclick = closeModal;
 }
 
 // ---- REMINDERS ----
@@ -2150,11 +2289,22 @@ function dutyState(d) {
   const n = new Date(), nm = n.getHours() * 60 + n.getMinutes(), st0 = d.start != null && d.start < 9999 ? d.start : null, en = d.end != null && d.end < 9999 ? d.end : (st0 != null ? st0 + 90 : null);
   if (en != null && nm >= en) return 'done'; if (st0 != null && nm >= st0) return 'now'; return 'up';
 }
+// time slots of one exam day: each slot (R1, R2 … or a different time) gets its own colour and name
+const SLOT_COL = ['#2563eb', '#d97706', '#7c3aed', '#059669', '#db2777', '#0891b2'];
+const slotKeyOf = d => `${d.start != null ? d.start : ''}|${d.shift || d.slot || d.time || ''}`;
+function slotInfo(d) {
+  const all = ((S.invig && S.invig.duties) || []).filter(x => x.date === d.date), seen = new Map();
+  all.slice().sort((a, b) => (a.start ?? 9999) - (b.start ?? 9999)).forEach(x => { const k = slotKeyOf(x); if (!seen.has(k)) seen.set(k, seen.size); });
+  const i = seen.has(slotKeyOf(d)) ? seen.get(slotKeyOf(d)) : 0;
+  return { i, n: seen.size, name: d.shift && d.shift.length <= 6 ? d.shift : `Slot ${i + 1}` };
+}
+const slotColor = d => SLOT_COL[slotInfo(d).i % SLOT_COL.length];
+const slotTag = d => { const si = slotInfo(d); return `<span class="slottag" style="background:${SLOT_COL[si.i % SLOT_COL.length]}">${esc(si.name)}</span>`; };
 function dutyCard(d, opts = {}) {
   const ds = dutyState(d), past = ds === 'done';
-  return `<div class="cls ${past ? 'done' : ''} ${opts.next || ds === 'now' ? 'now' : ''}" style="${d.ci ? 'border-left-color:var(--hol)' : ''}">
+  return `<div class="cls ${past ? 'done' : ''} ${opts.next || ds === 'now' ? 'now' : ''}" style="border-left-color:${slotColor(d)}">
     <div class="room"><b>${esc(d.room)}</b><span>Room</span></div>
-    <div class="info"><div class="l1">${dutyDateLbl(d)} · ${esc(d.time || d.shiftDisplay || '')}</div>
+    <div class="info"><div class="l1">${slotTag(d)}${dutyDateLbl(d)} · ${esc(d.time || d.shiftDisplay || '')}</div>
       <div class="l2">${d.ci ? '<b style="color:var(--hol)">⭐ Chief Invigilator</b>' : 'Invigilator'}${d.shift ? ' · ' + esc(d.shift) : ''}${past ? ' · <b class="donetag">✅ Completed</b>' : ds === 'now' ? ' · <b style="color:var(--ok)">● Running now</b>' : opts.next ? ' · <b style="color:var(--ok)">Next duty</b>' : ''}${manFlag(d)}${d.clash && d.clash.length ? ` · <span style="color:var(--bad)">clash: ${esc(d.clash.join(', '))}</span>` : ''}</div>
       ${d.with && d.with.length ? `<div class="small" style="margin-top:6px"><span class="muted">With:</span> ${d.with.map(facChip).join('')}</div>` : ''}
       ${!d.ci && d.ciList && d.ciList.length ? `<div class="small"><span class="muted">CI:</span> ${d.ciList.map(facChip).join('')}</div>` : ''}
@@ -2162,7 +2312,7 @@ function dutyCard(d, opts = {}) {
     </div></div>`;
 }
 function slotCard(g) {
-  return `<div class="cls"><div class="room"><b>${esc(g.room)}</b><span>Room</span></div><div class="info"><div class="l1">${dutyDateLbl(g)} · ${esc(g.time || g.shiftDisplay || '')}</div>
+  return `<div class="cls" style="border-left-color:${slotColor(g)}"><div class="room"><b>${esc(g.room)}</b><span>Room</span></div><div class="info"><div class="l1">${slotTag(g)}${dutyDateLbl(g)} · ${esc(g.time || g.shiftDisplay || '')}</div>
     <div class="small" style="margin-top:4px">${g.facs.map(f => facChip(f) + (editMode.duty ? (() => { const o = S.invig.duties.find(x => x.date === g.date && x.slot === g.slot && x.room === g.room && x.fac === f); return o ? `<button class="call" data-act="editDuty" data-id="${o.id}" style="padding:2px 6px">✎</button> ` : ''; })() : '')).join('')}</div>${g.ciList && g.ciList.length ? `<div class="small"><span class="muted">CI:</span> ${g.ciList.map(facChip).join('')}</div>` : ''}</div></div>`;
 }
 function balanceCardInner() {
@@ -2286,7 +2436,12 @@ async function renderDuty() {
   if (dutyView === 'mine') {
     body = !st().initial ? needRoutine('classes') : mine.length ? `<div class="row wrap" style="gap:6px;margin-bottom:8px"><button class="btn sm primary" data-act="dutyCal">📅 Add my ${mine.filter(d => dutyState(d) !== 'done').length} duties to Calendar</button><button class="btn sm" data-act="pdfMine" data-from="duty">📄 Download PDF</button></div>` + mine.map((d, i) => dutyCard(d, { next: i === nextIdx })).join('') : `<div class="empty">No duties for ${esc(st().initial)} in this list 🎉</div>`;
   } else if (dutyView === 'date') {
-    body = `<div class="seg" style="margin-bottom:8px">${dates.map(d => `<button class="chip ${d.date === dutyDate ? 'on' : ''}" data-act="dutyDate" data-d="${d.date}">${dutyDateLbl(d)}</button>`).join('')}</div>` + P.dateDuties(sched, dutyDate).sort((a, b) => a.start - b.start || String(a.room).localeCompare(String(b.room), undefined, { numeric: true })).map(slotCard).join('');
+    const di = dates.findIndex(d => d.date === dutyDate), list = P.dateDuties(sched, dutyDate).sort((a, b) => a.start - b.start || String(a.room).localeCompare(String(b.room), undefined, { numeric: true }));
+    const groups = []; list.forEach(g => { const k = slotKeyOf(g), last = groups[groups.length - 1]; if (last && last.k === k) last.items.push(g); else groups.push({ k, first: g, items: [g] }); });
+    body = `<div class="row" style="gap:6px;margin-bottom:10px;align-items:center"><button class="btn sm" data-act="dutyDate" data-d="${di > 0 ? dates[di - 1].date : ''}" ${di > 0 ? '' : 'disabled'}>‹</button>
+      <select id="dutyDateSel" class="stsel">${dates.map(d => `<option value="${d.date}" ${d.date === dutyDate ? 'selected' : ''}>${dutyDateLbl(d)}${d.date === t ? ' (today)' : d.date < t ? ' ✓' : ''}</option>`).join('')}</select>
+      <button class="btn sm" data-act="dutyDate" data-d="${di >= 0 && di < dates.length - 1 ? dates[di + 1].date : ''}" ${di >= 0 && di < dates.length - 1 ? '' : 'disabled'}>›</button></div>`
+      + groups.map(G => `<div class="slothead" style="--sc:${slotColor(G.first)}">${slotTag(G.first)}<span>${esc(G.first.time || G.first.shiftDisplay || '')}</span><span class="muted small">${G.items.length} room${G.items.length === 1 ? '' : 's'}</span></div>` + G.items.map(slotCard).join('')).join('');
   } else if (dutyView === 'search') {
     const q = dutyQuery.trim().toUpperCase().replace(/^ROOM\s*/, '');
     let res = '';
@@ -2325,6 +2480,7 @@ async function renderDuty() {
     <div class="grid2" style="margin-top:8px"><button class="btn sm" data-act="dutyUpload">📄 Upload new list</button><button class="btn sm" data-act="dutyFac">👥 Upload teacher list</button></div>
     ${S.invigCalIds.length ? `<button class="btn sm ghost" data-act="dutyCalRemove" style="margin-top:6px">Remove ${S.invigCalIds.length} duties from Calendar</button>` : ''}
   </div>`;
+  { const ds = $('#dutyDateSel'); if (ds) ds.onchange = () => { dutyDate = ds.value; renderDuty(); }; }
   const q = $('#dutyQ'); if (q) q.oninput = () => { dutyQuery = q.value; const pos = q.selectionStart; renderDuty().then(() => { const n = $('#dutyQ'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }); };
 }
 const N_DUTY_BASE = 9000;
@@ -2803,6 +2959,11 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 33, ver: '1.1.30', date: '19 Dec 2026', items: [
+    '⚙️ Settings are in groups (Most used, Phone & backup, Look & help, More), each with a short line of what is inside. Tap ↕ Reorder to move them or star the ones you use most.',
+    '📝 Exam Duty → By date: pick the day from a dropdown (with ‹ › arrows). Each time slot (R1, R2 …) has its own colour and name, also in My duties.',
+    '📊 Report: the period buttons are grouped (Period · 10-day blocks).',
+    '🏖 Leave for many days at once: Days → Leave or Settings → Leave per year. Pick a range or paste lines like "CL 10 Jan 2027 Family program". Weekends and holidays are skipped.'] },
   { id: 32, ver: '1.1.29', date: '18 Dec 2026', items: [
     '📄 After Download a box shows exactly where the file was saved, with Open PDF, Downloads and Share buttons. Files are now fully finished before the phone lists them.'] },
   { id: 31, ver: '1.1.28', date: '18 Dec 2026', items: [
@@ -3024,6 +3185,10 @@ document.addEventListener('click', async e => {
   const a = el.dataset.act;
   switch (a) {
     case 'tutorials': return tutorialMenu();
+    case 'setReorder': { setReorder = !setReorder; const y = scrollY; renderSettings(); return window.scrollTo(0, y); }
+    case 'setReset': { delete st().setLayout; save(); const y = scrollY; renderSettings(); return window.scrollTo(0, y); }
+    case 'setMv': case 'setStar': { const c0 = el.closest('.card'), t0 = c0 ? c0.getBoundingClientRect().top : 0; a === 'setMv' ? setMove(el.dataset.k, +el.dataset.d) : setStar(el.dataset.k); renderSettings();
+      const c1 = $(`#view > .card[data-sk="${el.dataset.k}"]`); if (c1) window.scrollBy(0, c1.getBoundingClientRect().top - t0); return; }
     case 'fontSize': { st().fontSize = el.dataset.v; save(); applyTheme(); const y = scrollY; renderSettings(); return window.scrollTo(0, y); }
     case 'animStyle': { st().animStyle = el.dataset.v; save(); applyTheme(); const y = scrollY; renderSettings(); window.scrollTo(0, y); return animEnter('r'); }
     case 'animSpeed': { st().animSpeed = el.dataset.v; save(); applyTheme(); const y = scrollY; renderSettings(); window.scrollTo(0, y); return animEnter('r'); }
@@ -3051,7 +3216,7 @@ document.addEventListener('click', async e => {
     case 'dutyFac': return uploadDuty('fac');
     case 'dutyView': if (dutyView !== el.dataset.v) dutyQuery = ''; dutyView = el.dataset.v; return renderDuty();
     case 'dutyOf': dutyView = 'search'; dutyQuery = el.dataset.i; return renderDuty();
-    case 'dutyDate': dutyDate = el.dataset.d; return renderDuty();
+    case 'dutyDate': if (!el.dataset.d) return; dutyDate = el.dataset.d; return renderDuty();
     case 'dutyCal': return dutyCalAdd();
     case 'pdfMine': return el.dataset.from === 'duty' ? (myDuties().length ? makePersonalPdf('d') : toast('No duties for you in this list')) : (S.classes.length ? makePersonalPdf('r') : toast('Upload the class routine first'));
     case 'dutyCalRemove': { await safe(() => NT.removeCalendarEvents({ ids: S.invigCalIds })); S.invigCalIds = []; save(); renderDuty(); return toast('Removed'); }
@@ -3065,6 +3230,7 @@ document.addEventListener('click', async e => {
     case 'present': { dayRec(todayKey()).present = true; save(); renderHome(); return toast('Marked present — you can punch in'); }
     case 'notPresent': { delete dayRec(todayKey()).present; save(); return renderHome(); }
     case 'holidays': return holidayManager();
+    case 'leaves': return leaveManager();
     case 'pickReason': { homePick.reason = el.dataset.v; return renderHome(); }
     case 'pickStatus': { const rs = $('#stReason'); if (rs) homePick.reason = rs.value; homePick.s = el.dataset.s; return renderHome(); }
     case 'evToggle': { const rs = $('#stReason'); if (rs) homePick.reason = rs.value; evOpen = !evOpen; return renderHome(); }
