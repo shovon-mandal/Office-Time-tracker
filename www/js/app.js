@@ -2458,7 +2458,7 @@ function facInfo(ini) {
   return { name: '', phone: '' };
 }
 const ciChip = ini => facChip(ini).replace(/^<span class="pill"([^>]*)>/, '<span class="pill cichip"$1><b class="cilbl">⭐ CI</b>');
-const ciRow = list => `<div class="cirow">${list.map(ciChip).join('')}</div>`;
+const ciRow = list => `<div class="cirow">${[...new Set(list)].map(ciChip).join('')}</div>`;
 const facChip = ini => { const i = facInfo(ini); return `<span class="pill" style="margin:2px 4px 2px 0">${esc(ini)}${i.name ? ' · ' + esc(i.name) : ''}${i.phone ? ` <a data-act="dial" data-num="${esc(i.phone)}" style="text-decoration:none">📞</a>` : ''}</span>`; };
 const dutyDateLbl = d => { const x = pkey(d.date); return `${DOW[x.getDay()]}, ${pad(x.getDate())} ${MON[x.getMonth()]}`; };
 function myDuties() {
@@ -2495,7 +2495,7 @@ function dutyCard(d, opts = {}) {
 }
 function slotCard(g) {
   return `<div class="cls" style="border-left-color:${slotColor(g)}"><div class="room"><b>${esc(g.room)}</b><span>Room</span></div><div class="info"><div class="l1">${slotTag(g)}${dutyDateLbl(g)} · ${esc(g.time || g.shiftDisplay || '')}</div>
-    <div class="small" style="margin-top:4px">${g.facs.map(f => ((g.ciList || []).includes(f) ? ciChip(f) : facChip(f)) + (editMode.duty ? (() => { const o = S.invig.duties.find(x => x.date === g.date && x.slot === g.slot && x.room === g.room && x.fac === f); return o ? `<button class="call" data-act="editDuty" data-id="${o.id}" style="padding:2px 6px">✎</button> ` : ''; })() : '')).join('')}</div>${g.ciList && g.ciList.length ? ciRow(g.ciList) : ''}</div></div>`;
+    <div class="small" style="margin-top:4px">${[...new Set(g.facs)].filter(f => !(g.ciList || []).includes(f)).map(f => facChip(f) + (editMode.duty ? (() => { const o = S.invig.duties.find(x => x.date === g.date && x.slot === g.slot && x.room === g.room && x.fac === f); return o ? `<button class="call" data-act="editDuty" data-id="${o.id}" style="padding:2px 6px">✎</button> ` : ''; })() : '')).join('')}</div>${g.ciList && g.ciList.length ? ciRow(g.ciList) : ''}${editMode.duty ? [...new Set(g.facs)].filter(f => (g.ciList || []).includes(f)).map(f => { const o = S.invig.duties.find(x => x.date === g.date && x.slot === g.slot && x.room === g.room && x.fac === f); return o ? `<button class="call" data-act="editDuty" data-id="${o.id}" style="padding:2px 6px;margin-top:4px">✎ ${esc(f)}</button> ` : ''; }).join('') : ''}</div></div>`;
 }
 function balanceCardInner() {
   const now = new Date(), isAuto = (st().balKind || 'auto') === 'auto', kind = effKind(st().balKind || 'auto');
@@ -3210,6 +3210,8 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 57, ver: '1.1.55', date: '19 Dec 2026', items: [
+    '🐞 Exam duty → By date: when the Chief Invigilator is also listed as an invigilator of that room, the CI tag no longer shows twice.'] },
   { id: 56, ver: '1.1.54', date: '19 Dec 2026', items: [
     '⭐ Exam duty: "CI" and the teacher\'s name are now in one tag, in a calm navy colour instead of pink/red.',
     '⚙️ Settings: Features (Classes / Exam duty on or off) is now near the top, right under Profile, and shows whether each is on.'] },
