@@ -199,7 +199,7 @@ function leaveInfo(d = new Date()) {
   return o;
 }
 const manFlag = x => st().showManFlag === false ? '' : x && (x.source === 'manual' || x.manual) ? ' <span class="manflag">✏️ Added manually</span>' : x && x.edited ? ' <span class="manflag">✏️ Edited</span>' : '';
-const DAY_EMO = { cl: '😄', ml: '🩺', ol: '🌴' };
+const DAY_EMO = { holiday: '🔐', cl: '😄', ml: '🩺', ol: '🌴' };
 const TYPE_SHORT = { work: 'Work', weekend: 'Weekend',  cl: 'CL', ml: 'ML', ol: 'OL', holiday: 'Hol' };
 
 function recOf(key) { return S.days[key] || {}; }
@@ -658,7 +658,7 @@ function renderHome() {
    const idStrip = st().name || st().empId ? `<div class="idstrip"><div class="idav">${esc(((st().name || st().initial || '?').match(/\b\w/g) || ['?']).slice(0, 2).join('').toUpperCase())}</div><div class="grow"><div class="idname">${esc(st().name || '')}${st().initial ? ` <span class="muted">(${esc(st().initial)})</span>` : ''}</div>${st().designation || st().dept ? `<div class="idsub">${esc([st().designation, st().dept].filter(Boolean).join(' · '))}</div>` : ''}<div class="idsub">${st().empId ? `🪪 Employee ID: <b>${esc(st().empId)}</b>` : `<a data-act="goSettings" class="linkbtn">＋ Add your employee ID</a>`}</div></div></div>` : '';
   view.innerHTML = `${updBanner}${banner}${idStrip}
   <div class="card punch" style="position:relative">
-    <div class="topline"><span class="tl-st ${status}">${{ work: '🏢', cl: '😄', ml: '🩺', ol: '🌴', holiday: '', weekend: '😊' }[status] || ''} <b>${TYPE_LABEL[status]}${reasonOf(k) ? ' · ' + esc(reasonOf(k)) : ''}${rec.present && status !== 'work' ? ' · Present' : ''}</b></span>${sch[0] && status === 'work' ? `<span class="tl-dot">·</span><span>Your target ${m12(t2m(sch[0]))} – ${m12(t2m(sch[1]))} ${ib('myTarget')}</span>` : ''}<span class="tl-i">${ib('punch')}</span></div>
+    <div class="topline"><span class="tl-st ${status}">${{ work: '🏢', cl: '😄', ml: '🩺', ol: '🌴', holiday: '🔐', weekend: '😊' }[status] || ''} <b>${TYPE_LABEL[status]}${reasonOf(k) ? ' · ' + esc(reasonOf(k)) : ''}${rec.present && status !== 'work' ? ' · Present' : ''}</b></span>${sch[0] && status === 'work' ? `<span class="tl-dot">·</span><span>Your target ${m12(t2m(sch[0]))} – ${m12(t2m(sch[1]))} ${ib('myTarget')}</span>` : ''}<span class="tl-i">${ib('punch')}</span></div>
     <div class="ring-wrap">
       <svg viewBox="0 0 120 120"><defs><linearGradient id="rgGo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#60a5fa"/><stop offset="1" stop-color="#a78bfa"/></linearGradient><linearGradient id="rgOk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#34d399"/><stop offset="1" stop-color="#22c55e"/></linearGradient></defs>
       <circle class="ring-disc" cx="60" cy="60" r="46"/><circle class="ring-bg" cx="60" cy="60" r="52" fill="none" stroke-width="7"/>
@@ -669,7 +669,7 @@ function renderHome() {
     <div class="muted small" id="finishAt" style="margin:-4px 0 10px"></div><div class="small" id="myTime"></div>
     <div class="twin" id="twin"></div>
 
-    ${status !== 'work' && !rec.present && !S.active && !rec.in ? `<div class="banner" style="text-align:center;margin:0">${{ holiday: '', cl: '😄', ml: '🩺', ol: '🌴', weekend: '😊' }[status] || ''} <b>${TYPE_LABEL[status]}${reasonOf(k) ? ' — ' + esc(reasonOf(k)) : ''}</b><br><span class="small">No punch needed today.</span></div>
+    ${status !== 'work' && !rec.present && !S.active && !rec.in ? `<div class="banner" style="text-align:center;margin:0">${{ holiday: '🔐', cl: '😄', ml: '🩺', ol: '🌴', weekend: '😊' }[status] || ''} <b>${TYPE_LABEL[status]}${reasonOf(k) ? ' — ' + esc(reasonOf(k)) : ''}</b><br><span class="small">No punch needed today.</span></div>
       <button class="btn block" style="margin-top:8px" data-act="present">🏢 Present / office today anyway</button>` : `
     ${S.active && dkey(new Date(S.active.in)) !== k ? `<div class="banner" style="margin:0 0 8px">⚠️ You did not punch out on <b>${fmtD(new Date(S.active.in))}</b>. Tap the button to set that day's punch-out time.</div>` : ''}
     ${punchedOut ? '' : `<button class="btn punch-btn ${S.active ? 'bad' : 'ok'}" data-act="punch" id="punchBtn">${S.active && dkey(new Date(S.active.in)) !== k ? '✎  Fix missed punch out' : S.active ? '■  Punch Out' : '▶  Punch In'}</button>`}
@@ -703,7 +703,7 @@ function dayStatusPicker(k, status, rec, part) {
   const needReason = ['cl', 'ml', 'ol', 'holiday'].includes(p.s);
   const LI = leaveInfo();
   const off = status !== 'work';
-  const selHTML = `<select id="stSel" class="stsel pillsel ${p.s}" aria-label="Today is">${['work', 'cl', 'ml', 'ol', 'holiday', 'weekend'].map(s => `<option value="${s}" ${p.s === s ? 'selected' : ''}>${{ work: '🏢 Working', cl: '😄 Casual Leave', ml: '🩺 Medical Leave', ol: '🌴 Other Leave', holiday: 'Holiday', weekend: '😊 Weekend' }[s]}${LI[s] && LI[s].rem != null ? ` (${LI[s].rem < 0 ? `over by ${-LI[s].rem}` : `${LI[s].rem} left`})` : ''}</option>`).join('')}</select>`;
+  const selHTML = `<select id="stSel" class="stsel pillsel ${p.s}" aria-label="Today is">${['work', 'cl', 'ml', 'ol', 'holiday', 'weekend'].map(s => `<option value="${s}" ${p.s === s ? 'selected' : ''}>${{ work: '🏢 Working', cl: '😄 Casual Leave', ml: '🩺 Medical Leave', ol: '🌴 Other Leave', holiday: '🔐 Holiday', weekend: '😊 Weekend' }[s]}${LI[s] && LI[s].rem != null ? ` (${LI[s].rem < 0 ? `over by ${-LI[s].rem}` : `${LI[s].rem} left`})` : ''}</option>`).join('')}</select>`;
   if (part === 'sel') return selHTML;
   return `<div style="text-align:left;margin:0">
     <div class="muted small leaveline">${ib('status')} Leave this month: CL ${LI.cl.month} · ML ${LI.ml.month} · Other ${LI.ol.month} &nbsp;|&nbsp; Year left: CL ${LI.cl.rem < 0 ? `over by ${-LI.cl.rem}` : `${LI.cl.rem}/${+st().leaveCL || 0}`} · ML ${LI.ml.rem < 0 ? `over by ${-LI.ml.rem}` : `${LI.ml.rem}/${+st().leaveML || 0}`}</div>
@@ -896,7 +896,7 @@ function renderHistory() {
       <button class="btn sm" data-act="histPrev">‹ Prev</button><b>${rangeLabel(cy)}</b><button class="btn sm" data-act="histNext">Next ›</button>
     </div>
     <div class="cal">${[0, 1, 2, 3, 4, 5, 6].map(i => `<div class="dow">${DOW[(ws + i) % 7]}</div>`).join('')}${cells.join('')}</div>
-    <div class="legend"><span class="pill work">Work</span><span class="pill weekend">Weekend 😊</span><span class="pill cl">CL 😄</span><span class="pill ml">ML 🩺</span><span class="pill holiday">Holiday</span></div>
+    <div class="legend"><span class="pill work">Work</span><span class="pill weekend">Weekend 😊</span><span class="pill cl">CL 😄</span><span class="pill ml">ML 🩺</span><span class="pill holiday">Holiday 🔐</span></div>
     <p class="muted small">Tap any day to edit punch time, leave, holiday or note.</p>
   </div>
   <div class="card"><h3><span>Holiday list ${ib('holidays')}</span><span class="sub">${S.holidays.length} saved</span></h3>
@@ -1582,7 +1582,7 @@ function renderSettings() {
     <div class="muted small" style="margin:8px 0 2px"><b>Count these days as ${hm(dailyMin())}</b> ${ib('countAll')} <span class="muted">(off = working days only)</span></div>
     <div class="switch"><span>😊 Weekend</span><input type="checkbox" data-cnt="countWeekend" ${st().countWeekend ? 'checked' : ''}></div>
     <div class="switch"><span>🏖 Leave (CL / ML / Other)</span><input type="checkbox" data-cnt="countLeave" ${st().countLeave ? 'checked' : ''}></div>
-    <div class="switch"><span>Holiday</span><input type="checkbox" data-cnt="countHoliday" ${st().countHoliday ? 'checked' : ''}></div>
+    <div class="switch"><span>🔐 Holiday</span><input type="checkbox" data-cnt="countHoliday" ${st().countHoliday ? 'checked' : ''}></div>
   </div>
   <div class="card"><h3><span>🔤 Text size</span></h3>
     <div class="chips">${[['xs', 'Extra small'], ['s', 'Small'], ['n', 'Normal'], ['l', 'Large']].map(([v, l]) => `<button class="chip ${(s.fontSize || 'n') === v ? 'on' : ''}" data-act="fontSize" data-v="${v}">${l}</button>`).join('')}</div>
@@ -2333,7 +2333,7 @@ function dayPlan(date) {
 }
 function planLines(p) {
   const L = [];
-  L.push(p.type === 'work' ? `🏢 Office ${p.sch[0] ? `${m12(t2m(p.sch[0]))}–${m12(t2m(p.sch[1]))}` : ''} · need about ${hm(needAhead(p.k))}` : `${p.type === 'weekend' ? '😊 ' : ''}${TYPE_LABEL[p.type]}${p.reason ? ' — ' + p.reason : ''}`);
+  L.push(p.type === 'work' ? `🏢 Office ${p.sch[0] ? `${m12(t2m(p.sch[0]))}–${m12(t2m(p.sch[1]))}` : ''} · need about ${hm(needAhead(p.k))}` : `${p.type === 'weekend' ? '😊 ' : '🔐 '}${TYPE_LABEL[p.type]}${p.reason ? ' — ' + p.reason : ''}`);
   if (p.classes.length) L.push(`📚 ${p.classes.length} class${p.classes.length > 1 ? 'es' : ''}: ` + p.classes.map(c => `${m12(c.start)} R${c.room} ${c.section}`).join(', '));
   p.duties.forEach(d => L.push(`📝 Exam duty ${d.time || ''} Room ${d.room}${d.ci ? ' (CI)' : ''}`));
   p.rems.forEach(x => L.push(`🔔 ${x.time ? m12(t2m(x.time)) + ' ' : ''}${x.title}`));
@@ -2363,7 +2363,7 @@ function upcomingItems(days = 14) {
   const now = Date.now(), out = [];
   for (let i = 0; i <= days; i++) {
     const d = addDays(new Date(), i), k = dkey(d), p = dayPlan(d), base = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-    if (i > 0 && (p.type === 'holiday' || p.type === 'cl' || p.type === 'ml' || p.type === 'ol')) out.push({ at: base, icon: p.type === 'holiday' ? '📅' : DAY_EMO[p.type] || '🏖', title: `${TYPE_LABEL[p.type]}${p.reason ? ' — ' + p.reason : ''}`, sub: 'All day' });
+    if (i > 0 && (p.type === 'holiday' || p.type === 'cl' || p.type === 'ml' || p.type === 'ol')) out.push({ at: base, icon: DAY_EMO[p.type] || '🏖', title: `${TYPE_LABEL[p.type]}${p.reason ? ' — ' + p.reason : ''}`, sub: 'All day' });
     p.classes.forEach(c => out.push({ at: base + c.start * 60000, end: base + c.end * 60000, icon: '📚', title: `Room ${c.room} · Sec ${c.section}`, sub: `${m12(c.start)} · ${c.course}` }));
     p.duties.forEach(x => out.push({ at: base + (x.start || 540) * 60000, end: base + (x.end || ((x.start || 540) + 90)) * 60000, icon: '📝', title: `Exam duty · Room ${x.room}${x.ci ? ' (CI)' : ''}`, sub: `${x.time || ''}${x.with && x.with.length ? ' · with ' + x.with.join(', ') : ''}` }));
     p.rems.forEach(x => out.push({ at: base + (t2m(x.time || '09:00')) * 60000, icon: '🔔', title: x.title, sub: `${x.time ? m12(t2m(x.time)) : ''}${x.note ? ' · ' + x.note : ''}` }));
@@ -3210,6 +3210,8 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 60, ver: '1.1.58', date: '19 Dec 2026', items: [
+    '🔐 Holidays have the 🔐 emoji (office closed) on the calendar, Today and the day list.'] },
   { id: 59, ver: '1.1.57', date: '19 Dec 2026', items: [
     '🎨 Holidays now have their own teal colour (calendar, tags, buttons) instead of yellow/orange, so they no longer look like short-hour days.'] },
   { id: 58, ver: '1.1.56', date: '19 Dec 2026', items: [
