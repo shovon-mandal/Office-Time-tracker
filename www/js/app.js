@@ -3149,6 +3149,8 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 42, ver: '1.1.39', date: '19 Dec 2026', items: [
+    '📄 Leave form: every font and size checked against the office Word file — dotted lines, filled-in text and signature boxes now match too, and everything fits on one A4 page.'] },
   { id: 41, ver: '1.1.38', date: '19 Dec 2026', items: [
     '🏖 Leave list: ↑ Oldest first / ↓ Newest first button to change the order.',
     '📄 Leave form PDF & Word now use the same fonts and sizes as the office form (Word: Palatino Linotype title, Sylfaen labels, Times New Roman table and notes).'] },
