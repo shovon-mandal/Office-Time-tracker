@@ -1966,7 +1966,7 @@ function clearLeaveDay(k) {
 }
 function leaveManager() {
   const L = leaveInfo(), y = leaveYearOf(new Date()), ya = dkey(y.start);
-  const runs = leaveRuns().filter(r => r.to >= ya).reverse();
+  const runs = leaveRuns().filter(r => r.to >= ya); if (!st().lvAsc) runs.reverse();
   const tchip = t => `<button class="chip ${t} ${lvPick.t === t ? 'on' : ''}" data-lvt="${t}">${t === 'ol' ? 'Other' : t.toUpperCase()}${L[t].rem != null ? ` · ${L[t].rem} left` : ''}</button>`;
   openModal(`<h2>🏖 Leave</h2>
     <div class="stats" style="margin-bottom:8px"><div class="stat"><div class="v">${L.cl.rem}</div><div class="k">CL left (of ${+st().leaveCL || 0})</div></div><div class="stat"><div class="v">${L.ml.rem}</div><div class="k">ML left (of ${+st().leaveML || 0})</div></div><div class="stat"><div class="v">${L.ol.year}</div><div class="k">Other leave taken</div></div></div>
@@ -1979,13 +1979,14 @@ function leaveManager() {
     <label class="lbl" style="margin-top:14px">Add many at once — one per line (start with CL, ML or Other; without it the type above is used)</label>
     <textarea id="lvBulk" rows="4" placeholder="CL 10 Jan 2027 Family program&#10;ML 15-01-2027 to 17-01-2027 Fever&#10;Other 2 Feb 2027 Adjustment"></textarea>
     <button class="btn block" style="margin-top:6px" id="lvBulkAdd">＋ Add all lines</button>
-    <div class="daytitle">This leave year &amp; upcoming (${runs.length})</div>
+    <div class="row between" style="align-items:center"><div class="daytitle">This leave year &amp; upcoming (${runs.length})</div>${runs.length > 1 ? `<button class="btn sm" id="lvSort">${st().lvAsc ? '↑ Oldest first' : '↓ Newest first'}</button>` : ''}</div>
     ${runs.length ? runs.map((r, i) => `<div class="li"><span class="pill ${r.t}" style="min-width:44px;text-align:center">${r.t === 'ol' ? 'Other' : r.t.toUpperCase()}</span><div class="grow"><b>${r.from === r.to ? `${DOW[pkey(r.from).getDay()]} ${fmtD(pkey(r.from))}` : `${fmtD(pkey(r.from))} – ${fmtD(pkey(r.to))}`} · ${r.n} day${r.n === 1 ? '' : 's'}</b><span>${esc(r.note || LV_NAME[r.t])}${r.from < ya ? ' · started last leave year' : ''}</span></div><button class="call" data-lvform="${i}" title="Leave form">📄</button><button class="call" data-lvdel="${i}">✕</button></div>`).join('') : '<div class="empty">No leave yet</div>'}
     <button class="btn block" style="margin-top:14px" id="lvClose">Done</button>`);
   const done = msg => { save(); scheduleAll(); render(); leaveManager(); if (msg) toast(msg, 4000); };
   const say = (r, n) => `✓ ${r.added} day${r.added === 1 ? '' : 's'} of leave added${n ? ` from ${n} lines` : ''}${r.off ? ` · ${r.off} weekend/holiday skipped` : ''}${r.punched ? ` · ${r.punched} day${r.punched === 1 ? '' : 's'} with a punch skipped` : ''}`;
   $$('#sheet [data-lvt]').forEach(b => b.onclick = () => { lvPick.t = b.dataset.lvt; leaveManager(); });
   $('#lvSkip').onchange = e => { lvPick.skip = e.target.checked; };
+  if ($('#lvSort')) $('#lvSort').onclick = () => { st().lvAsc = !st().lvAsc; save(); leaveManager(); };
   $('#lvAdd').onclick = () => {
     const f = $('#lvFrom').value, t = $('#lvTo').value; if (!f) return toast('Pick a date');
     const r = applyLeave(lvPick.t, f, t || f, $('#lvNote').value.trim(), lvPick.skip);
@@ -3148,6 +3149,9 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 41, ver: '1.1.38', date: '19 Dec 2026', items: [
+    '🏖 Leave list: ↑ Oldest first / ↓ Newest first button to change the order.',
+    '📄 Leave form PDF & Word now use the same fonts and sizes as the office form (Word: Palatino Linotype title, Sylfaen labels, Times New Roman table and notes).'] },
   { id: 40, ver: '1.1.37', date: '19 Dec 2026', items: [
     '📅 Every date box shows day / month / year (e.g. 19/12/2026).',
     '👤 Settings → Profile: pick your Designation and Department from a list (or type your own). They show on Today under your name and on the leave form.',
