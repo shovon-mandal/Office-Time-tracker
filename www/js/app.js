@@ -900,7 +900,7 @@ function renderHistory() {
     <button class="btn block" style="margin-top:8px" data-act="holidays">📅 Manage holiday list</button>
   </div>
   <div class="card"><h3><span>🏖 Leave</span><span class="sub">${(L => `CL ${L.cl.rem} left · ML ${L.ml.rem} left`)(leaveInfo())}</span></h3>
-    <button class="btn block" data-act="leaves">🏖 Add leave for many days · see all leave</button>
+    <button class="btn block" data-act="leaves">🏖 Leave Management</button>
   </div>
   ${reportHTML()}`;
   attachReport();
@@ -1584,7 +1584,7 @@ function renderSettings() {
     <div><label class="lbl">Medical Leave (ML)</label><input type="number" min="0" data-lv="leaveML" value="${+s.leaveML || 0}"></div></div>
     <label class="lbl">Leave year starts on</label>
     <input type="date" data-lv="leaveStart" value="${(() => { const y = leaveYearOf(new Date()); return dkey(y.start); })()}">
-    <button class="btn block" data-act="leaves" style="margin-top:10px">🏖 Add leave for many days · see all leave</button>
+    <button class="btn block" data-act="leaves" style="margin-top:10px">🏖 Leave Management</button>
     <div class="muted small" style="margin-top:6px">Current leave year: ${(y => `${fmtD(y.start)} ${y.start.getFullYear()} – ${fmtD(y.end)} ${y.end.getFullYear()}`)(leaveYearOf(new Date()))}. Other Leave (e.g. Adjustment) has no limit — just write what it is.</div>
   </div>
   <div class="card"><h3><span>Schedule & target ${ib('schedule')}</span></h3>
@@ -1968,7 +1968,7 @@ function leaveManager() {
   const L = leaveInfo(), y = leaveYearOf(new Date()), ya = dkey(y.start);
   const runs = leaveRuns().filter(r => r.to >= ya); if (!st().lvAsc) runs.reverse();
   const tchip = t => `<button class="chip ${t} ${lvPick.t === t ? 'on' : ''}" data-lvt="${t}">${t === 'ol' ? 'Other' : t.toUpperCase()}${L[t].rem != null ? ` · ${L[t].rem} left` : ''}</button>`;
-  openModal(`<h2>🏖 Leave</h2>
+  openModal(`<h2>🏖 Leave Management</h2><div class="muted small" style="margin:-4px 0 8px">Add leave for one or many days, see all leave, make the leave form.</div>
     <div class="stats" style="margin-bottom:8px"><div class="stat"><div class="v">${L.cl.rem}</div><div class="k">CL left (of ${+st().leaveCL || 0})</div></div><div class="stat"><div class="v">${L.ml.rem}</div><div class="k">ML left (of ${+st().leaveML || 0})</div></div><div class="stat"><div class="v">${L.ol.year}</div><div class="k">Other leave taken</div></div></div>
     <div class="muted small">Leave year ${fmtD(y.start)} ${y.start.getFullYear()} – ${fmtD(y.end)} ${y.end.getFullYear()}</div>
     <label class="lbl" style="margin-top:12px">Type</label><div class="chips">${['cl', 'ml', 'ol'].map(tchip).join('')}</div>
@@ -3149,6 +3149,8 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 43, ver: '1.1.40', date: '19 Dec 2026', items: [
+    '🏖 The leave screen is now called "Leave Management".'] },
   { id: 42, ver: '1.1.39', date: '19 Dec 2026', items: [
     '📄 Leave form: every font and size checked against the office Word file — dotted lines, filled-in text and signature boxes now match too, and everything fits on one A4 page.'] },
   { id: 41, ver: '1.1.38', date: '19 Dec 2026', items: [
