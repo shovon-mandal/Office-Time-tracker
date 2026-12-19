@@ -2506,8 +2506,7 @@ function balanceCardInner() {
   const bal = sum.creditToDate - sum.targetToDate;
   const pl = aheadPlan(r), needAll = pl.need;
   return `<h3><span>⚖️ Balance till today ${ib('balToday')}</span><span class="sub">${rangeLabel(r)}</span></h3>
-    <div class="seg4">${kindChips().map(([k2, l]) => `<button class="${kind === k2 ? 'on' : ''}" data-act="balKind" data-v="${k2}">${isAuto && kind === k2 ? '⚡ ' : ''}${l}</button>`).join('')}</div>
-    <div class="muted small" style="margin:-2px 0 6px">${isAuto ? `⚡ Showing the one that needs more hours (10 days or month). Tap another to choose yourself.` : `You picked this. <button class="linkbtn" data-act="balKind" data-v="auto">⚡ Show the one that needs more</button>`}</div>
+    <div class="chips" style="justify-content:flex-start;margin-bottom:6px">${[['auto', '⚡ Highest (auto)'], ...kindChips()].map(([a, l]) => `<button class="chip sm ${(isAuto ? a === 'auto' : kind === a) ? 'on' : ''}" data-act="balKind" data-v="${a}">${l}</button>`).join('')}</div>${isAuto ? `<div class="muted small" style="margin:-2px 0 8px">Auto picks whichever needs more today — now: <b>${{ week: 'Week', seg: segLabel(), month: payLabel() }[kind] || kind}</b>.</div>` : ''}
     ${progressHTML({ today: 'Today', week: 'This week', seg: segLabel(), month: st().payMode === 'days' ? 'This pay period' : 'This month' }[kind], kind === 'today' ? '' : rangeLabel(r), sum.credit, sum.target, kind === 'today' ? {} : { toDate: sum.targetToDate })}
     <div class="stats" style="margin-bottom:8px">
       <div class="stat"><div class="v">${hm(sum.creditToDate)}</div><div class="k">Done up to ${fmtD(now)}</div></div>
@@ -3218,7 +3217,7 @@ async function permissionsScreen(first) {
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
   { id: 52, ver: '1.1.49', date: '19 Dec 2026', items: [
-    '⚖️ "Hours" is now "Balance till today", and it opens on whichever needs more hours — 10 days block or month (⚡). Tap any other tab to choose yourself.'] },
+    '⚖️ "Hours" is now "Balance till today", with the same ⚡ Highest (auto) button as Need today — it opens on whichever needs more (10 days block or month). Tap any other period to choose yourself.'] },
   { id: 51, ver: '1.1.48', date: '19 Dec 2026', items: [
     '📝 Exam duty: the Chief Invigilator line no longer sits in a big pink box — just the ⭐ CI tag and the pink name.'] },
   { id: 50, ver: '1.1.47', date: '19 Dec 2026', items: [
