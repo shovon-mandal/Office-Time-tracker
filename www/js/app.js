@@ -1489,10 +1489,10 @@ function periodSettingsHTML(s) {
 }
 // ---- Settings: groups, a short "what's inside" line on each card, and your own order ----
 const SET_GROUPS = [['top', '⭐ Most used'], ['phone', '📱 Phone, alerts & backup'], ['look', '🎨 Look & help'], ['more', '⚙️ More']];
-const SET_DEFAULT = { top: ['profile', 'job-settings', 'schedule-target', 'leave-per-year', 'holiday-list', 'notifications'], phone: ['widget-shortcuts', 'permissions', 'backup-restore'], look: ['text-size', 'animations', 'tutorial'], more: ['features', 'manual-changes', 'share-this-app'] };
+const SET_DEFAULT = { top: ['profile', 'job-settings', 'schedule-target', 'leave-per-year', 'leave-form', 'holiday-list', 'notifications'], phone: ['widget-shortcuts', 'permissions', 'backup-restore'], look: ['text-size', 'animations', 'tutorial'], more: ['features', 'manual-changes', 'share-this-app'] };
 const SET_DESC = {
   'profile': 'Name, initial, designation, department, employee ID', 'job-settings': 'Office hours a day / week, weekend, pay month',
-  'schedule-target': 'Your own office time for each weekday', 'leave-per-year': 'CL / ML quota and when the leave year starts',
+  'schedule-target': 'Your own office time for each weekday', 'leave-per-year': 'CL / ML quota and when the leave year starts', 'leave-form': 'NUBTK form, or upload your own Word form',
   'holiday-list': 'Add holidays one by one or paste many', 'notifications': 'Class, punch, night and month-end reminders',
   'widget-shortcuts': 'Home-screen widget, timer in the notification bar', 'permissions': 'Notifications, exact alarm, battery saver',
   'backup-restore': 'Auto backup, save to file, restore on a new phone', 'text-size': 'Make all text smaller or bigger',
@@ -1605,6 +1605,14 @@ function renderSettings() {
   </div>
   <div class="card"><h3><span>✏️ Manual changes</span></h3>
     <div class="switch"><span><b>Show "Added manually" / "Edited" tag</b><br><span class="muted small">On classes, exam duties, teachers and CR/ACR. Everything can be added or changed by hand — Classes → ✏️ Edit manually, Exam Duty → ✏️ Edit manually.</span></span><input type="checkbox" data-cnt="showManFlag" ${s.showManFlag !== false ? 'checked' : ''}></div>
+  </div>
+  <div class="card"><h3><span>📄 Leave form</span></h3>
+    <div class="small">Now using: <b>${S.meta.lfTpl ? esc(S.meta.lfTpl.name) + ' (your form)' : 'Northern University (NUBTK) leave form — built-in'}</b></div>
+    <button class="btn block" data-act="lfTplUp" style="margin-top:10px">⬆ ${S.meta.lfTpl ? 'Upload another Word form' : 'Use my own Word form (.docx)'}</button>
+    ${S.meta.lfTpl ? '<button class="btn block" data-act="lfTplReset" style="margin-top:8px">↩ Back to the NUBTK form</button>' : ''}
+    <button class="btn block" data-act="lfTplSample" style="margin-top:8px">⬇ Sample Word form with the fields</button>
+    <details class="small" style="margin-top:8px"><summary><b>How to make your own form</b></summary><div style="line-height:1.6;margin-top:6px">Open your office form in Word and type these words where the app should fill in (with the curly brackets), then save as <b>.docx</b> and upload:<br>
+    <code>{NAME}</code> <code>{ID}</code> <code>{DESIGNATION}</code> <code>{DEPT}</code> <code>{DATES}</code> — e.g. 19.12.2026 and 23.12.2026, <code>{TOTAL}</code> — Two (02), <code>{DAYS}</code> — 2, <code>{TYPE}</code> — Casual Leave, <code>{REASON}</code>, <code>{DATE}</code> — application date, <code>{YEAR}</code>, <code>{CL}</code> <code>{ML}</code> <code>{OTHER}</code> — ☑ / ☐ tick boxes.<br>Old .doc files: open in Word → Save As → Word Document (.docx). The easiest start is the sample form above.</div></details>
   </div>
   <div class="card"><h3><span>🏖 Leave per year</span></h3>
     <div class="grid2"><div><label class="lbl">Casual Leave (CL)</label><input type="number" min="0" data-lv="leaveCL" value="${+s.leaveCL || 0}"></div>
@@ -1907,7 +1915,7 @@ function leaveFormModal(o = {}) {
     name: s.name || '', id: String(s.empId || '').replace(/^\s*NUBTK[\s:\-#]*/i, ''), designation: s.designation || '', dept: s.dept || '' };
   const draw = () => {
     const n = f.keys.length || lfDaysOf(f.ranges).length;
-    openModal(`<h2>📄 Leave application form</h2><div class="muted small">The official NUBTK form on A4, filled in for you. Check the fields, then make a PDF or a Word file.</div>
+    openModal(`<h2>📄 Leave application form</h2><div class="muted small">${S.meta.lfTpl ? 'Your own Word form, filled in for you. Check the fields, then make the Word file.' : 'The official NUBTK form on A4, filled in for you. Check the fields, then make a PDF or a Word file.'}</div>
       <label class="lbl" style="margin-top:10px">Type of leave</label>
       <div class="chips">${['cl', 'ml', 'ol'].map(t => `<button class="chip ${t} ${f.t === t ? 'on' : ''}" data-lft="${t}">${{ cl: 'Casual leave', ml: 'Medical leave', ol: 'Others' }[t]}</button>`).join('')}</div>
       ${f.ranges.map((r, i) => `<div class="lfr">${i ? `<div class="row between" style="align-items:center;margin-top:6px"><span class="small"><b>Another day</b></span><button class="linkbtn" data-lfdel="${i}">✕ Remove</button></div>` : ''}<div class="grid2"><div><label class="lbl">${i ? 'Date / From' : 'From'}</label><input type="date" data-lfr="${i}" data-f="from" value="${r.from}"></div><div><label class="lbl">To <span class="muted">(only if days in a row)</span></label><input type="date" data-lfr="${i}" data-f="to" value="${r.to !== r.from ? r.to : ''}"></div></div></div>`).join('')}
@@ -1919,8 +1927,9 @@ function leaveFormModal(o = {}) {
       <div class="grid2"><div><label class="lbl">Designation</label><input id="lfDes" value="${esc(f.designation)}" placeholder="Lecturer"></div><div><label class="lbl">Dept.</label><input id="lfDept" value="${esc(f.dept)}" placeholder="CSE"></div></div>
       <label class="lbl">Date (under your signature)</label><input type="date" id="lfApp" value="${f.appDate}">
       <label class="switch" style="margin-top:8px"><span class="small"><b>Fill the "Leave balance position" table</b><br><span class="muted">That part is for office use — leave it off unless the office asks you to fill it.</span></span><input type="checkbox" id="lfFill" ${f.fill ? 'checked' : ''}></label>
-      <div class="grid2" style="margin-top:12px"><button class="btn primary" id="lfPdf">📄 PDF</button><button class="btn primary" id="lfDoc">📝 Word</button></div>
-      <div class="lfblank"><div class="small"><b>⬜ Blank form</b> <span class="muted">— nothing filled in, to write by hand</span></div><div class="grid2" style="margin-top:6px"><button class="btn" id="lfBPdf">📄 Blank PDF</button><button class="btn" id="lfBDoc">📝 Blank Word</button></div></div>
+      ${S.meta.lfTpl ? `<div class="pill work" style="display:block;white-space:normal;margin-top:12px;line-height:1.5">📄 Using your own form: <b>${esc(S.meta.lfTpl.name)}</b> (Word only). Change it in Settings → Leave form.</div>
+      <div class="grid2" style="margin-top:8px"><button class="btn primary" id="lfDoc">📝 Word</button><button class="btn" id="lfBDoc">📝 Blank Word</button></div>` : `<div class="grid2" style="margin-top:12px"><button class="btn primary" id="lfPdf">📄 PDF</button><button class="btn primary" id="lfDoc">📝 Word</button></div>
+      <div class="lfblank"><div class="small"><b>⬜ Blank form</b> <span class="muted">— nothing filled in, to write by hand</span></div><div class="grid2" style="margin-top:6px"><button class="btn" id="lfBPdf">📄 Blank PDF</button><button class="btn" id="lfBDoc">📝 Blank Word</button></div></div>`}
       <button class="btn block" style="margin-top:8px" id="lfX">Close</button>`);
     const grab = () => { $$('#sheet [data-lfr]').forEach(e => { const r = f.ranges[+e.dataset.lfr]; if (r) r[e.dataset.f] = e.value; }); f.ranges.forEach(r => { if (!r.from) r.from = r.to || todayKey(); if (!r.to || r.to < r.from) r.to = r.from; }); f.reason = $('#lfReason').value.trim(); f.name = $('#lfName').value.trim(); f.id = $('#lfId').value.trim(); f.designation = $('#lfDes').value.trim(); f.dept = $('#lfDept').value.trim(); f.appDate = $('#lfApp').value || todayKey(); f.fill = $('#lfFill').checked; };
     $$('#sheet [data-lft]').forEach(b => b.onclick = () => { grab(); f.t = b.dataset.lft; draw(); });
@@ -1949,12 +1958,14 @@ function leaveFormModal(o = {}) {
       const b64 = LFmod.leaveFormPDF(J, d, await lfHeaderDataUrl()); pdfViewer(b64, fname('pdf', blank).replace(/\.pdf$/, ''), blank ? 'Blank leave form' : 'Leave application form');
     };
     const makeDoc = async blank => {
-      const d = blank ? blankData() : data(), hd = await lfHeaderDataUrl(), b64 = LFmod.leaveFormDocx(d, hd ? hd.split(',')[1] : ''), name = fname('docx', blank), mime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+      const d = blank ? blankData() : data(), tpl = S.meta.lfTpl, hd = tpl ? '' : await lfHeaderDataUrl(); let b64;
+      if (tpl) { try { b64 = await LFmod.fillTemplate(tpl.b64, { ...d, days: blank ? '' : (f.keys.length || lfDaysOf(f.ranges).length), typeName: blank ? '' : LV_NAME[d.type] || '' }); } catch (e) { return toast('Could not fill your form: ' + (e.message || e), 4000); } } else b64 = LFmod.leaveFormDocx(d, hd ? hd.split(',')[1] : '');
+      const name = fname('docx', blank), mime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
       if (isNative && NT && NT.saveToDownloads) { try { const r = await NT.saveToDownloads({ name, data: b64, mime }); return savedBox(r, name, b64, mime); } catch { } }
       shareBinary(name, b64, mime);
     };
-    $('#lfPdf').onclick = () => makePdf(false); $('#lfDoc').onclick = () => makeDoc(false);
-    $('#lfBPdf').onclick = () => makePdf(true); $('#lfBDoc').onclick = () => makeDoc(true);
+    if ($('#lfPdf')) $('#lfPdf').onclick = () => makePdf(false); $('#lfDoc').onclick = () => makeDoc(false);
+    if ($('#lfBPdf')) $('#lfBPdf').onclick = () => makePdf(true); $('#lfBDoc').onclick = () => makeDoc(true);
   };
   if (!LFmod) return import('./leave-form.js').then(m => { LFmod = m; draw(); }).catch(() => toast('Could not open the form'));
   draw();
@@ -3204,6 +3215,8 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 50, ver: '1.1.47', date: '19 Dec 2026', items: [
+    '📄 Settings → Leave form: the NUBTK form stays the default, and anyone can upload their own Word (.docx) form with {NAME}, {DATES}, {TOTAL}… fields — the app fills it in.'] },
   { id: 49, ver: '1.1.46', date: '19 Dec 2026', items: [
     '＋ Calendar → tap a leave day → "Add another day": add more leave days (e.g. 23 Dec with 22 Dec) right there.'] },
   { id: 48, ver: '1.1.45', date: '19 Dec 2026', items: [
@@ -3529,6 +3542,24 @@ document.addEventListener('click', async e => {
     case 'leaves': return leaveManager();
     case 'dayNote': { const k = el.dataset.k, rs = reasonOf(k), nn = (S.days[k] || {}).note || '', ty = dayType(k), n = [rs ? `${TYPE_LABEL[ty] && ty !== 'work' ? TYPE_LABEL[ty] + ': ' : 'Reason: '}${rs}` : '', nn ? `Note: ${nn}` : ''].filter(Boolean).join('\n'); const dt = pkey(k); openModal(`<h2>ⓘ Details</h2><div class="muted small">${DOWL[dt.getDay()]}, ${fmtD(dt)} ${dt.getFullYear()}</div><div style="white-space:pre-wrap;margin:12px 0">${esc(n)}</div><button class="btn block" id="dnClose">Close</button>`); $('#dnClose').onclick = closeModal; return; }
     case 'cardSave': { const ae = document.activeElement; if (ae && ae.blur) ae.blur(); const c = el.closest('.card'); if (c) c.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([type=file]), textarea, select').forEach(i => { if (i.dataset.sv0 !== undefined && i.dataset.sv0 !== i.value) i.dispatchEvent(new Event('change', { bubbles: true })); i.dataset.sv0 = i.value; }); save(); return toast('Saved ✓'); }
+    case 'lfTplUp': {
+      const fl = await pickFile('.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document'); if (!fl) return;
+      if (/\.doc$/i.test(fl.name)) return toast('This is an old .doc file. Open it in Word → Save As → Word Document (.docx), then upload.', 6000);
+      if (fl.size > 1500000) return toast('File is too big (max 1.5 MB). Make the pictures smaller and try again.', 5000);
+      const b64 = await new Promise(res => { const rd = new FileReader(); rd.onload = () => res(String(rd.result).split(',')[1]); rd.readAsDataURL(fl); });
+      if (!LFmod) LFmod = await import('./leave-form.js');
+      let keys; try { keys = await LFmod.tplScan(b64); } catch (e) { return toast((e.message || 'Could not read the file') + ' — use a .docx file', 5000); }
+      if (!keys.length) return toast('No fields found. Type {NAME}, {DATES} etc. in your form (see "How to make your own form"), save, and upload again.', 7000);
+      S.meta.lfTpl = { name: fl.name, b64, at: Date.now(), keys }; save(); render(); return toast(`✓ Your form is saved · ${keys.length} field${keys.length === 1 ? '' : 's'} found: ${keys.join(', ')}`, 6000);
+    }
+    case 'lfTplReset': { if (!(await confirmBox('Back to the NUBTK form?', 'Your uploaded form is removed from the app.', 'Yes'))) return render(); delete S.meta.lfTpl; save(); render(); return toast('Using the NUBTK form again'); }
+    case 'lfTplSample': {
+      if (!LFmod) LFmod = await import('./leave-form.js');
+      const hd = await lfHeaderDataUrl(), d = { year: '{YEAR}', name: '{NAME}', id: '{ID}', designation: '{DESIGNATION}', dept: '{DEPT}', dates: '{DATES}', total: '{TOTAL}', type: '', reason: '{REASON}', appDate: '{DATE}', boxText: { cl: '{CL}', ml: '{ML}', ol: '{OTHER}' } };
+      const b64 = LFmod.leaveFormDocx(d, hd ? hd.split(',')[1] : ''), name = 'Leave-Form-Template.docx', mime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+      if (isNative && NT && NT.saveToDownloads) { try { const r = await NT.saveToDownloads({ name, data: b64, mime }); return savedBox(r, name, b64, mime); } catch { } }
+      return shareBinary(name, b64, mime);
+    }
     case 'dbdSort': { st().dbdDesc = !st().dbdDesc; save(); return renderReport(); }
     case 'leaveForm': { const k = el.dataset.k || todayKey(), r = leaveRuns().find(x => x.keys.includes(k)); return leaveFormModal(r ? { t: r.t, from: r.from, to: r.to, note: r.note, keys: r.keys } : { t: dayType(k), from: k, to: k, note: (S.days[k] || {}).reason || '' }); }
     case 'pickReason': { homePick.reason = el.dataset.v; return renderHome(); }

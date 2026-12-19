@@ -133,7 +133,7 @@ export function leaveFormDocx(d, logoB64) {
     ${fieldsRow('Name:', d.name, 'ID:NUBTK', d.id)}${fieldsRow('Designation:', d.designation, 'Dept.', d.dept)}${fieldsRow('Date Applied for:', d.dates, 'Total day(s):', d.total)}
     ${para('', { after: 100 })}
     <w:tbl><w:tblPr><w:tblW w:w="2000" w:type="dxa"/><w:tblBorders><w:top w:val="single" w:sz="12" w:color="000000"/><w:left w:val="single" w:sz="12" w:color="000000"/><w:bottom w:val="thickThinMediumGap" w:sz="24" w:color="404040"/><w:right w:val="thickThinMediumGap" w:sz="24" w:color="404040"/></w:tblBorders></w:tblPr><w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid><w:tr>${cellXml(2000, para(run('Types of Leave', { f: 'Times New Roman', b: 1, sz: 24 }), { jc: 'center', before: 30, after: 30 }), { fill: 'BFBFBF' })}</w:tr></w:tbl>
-    ${para(`${box(d.type === 'cl')}${run(' Casual leave', { b: 1, sz: 26 })}<w:r><w:tab/></w:r>${box(d.type === 'ml')}${run(' Medical leave', { b: 1, sz: 26 })}<w:r><w:tab/></w:r>${box(d.type === 'ol')}${run(' Others', { b: 1, sz: 26 })}`, { before: 240, tabs: '<w:tab w:val="left" w:pos="3700"/><w:tab w:val="left" w:pos="6900"/>' })}
+    ${para(`${(d.boxText ? run(d.boxText.cl, { f: 'Times New Roman', sz: 24, b: 1 }) : box(d.type === 'cl'))}${run(' Casual leave', { b: 1, sz: 26 })}<w:r><w:tab/></w:r>${(d.boxText ? run(d.boxText.ml, { f: 'Times New Roman', sz: 24, b: 1 }) : box(d.type === 'ml'))}${run(' Medical leave', { b: 1, sz: 26 })}<w:r><w:tab/></w:r>${(d.boxText ? run(d.boxText.ol, { f: 'Times New Roman', sz: 24, b: 1 }) : box(d.type === 'ol'))}${run(' Others', { b: 1, sz: 26 })}`, { before: 240, tabs: '<w:tab w:val="left" w:pos="3700"/><w:tab w:val="left" w:pos="6900"/>' })}
     ${para(`${box(false)}${run(' Reason: ', { sz: 26 })}${run(d.reason ? '  ' + d.reason + '  ' : '', { f: 'Times New Roman', sz: 26, c: '000000' })}<w:r><w:rPr><w:rFonts w:ascii="Sylfaen" w:hAnsi="Sylfaen" w:cs="Sylfaen"/><w:sz w:val="26"/></w:rPr><w:tab/></w:r>`, { before: 200, tabs: tabDots(8800) })}
     ${para('', { after: 120 })}${sig}${para('', { after: 120 })}
     ${boxTitle('LEAVE BALANCE POSITION', 5000, 'D9D9D9', 'Times New Roman', 26, 20)}
@@ -170,4 +170,52 @@ function zipStore(files) {
   const all = [...parts, ...central, end], total = all.reduce((a, c) => a + c.length, 0), out = new Uint8Array(total); let p = 0; all.forEach(c => { out.set(c, p); p += c.length; });
   let s = ''; for (let i = 0; i < out.length; i += 0x8000) s += String.fromCharCode.apply(null, out.subarray(i, i + 0x8000));
   return btoa(s);
+}
+
+// ---------------- Custom Word template (.docx with {PLACEHOLDERS}) ----------------
+const b64ToU8 = b => { const bin = atob(b), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
+async function inflateRaw(u) {
+  const ds = new DecompressionStream('deflate-raw'), w = ds.writable.getWriter(); w.write(u); w.close();
+  return new Uint8Array(await new Response(ds.readable).arrayBuffer());
+}
+// read every file of a .zip (stored or deflated)
+export async function unzip(u) {
+  const dv = new DataView(u.buffer, u.byteOffset, u.byteLength); let e = u.length - 22;
+  while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error('Not a Word (.docx) file');
+  const n = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true); const out = [];
+  for (let i = 0; i < n; i++) {
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lo = dv.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(u.subarray(p + 46, p + 46 + nl));
+    const lnl = dv.getUint16(lo + 26, true), lxl = dv.getUint16(lo + 28, true), data = u.subarray(lo + 30 + lnl + lxl, lo + 30 + lnl + lxl + csize);
+    out.push([name, method === 8 ? await inflateRaw(data) : method === 0 ? data.slice() : (() => { throw new Error('Unsupported zip'); })()]);
+    p += 46 + nl + xl + cl;
+  }
+  return out;
+}
+export const TPL_KEYS = ['NAME', 'ID', 'DESIGNATION', 'DEPT', 'DATES', 'TOTAL', 'DAYS', 'TYPE', 'REASON', 'DATE', 'YEAR', 'CL', 'ML', 'OTHER'];
+const isPart = n => /^word\/(document|header\d*|footer\d*)\.xml$/.test(n);
+const XE = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+// replace {KEY} even when Word split it over several runs: the paragraph's text is joined into its first run
+function fillXml(xml, vals) {
+  return xml.replace(/<w:p[ >][\s\S]*?<\/w:p>/g, para => {
+    const ts = [...para.matchAll(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g)]; if (!ts.length) return para;
+    const text = ts.map(m => m[1]).join('');
+    if (!/\{\s*[A-Za-z]+\s*\}/.test(text)) return para;
+    const un = t => t.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+    const nt = XE(un(text).replace(/\{\s*([A-Za-z]+)\s*\}/g, (m, k) => { k = k.toUpperCase(); return k in vals ? vals[k] : m; }));
+    let i = 0; return para.replace(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g, () => i++ === 0 ? `<w:t xml:space="preserve">${nt}</w:t>` : '<w:t></w:t>');
+  });
+}
+export async function tplScan(b64) {
+  const files = await unzip(b64ToU8(b64)), found = new Set();
+  if (!files.some(([n]) => n === 'word/document.xml')) throw new Error('Not a Word (.docx) file');
+  files.filter(([n]) => isPart(n)).forEach(([, d]) => { const x = new TextDecoder().decode(d).replace(/<[^>]+>/g, ''); for (const m of x.matchAll(/\{\s*([A-Za-z]+)\s*\}/g)) if (TPL_KEYS.includes(m[1].toUpperCase())) found.add(m[1].toUpperCase()); });
+  return [...found];
+}
+export async function fillTemplate(b64, d) {
+  const on = t => d.type === t ? '☑' : '☐';
+  const vals = { NAME: d.name, ID: d.id, DESIGNATION: d.designation, DEPT: d.dept, DATES: d.dates, TOTAL: d.total, DAYS: d.days == null ? '' : String(d.days), TYPE: d.typeName || '', REASON: d.reason, DATE: d.appDate, YEAR: d.year, CL: d.type === '' ? '☐' : on('cl'), ML: d.type === '' ? '☐' : on('ml'), OTHER: d.type === '' ? '☐' : on('ol') };
+  const files = (await unzip(b64ToU8(b64))).map(([n, data]) => isPart(n) ? [n, new TextEncoder().encode(fillXml(new TextDecoder().decode(data), vals))] : [n, data]);
+  return zipStore(files);
 }
