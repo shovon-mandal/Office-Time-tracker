@@ -3210,6 +3210,8 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 59, ver: '1.1.57', date: '19 Dec 2026', items: [
+    '🎨 Holidays now have their own teal colour (calendar, tags, buttons) instead of yellow/orange, so they no longer look like short-hour days.'] },
   { id: 58, ver: '1.1.56', date: '19 Dec 2026', items: [
     '🙂 Emojis: holidays have no emoji now. Casual Leave = 😄, Medical Leave = 🩺, Other Leave = 🌴, Weekend stays 😊 — the same on Today, the calendar and the day list.'] },
   { id: 57, ver: '1.1.55', date: '19 Dec 2026', items: [

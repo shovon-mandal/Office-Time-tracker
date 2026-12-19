@@ -2,7 +2,7 @@
   --bg: #f3f5f9; --card: #ffffff; --card2: #f7f8fb; --text: #111827; --muted: #6b7280; --line: #e5e7eb;
   --primary: #2563eb; --primary-soft: #dbe7ff; --ok: #059669; --ok-soft: #d1fae5; --warn: #d97706; --warn-soft: #fef3c7;
   --bad: #dc2626; --bad-soft: #fee2e2; --cl: #7c3aed; --cl-soft: #ede9fe; --ml: #db2777; --ml-soft: #fce7f3;
-  --hol: #d97706; --hol-soft: #fef3c7; --wk: #64748b; --wk-soft: #e2e8f0;
+  --hol: #0f766e; --hol-soft: #ccfbf1; --hol-on: #fff; --wk: #64748b; --wk-soft: #e2e8f0;
   --shadow: 0 1px 2px rgba(0,0,0,.05), 0 4px 14px rgba(15,23,42,.06);
   --radius: 16px;
   --safe-top: env(safe-area-inset-top, 0px); --safe-bot: env(safe-area-inset-bottom, 0px);
@@ -11,7 +11,7 @@
   --bg: #0b1020; --card: #141a2e; --card2: #1b2238; --text: #e5e7eb; --muted: #94a3b8; --line: #26304a;
   --primary: #60a5fa; --primary-soft: #1e3a8a55; --ok: #34d399; --ok-soft: #064e3b66; --warn: #fbbf24; --warn-soft: #78350f55;
   --bad: #f87171; --bad-soft: #7f1d1d55; --cl: #a78bfa; --cl-soft: #4c1d9555; --ml: #f472b6; --ml-soft: #83184355;
-  --hol: #fbbf24; --hol-soft: #78350f55; --wk: #94a3b8; --wk-soft: #33415555;
+  --hol: #2dd4bf; --hol-soft: #134e4a88; --hol-on: #042f2e; --wk: #94a3b8; --wk-soft: #33415555;
   --shadow: 0 1px 2px rgba(0,0,0,.4);
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -84,7 +84,7 @@ main { padding: 4px 14px calc(90px + var(--safe-bot)); max-width: 720px; margin:
 .chip { border: 1px solid var(--line); background: var(--card2); border-radius: 999px; padding: 8px 12px; font-size: 13px; font-weight: 600; }
 .chip.sm { padding: 5px 10px; font-size: 12px; }
 .chip.on { background: var(--primary); color: #fff; border-color: transparent; }
-.chip.on.cl { background: var(--cl); } .chip.on.ml { background: var(--ml); } .chip.on.holiday { background: var(--hol); color: #111; } .chip.on.weekend { background: var(--wk); }
+.chip.on.cl { background: var(--cl); } .chip.on.ml { background: var(--ml); } .chip.on.holiday { background: var(--hol); color: var(--hol-on); } .chip.on.weekend { background: var(--wk); }
 
 /* progress */
 .prog { margin: 10px 0 14px; }
