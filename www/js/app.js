@@ -72,7 +72,7 @@ const DEFAULTS = {
   settings: {
     name: '', initial: '', weekend: [1], weeklyHours: 36, cycleStart: 26, cycleEnd: 25, showManFlag: true, showHelp: true, autoUpdate: true, fontSize: 'n', cz: {}, hintOpen: false, animations: true, animStyle: 'tab', animSpeed: 'normal', swipeTabs: true, scrollReveal: true, splash: true, timerNotif: true, payMode: 'month', payDays: 15, payAnchor: '', segMode: 'default', segEvery: 10, segStarts: [],
     weekStartMode: 'auto', weekStart: 2, schedule: DEFAULT_SCHEDULE, theme: 'auto', countAll: false, countWeekend: false, countLeave: false, countHoliday: false, leaveCL: 15, leaveML: 10, leaveStart: '12-26',
-    notifyClass: true, notifyMins: [5, 2], notifyPunch: true, remMins: 5, invigOn: true, invigNotify: true, classesOn: true, showPct: false, balKind: 'month', targetFromSchedule: false, needHint: true, hintKind: 'seg', nightSummary: true, nightTime: '21:00', monthSummary: true, dayTargets: {}, progressShow: { today: true, week: true, seg: true, month: true }, contactGroup: 'NUBTK', semester: '', semesterEnd: '',
+    notifyClass: true, notifyMins: [5, 2], notifyPunch: true, remMins: 5, invigOn: true, invigNotify: true, classesOn: true, showPct: false, balKind: 'auto', targetFromSchedule: false, needHint: true, hintKind: 'seg', nightSummary: true, nightTime: '21:00', monthSummary: true, dayTargets: {}, progressShow: { today: true, week: true, seg: true, month: true }, contactGroup: 'NUBTK', semester: '', semesterEnd: '',
     autoBackup: true, backupTime: '23:00',
   },
   days: {},          // 'YYYY-MM-DD' -> { status, reason, note, in, out, outs:[{at,type,when}], ins:[...] }
@@ -106,6 +106,7 @@ function normalize(d) {
   if (out.settings.segMode === 'days' && !(out.settings.segStarts || []).length) out.settings.segMode = 'default';
   if (!out.settings.countSplit) { out.settings.countSplit = true; out.settings.countWeekend = out.settings.countLeave = out.settings.countHoliday = false; out.settings.countAll = false; } // separate switches, all off
   if (!out.settings.countAllOff2) { out.settings.countAllOff2 = true; out.settings.countAllDefault = true; out.settings.countAll = false; } // default: weekends not counted (option to turn on)
+  if (!out.settings.balAutoMig) { out.settings.balAutoMig = true; out.settings.balKind = 'auto'; } // Hours card opens on whichever needs more (10 days or month)
   if (!out.settings.autoKindMig) { out.settings.autoKindMig = true; out.settings.hintKind = 'auto'; }
   if (!out.settings.target6fix) { out.settings.target6fix = true; out.settings.targetFromSchedule = false; out.settings.dayTargets = {}; } // targets back to weekly ÷ working days
   if (!out.settings.invigDefault2) { out.settings.invigOn = true; out.settings.invigDefault2 = true; } // duty tab is on by default (one-time switch-on)
@@ -2498,14 +2499,15 @@ function slotCard(g) {
     <div class="small" style="margin-top:4px">${g.facs.map(f => ((g.ciList || []).includes(f) ? ciChip(f) : facChip(f)) + (editMode.duty ? (() => { const o = S.invig.duties.find(x => x.date === g.date && x.slot === g.slot && x.room === g.room && x.fac === f); return o ? `<button class="call" data-act="editDuty" data-id="${o.id}" style="padding:2px 6px">✎</button> ` : ''; })() : '')).join('')}</div>${g.ciList && g.ciList.length ? ciRow(g.ciList) : ''}</div></div>`;
 }
 function balanceCardInner() {
-  const now = new Date(), kind = effKind(st().balKind || 'month');
+  const now = new Date(), isAuto = (st().balKind || 'auto') === 'auto', kind = effKind(st().balKind || 'auto');
   const t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const r = kind === 'today' ? { start: t0, end: t0 } : kind === 'week' ? weekOf(now) : kind === 'seg' ? segOf(now) : cycleOf(now);
   const sum = summarize(r.start, r.end), tk = todayKey();
   const bal = sum.creditToDate - sum.targetToDate;
   const pl = aheadPlan(r), needAll = pl.need;
-  return `<h3><span>⚖️ Hours ${ib('balToday')}</span><span class="sub">${rangeLabel(r)}</span></h3>
-    <div class="seg4">${kindChips().map(([k2, l]) => `<button class="${kind === k2 ? 'on' : ''}" data-act="balKind" data-v="${k2}">${l}</button>`).join('')}</div>
+  return `<h3><span>⚖️ Balance till today ${ib('balToday')}</span><span class="sub">${rangeLabel(r)}</span></h3>
+    <div class="seg4">${kindChips().map(([k2, l]) => `<button class="${kind === k2 ? 'on' : ''}" data-act="balKind" data-v="${k2}">${isAuto && kind === k2 ? '⚡ ' : ''}${l}</button>`).join('')}</div>
+    <div class="muted small" style="margin:-2px 0 6px">${isAuto ? `⚡ Showing the one that needs more hours (10 days or month). Tap another to choose yourself.` : `You picked this. <button class="linkbtn" data-act="balKind" data-v="auto">⚡ Show the one that needs more</button>`}</div>
     ${progressHTML({ today: 'Today', week: 'This week', seg: segLabel(), month: st().payMode === 'days' ? 'This pay period' : 'This month' }[kind], kind === 'today' ? '' : rangeLabel(r), sum.credit, sum.target, kind === 'today' ? {} : { toDate: sum.targetToDate })}
     <div class="stats" style="margin-bottom:8px">
       <div class="stat"><div class="v">${hm(sum.creditToDate)}</div><div class="k">Done up to ${fmtD(now)}</div></div>
@@ -3215,6 +3217,8 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 52, ver: '1.1.49', date: '19 Dec 2026', items: [
+    '⚖️ "Hours" is now "Hours balance till today", and it opens on whichever needs more hours — 10 days block or month (⚡). Tap any other tab to choose yourself.'] },
   { id: 51, ver: '1.1.48', date: '19 Dec 2026', items: [
     '📝 Exam duty: the Chief Invigilator line no longer sits in a big pink box — just the ⭐ CI tag and the pink name.'] },
   { id: 50, ver: '1.1.47', date: '19 Dec 2026', items: [
