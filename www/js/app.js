@@ -681,7 +681,7 @@ function renderHome() {
     </div>
     ${dayStatusPicker(k, status, rec, 'rest')}
     ${punchedOut ? outHistoryHTML(rec) : ''}
-    ${noteOpen || rec.note ? `<div style="margin-top:8px;text-align:left"><textarea id="note" placeholder="Write a note for today…" style="min-height:56px">${esc(rec.note || '')}</textarea></div>` : ''}
+    ${noteOpen || rec.note ? `<div style="margin-top:8px;text-align:left"><textarea id="note" placeholder="Write a note for today…" style="min-height:56px">${esc(rec.note || '')}</textarea><button class="btn sm" id="noteSave" style="margin-top:6px">💾 Save note</button></div>` : ''}
     <div id="needHint" style="margin-top:10px"></div>
   </div>
 
@@ -690,6 +690,7 @@ function renderHome() {
 `;
   const rs = $('#stReason'); if (rs) rs.oninput = () => { homePick.reason = rs.value; };
   const ss = $('#stSel'); if (ss) ss.onchange = () => { const r2 = $('#stReason'); if (r2) homePick.reason = r2.value; homePick.s = ss.value; renderHome(); };
+  if ($('#noteSave')) $('#noteSave').onclick = () => { const v = $('#note').value.trim(), d = dayRec(k); if (v) d.note = v; else delete d.note; save(); toast(v ? 'Note saved ✓' : 'Note removed'); renderHome(); };
   const nt = $('#note'); if (nt) { let t0; nt.oninput = () => { clearTimeout(t0); t0 = setTimeout(() => { const v = nt.value.trim(), d = dayRec(k); if (v) d.note = v; else delete d.note; save(); }, 400); }; if (noteOpen && !rec.note) { nt.focus(); } }
   tick(true);
 }
@@ -915,11 +916,13 @@ function editDay(k) {
   const origIn = isActive ? S.active.in : r.in, origOut = isActive ? null : r.out;
   let status = dayType(k);
   let vIn = tm(origIn), vOut = tm(origOut), reason = reasonOf(k) || '', note = r.note || '';
-  let vTarget = r.target != null ? hmc(r.target) : '';
+  let vTarget = r.target != null ? hmc(r.target) : '', moveTo = '';
+  const wasLeave = ['cl', 'ml', 'ol'].includes(dayType(k));
   const draw = () => {
     openModal(`<h2>${fmtDL(d)}</h2><div class="muted small">${TYPE_LABEL[dayType(k)]} · target ${hm(targetMin(k))}</div>
     <label class="lbl">Status</label>
     <div class="chips">${['work', 'cl', 'ml', 'ol', 'holiday', 'weekend'].map(s => `<button class="chip ${s} ${status === s ? 'on' : ''}" data-st="${s}">${{ work: 'Working', cl: 'CL', ml: 'ML', ol: 'Other', holiday: 'Holiday', weekend: 'Weekend 😊' }[s]}</button>`).join('')}</div>
+    ${wasLeave && ['cl', 'ml', 'ol'].includes(status) ? `<label class="lbl">Move this leave to another date <span class="muted">(optional)</span></label><input type="date" id="edMove" value="${moveTo}"><div class="muted small">This day goes back to normal and the leave moves to the date you pick.</div>` : ''}
     <label class="lbl">Reason / Holiday name</label><input id="edReason" value="${esc(reason)}" placeholder="optional">
     <div class="grid2"><div><label class="lbl">Punch in</label><input type="time" id="edIn" value="${vIn}"></div>
     <div><label class="lbl">Punch out ${isActive ? '(running)' : ''}</label><input type="time" id="edOut" value="${vOut}" ${isActive ? 'disabled' : ''}></div></div>
@@ -946,6 +949,8 @@ function editDay(k) {
       { const tm0 = parseDur(vTarget); if ((tm0 == null ? null : tm0) !== (r.target == null ? null : r.target)) changes.push(`Target: → <b>${tm0 == null ? 'default' : hm(tm0)}</b>`); }
       if (reason.trim() !== (reasonOf(k) || '')) changes.push(`Reason: <b>${esc(reason.trim()) || '—'}</b>`);
       if (note !== (r.note || '')) changes.push('Note updated');
+      const mvOk = moveTo && moveTo !== k && ['cl', 'ml', 'ol'].includes(status);
+      if (mvOk) changes.push(`Leave moved to: <b>${fmtDL(pkey(moveTo))}</b>`);
       if (!changes.length) { closeModal(); return toast('No changes'); }
       if (!(await confirmBox('Save changes?', `${fmtDL(d)}<br><br>${changes.join('<br>')}`, 'Yes, save'))) return draw();
       const rec = dayRec(k);
@@ -960,14 +965,17 @@ function editDay(k) {
         if (nOut) rec.out = nOut; else { delete rec.out; rec.outs = []; }
         if (nIn && nIn !== origIn) rec.ins = [...(rec.ins || []), { at: nIn, type: 'edit', when: Date.now() }];
       }
+      rec.edited = true;
+      if (mvOk) { const tg = dayRec(moveTo); tg.status = status; tg.reason = rec.reason; tg.edited = true; rec.status = 'auto'; rec.reason = ''; }
       if (!rec.in && !rec.out && rec.status === 'auto' && !rec.note && !rec.reason && rec.target == null && !(rec.photos && rec.photos.length)) delete S.days[k];
-      save(); closeModal(); render(); scheduleAll(); toast('Saved ✓');
+      save(); closeModal(); render(); scheduleAll(); toast(mvOk ? `Saved ✓ · leave moved to ${fmtD(pkey(moveTo))}` : 'Saved ✓');
     };
   };
   const collect = () => {
     const i = $('#edIn'), o = $('#edOut'), rr = $('#edReason'), n = $('#edNote');
     if (i) vIn = i.value; if (o && !o.disabled) vOut = o.value; if (rr) reason = rr.value; if (n) note = n.value;
     const tg = $('#edTarget'); if (tg) vTarget = tg.value;
+    const mv = $('#edMove'); if (mv) moveTo = mv.value;
   };
   draw();
 }
@@ -1038,7 +1046,7 @@ function reportHTML() {
       return `<table class="t dbd"><thead><tr><th>Date</th><th>In / Out</th><th class="r">In office</th><th class="r">+ / −</th></tr></thead><tbody>
       ${(st().dbdDesc ? rows.slice().reverse() : rows).map(x => { const rec = S.days[x.key] || {}, ph = rec.photos && rec.photos.length;
         return `<tr data-act="editDay" data-k="${x.key}" class="${['cl', 'ml', 'ol'].includes(x.type) ? 'lv' : ['holiday', 'weekend'].includes(x.type) ? 'off' : ''}">
-        <td><b>${fmtD(x.date)}</b>${ph ? ' 📎' : ''}<div class="dbd-dow">${DOWL[x.date.getDay()]}</div>${x.type !== 'work' ? `<div><span class="pill ${x.type}">${TYPE_LABEL[x.type]}</span></div>` : ''}${x.note ? ` <button class="info-i" data-act="dayNote" data-k="${x.key}" aria-label="Show note">i</button>` : ''}</td>
+        <td><b>${fmtD(x.date)}</b>${ph ? ' 📎' : ''}<div class="dbd-dow">${DOWL[x.date.getDay()]}</div>${rec.edited ? manFlag({ edited: 1 }) : ''}${x.type !== 'work' ? `<div><span class="pill ${x.type}">${TYPE_LABEL[x.type]}</span></div>` : ''}${x.note ? ` <button class="info-i" data-act="dayNote" data-k="${x.key}" aria-label="Show note">i</button>` : ''}</td>
         <td>${x.in ? `<span class="io">In</span> ${x.in}<br><span class="io">Out</span> ${x.out || '—'}` : '<span class="muted">—</span>'}</td>
         <td class="r">${x.worked ? `<b>${hm(x.worked)}</b>` : '—'}</td>
         <td class="r"><b class="${x.sur == null ? 'muted' : x.sur >= 0 ? 'plus' : 'minus'}">${x.sur == null ? '—' : sgn(x.sur)}</b></td></tr>`; }).join('')}
@@ -1497,6 +1505,7 @@ function organizeSettings() {
     if (!ks.length) { const e = document.createElement('div'); e.className = 'muted small setempty'; e.textContent = 'Empty — move a setting here with ▲ ▼'; parent.insertBefore(e, anchor); }
     ks.forEach((k, i) => {
       const c = cards[k]; parent.insertBefore(c, anchor);
+      if (!c.querySelector(':scope > .cardsave') && c.querySelector('input:not([type=checkbox]):not([type=radio]):not([type=file]), textarea, select') && ![...c.querySelectorAll('button')].some(b => /^\W*save\b/i.test(b.textContent.trim()))) { const sb = document.createElement('button'); sb.className = 'btn sm block cardsave'; sb.dataset.act = 'cardSave'; sb.style.marginTop = '10px'; sb.textContent = '💾 Save'; c.appendChild(sb); }
       if (SET_DESC[k] && !c.querySelector(':scope > .setdesc')) { const d = document.createElement('div'); d.className = 'setdesc'; d.textContent = SET_DESC[k]; c.querySelector(':scope > h3').after(d); }
       if (setReorder) { const m = document.createElement('div'); m.className = 'setmv';
         m.innerHTML = `<button class="btn sm" data-act="setMv" data-k="${k}" data-d="-1">▲</button><button class="btn sm" data-act="setMv" data-k="${k}" data-d="1">▼</button><button class="btn sm ${g === 'top' ? 'primary' : ''}" data-act="setStar" data-k="${k}">${g === 'top' ? '⭐ In Most used' : '☆ Most used'}</button>`;
@@ -1982,6 +1991,7 @@ function leaveEdit(r) {
       let res = applyLeave(f.t, f.from, to, f.note, f.skip);
       if (res.punched && await confirmBox('Mark punched days as leave?', `${res.punched} day${res.punched === 1 ? ' has' : 's have'} a punch time. Mark ${res.punched === 1 ? 'it' : 'them'} as leave too? The punch times are kept.`, 'Yes, mark as leave')) res = applyLeave(f.t, f.from, to, f.note, f.skip, true);
       if (!res.added) { old.forEach(o => { const d = dayRec(o.k); d.status = o.st; d.reason = o.rs || ''; }); save(); toast('No working day in those dates — not changed', 3500); return leaveManager(); }
+      for (let d = pkey(f.from); dkey(d) <= to; d = addDays(d, 1)) { const x = S.days[dkey(d)]; if (x && x.status === f.t) x.edited = true; }
       save(); scheduleAll(); render(); leaveManager(); toast(`✓ Leave updated · ${res.added} day${res.added === 1 ? '' : 's'}`, 3500);
     };
   };
@@ -2007,7 +2017,7 @@ function leaveManager() {
     <textarea id="lvBulk" rows="4" placeholder="CL 10 Jan 2027 Family program&#10;ML 15-01-2027 to 17-01-2027 Fever&#10;Other 2 Feb 2027 Adjustment"></textarea>
     <button class="btn block" style="margin-top:6px" id="lvBulkAdd">＋ Add all lines</button>
     <div class="row between" style="align-items:center"><div class="daytitle">This leave year &amp; upcoming (${runs.length})</div>${runs.length > 1 ? `<button class="btn sm" id="lvSort">${st().lvAsc ? '↑ Oldest first' : '↓ Newest first'}</button>` : ''}</div>
-    ${runs.length ? runs.map((r, i) => `<div class="li"><span class="pill ${r.t}" style="min-width:44px;text-align:center">${r.t === 'ol' ? 'Other' : r.t.toUpperCase()}</span><div class="grow"><b>${r.from === r.to ? `${DOW[pkey(r.from).getDay()]} ${fmtD(pkey(r.from))}` : `${fmtD(pkey(r.from))} – ${fmtD(pkey(r.to))}`} · ${r.n} day${r.n === 1 ? '' : 's'}</b><span>${esc(r.note || LV_NAME[r.t])}${r.from < ya ? ' · started last leave year' : ''}</span></div><button class="call" data-lvedit="${i}" title="Edit">✏️</button><button class="call" data-lvform="${i}" title="Leave form">📄</button><button class="call" data-lvdel="${i}">✕</button></div>`).join('') : '<div class="empty">No leave yet</div>'}
+    ${runs.length ? runs.map((r, i) => `<div class="li"><span class="pill ${r.t}" style="min-width:44px;text-align:center">${r.t === 'ol' ? 'Other' : r.t.toUpperCase()}</span><div class="grow"><b>${r.from === r.to ? `${DOW[pkey(r.from).getDay()]} ${fmtD(pkey(r.from))}` : `${fmtD(pkey(r.from))} – ${fmtD(pkey(r.to))}`} · ${r.n} day${r.n === 1 ? '' : 's'}</b><span>${esc(r.note || LV_NAME[r.t])}${r.from < ya ? ' · started last leave year' : ''}${r.keys.some(k => S.days[k] && S.days[k].edited) ? manFlag({ edited: 1 }) : ''}</span></div><button class="call" data-lvedit="${i}" title="Edit">✏️</button><button class="call" data-lvform="${i}" title="Leave form">📄</button><button class="call" data-lvdel="${i}">✕</button></div>`).join('') : '<div class="empty">No leave yet</div>'}
     <button class="btn block" style="margin-top:14px" id="lvClose">Done</button>`);
   const done = msg => { save(); scheduleAll(); render(); leaveManager(); if (msg) toast(msg, 4000); };
   const say = (r, n) => `✓ ${r.added} day${r.added === 1 ? '' : 's'} of leave added${n ? ` from ${n} lines` : ''}${r.off ? ` · ${r.off} weekend/holiday skipped` : ''}${r.punched ? ` · ${r.punched} day${r.punched === 1 ? '' : 's'} with a punch skipped` : ''}`;
@@ -3178,6 +3188,10 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 46, ver: '1.1.43', date: '19 Dec 2026', items: [
+    '📅 Tap a leave day in the calendar → Edit → "Move this leave to another date".',
+    '💾 Save button in every place you type: each Settings card and Today\'s note.',
+    '✏️ "Edited" tag on days and leave you changed by hand (Day by day and Leave Management).'] },
   { id: 45, ver: '1.1.42', date: '19 Dec 2026', items: [
     '✏️ Leave Management: every leave has an Edit button — change the type, dates or note.',
     '🏖 Adding leave on a day that already has a punch now asks you, instead of skipping it.'] },
@@ -3491,6 +3505,7 @@ document.addEventListener('click', async e => {
     case 'holidays': return holidayManager();
     case 'leaves': return leaveManager();
     case 'dayNote': { const k = el.dataset.k, n = (S.days[k] || {}).note || ''; const dt = pkey(k); openModal(`<h2>📝 Note</h2><div class="muted small">${DOWL[dt.getDay()]}, ${fmtD(dt)} ${dt.getFullYear()}</div><div style="white-space:pre-wrap;margin:12px 0">${esc(n)}</div><button class="btn block" id="dnClose">Close</button>`); $('#dnClose').onclick = closeModal; return; }
+    case 'cardSave': { const ae = document.activeElement; if (ae && ae.blur) ae.blur(); const c = el.closest('.card'); if (c) c.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([type=file]), textarea, select').forEach(i => { if (i.dataset.sv0 !== undefined && i.dataset.sv0 !== i.value) i.dispatchEvent(new Event('change', { bubbles: true })); i.dataset.sv0 = i.value; }); save(); return toast('Saved ✓'); }
     case 'dbdSort': { st().dbdDesc = !st().dbdDesc; save(); return renderReport(); }
     case 'leaveForm': { const k = el.dataset.k || todayKey(), r = leaveRuns().find(x => x.keys.includes(k)); return leaveFormModal(r ? { t: r.t, from: r.from, to: r.to, note: r.note, keys: r.keys } : { t: dayType(k), from: k, to: k, note: (S.days[k] || {}).reason || '' }); }
     case 'pickReason': { homePick.reason = el.dataset.v; return renderHome(); }
