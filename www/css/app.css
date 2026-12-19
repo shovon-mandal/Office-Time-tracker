@@ -336,6 +336,8 @@ html[data-fs=l] #app, html[data-fs=l] #modal { zoom: 1.12; }
 .topline { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 6px; font-size: 13px; color: var(--muted); padding: 0 24px; }
 .topline b { color: var(--text); }
 .topline .tl-i { position: absolute; right: 12px; top: 12px; }
+.topline .tl-dot { display: none; }
+.topline .tl-dot + span { flex-basis: 100%; display: flex; justify-content: center; align-items: center; gap: 4px; }
 .ring-wrap { margin: 8px auto 6px; }
 .ringleft { font-size: 13px; margin-top: 4px; font-variant-numeric: tabular-nums; max-width: 150px; text-align: center; line-height: 1.3; }
 .ringleft b { font-weight: 800; }
@@ -399,7 +401,7 @@ html[data-fs=l] #app, html[data-fs=l] #modal { zoom: 1.12; }
 .t.dbd tr.off td { background: color-mix(in srgb, #10b981 8%, transparent); }
 .t.dbd tr.tot td { border-top: 2px solid var(--line); background: color-mix(in srgb, var(--primary) 8%, transparent); }
 .t.dbd b.plus { color: var(--ok); } .t.dbd b.minus { color: var(--bad, #ef4444); }
-.t.dbd .pill { font-size: 10.5px; padding: 1px 6px; }
+.t.dbd .pill { font-size: 10.5px; padding: 1px 6px; white-space: nowrap; }
 .reqline { font-size: 13px; color: var(--muted); margin: -4px 0 8px; padding: 7px 10px; border-radius: 10px; background: color-mix(in srgb, var(--primary) 8%, transparent); }
 .reqline b { color: var(--text); } .reqline .plus { color: var(--ok); font-weight: 700; } .reqline .minus { color: var(--bad, #ef4444); font-weight: 700; }
 .t.dbd .io { display: inline-block; min-width: 26px; font-size: 10px; font-weight: 700; letter-spacing: .3px; color: var(--muted); text-transform: uppercase; }

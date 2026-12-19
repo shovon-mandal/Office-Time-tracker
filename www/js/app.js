@@ -565,7 +565,7 @@ function applyCollapse() {
     const sp = h.querySelector('span'), id = c.dataset.cz || (base + ':' + czSlug(sp ? sp.textContent : h.textContent)); c.dataset.cz = id;
     c.classList.add('cz'); const def = base === 'settings' ? false : true;
     c.classList.toggle('closed', !(id in cz ? cz[id] : def));
-    if (!c.querySelector(':scope > .cz-peek')) { let t = ''; try { t = czPeek(id, c); } catch { } if (t) { const pk = document.createElement('div'); pk.className = 'cz-peek'; pk.innerHTML = t; const nx = h.nextElementSibling; (nx && nx.classList.contains('setdesc') ? nx : h).after(pk); } }
+    if (!c.querySelector(':scope > .cz-peek')) { let t = ''; try { t = czPeek(id, c); } catch { } const sb = h.querySelector('.sub'); if (t && sb && sb.textContent.trim() === String(t).replace(/<[^>]*>/g, '').trim()) t = ''; if (t) { const pk = document.createElement('div'); pk.className = 'cz-peek'; pk.innerHTML = t; const nx = h.nextElementSibling; (nx && nx.classList.contains('setdesc') ? nx : h).after(pk); } }
   });
 }
 // one important line shown when a card is folded
@@ -595,8 +595,7 @@ function czPeek(id, c) {
     case 'home:todays-tasks': { const all = c.querySelectorAll('.cls'); if (!all.length) return ''; const nx = c.querySelector('.cls:not(.done)'); return nx ? cut('Next: ' + txt(nx.querySelector('.l1')) + ' · Room ' + txt(nx.querySelector('.room b'))) : '✅ All done for today'; }
     case 'home:upcoming': { const f = c.querySelector('.li'); return f ? cut(`${txt(f.querySelector('.grow b'))} · ${txt(f.querySelector('.grow span'))} · ${txt(f.querySelector('.pill'))}`) : cut(txt(c.querySelector('.empty'))); }
     case 'home:hours': { const st3 = c.querySelectorAll('.stats .stat'); return cut(statLine(st3[2])); }
-    case 'home:balance-till-today': { const st3 = c.querySelectorAll('.stats .stat'); return cut(statLine(st3[st3.length - 1])); }
-    case 'home:progress': case 'history:this-month': return cut(progLine());
+    case 'home:balance-till-today': case 'home:progress': case 'history:this-month': return cut(progLine());
     case 'history:report': return 'Choose week / month / manual range — totals are below';
     case 'history:calendar': return 'Tap a day to edit its time or leave';
     case 'history:day-by-day': { const n = c.querySelectorAll('tr[data-act=editDay]').length; return n ? `${n} day${n === 1 ? '' : 's'} in this list` : ''; }
@@ -803,8 +802,7 @@ function tick(full) {
         ? (!my ? `<div style="padding:2px 0">No office today (${TYPE_LABEL[dayType(k)]}).</div>` : pl.need > 0 ? `<div style="padding:2px 0">Still needed today: <b style="color:var(--warn)">${hm(pl.need)}</b></div>` : `<div style="padding:2px 0">✅ <b>Today complete.</b></div>`)
         : pl.need <= 0 ? `<div style="padding:2px 0">✅ <b>${KL[hk]} complete.</b> Nothing more needed for ${periodWord(hk)}.</div>`
         : `<div style="padding:2px 0">Still needed for ${periodWord(hk)}: <b style="color:var(--warn)">${hm(pl.need)}</b></div>${perDayText(pl)}`;
-      const sumLine = hk === 'today' ? (!my ? 'No office today' : pl.need > 0 ? `<b>${hm(pl.need)}</b> left today` : 'Today complete ✅')
-        : pl.need <= 0 ? `${KL[hk]} complete ✅` : `${KL[hk]}: <b>${hm(pl.need)}</b> left${pl.days && pl.avg > 0 ? ` · <b>${hm(pl.avg)}</b>/day` : ''}`;
+      const sumLine = `Today's need uses: <b>${hk === 'today' ? 'today only' : KL[hk] + ' average'}</b>${st().hintKind === 'auto' ? ' (⚡ auto)' : ''}`;
       const open = !!st().hintOpen;
       nh.innerHTML = st().needHint === false ? '' : `<div class="stat hintbox ${open ? 'open' : ''}" style="margin:0 0 10px;text-align:left"><div class="row between hint-sum" data-act="togHint"><span>📅 ${open ? '<b>Average for today\'s need</b>' : sumLine}${open ? '' : '<small class="hint-tap">Tap to see details or change the average</small>'}</span><span class="chev">${open ? 'Hide ▴' : 'Details ▾'}</span></div>${open ? `<div style="margin-top:8px">${sel}<div class="muted small">This sets the average used for "Need … today" above. The full numbers are in Balance till today below.</div></div>` : ''}</div>`;
     }
@@ -816,7 +814,7 @@ function tick(full) {
       (ps.week && shownK !== 'week' ? progressHTML('This week', rangeLabel(wk), sw.credit, sw.target, { toDate: sw.targetToDate, plan: aheadPlan(wk) }) : '') +
       (ps.seg && hasBlocks() && shownK !== 'seg' ? progressHTML(segLabel(), rangeLabel(sg), ssg.credit, ssg.target, { toDate: ssg.targetToDate, plan: aheadPlan(sg) }) : '') +
       (ps.month && shownK !== 'month' ? progressHTML('This month', rangeLabel(cy), sc.credit, sc.target, { toDate: sc.targetToDate, plan: aheadPlan(cy), extra: `${sc.counts.work} working days` }) : '') ||
-      '<div class="empty">Pick other periods above (the one shown at the top is not repeated here)</div>';
+      '<div class="empty">Tap a period above to compare it here</div>';
   }
 }
 setInterval(() => tick(false), 1000);
@@ -1016,7 +1014,7 @@ function reportHTML() {
   const asOf = fmtD(new Date());
   const avg = sum.counts.work ? sum.worked / Math.max(1, sum.days.filter(d => d.type === 'work' && d.key <= tk && d.worked > 0).length) : 0;
   const html = `
-  <div class="card"><h3><span>📊 Report</span><span class="sub">${rangeLabel(rep)} · ${daysTxt(rep)}</span></h3>
+  <div class="card"><h3><span>📊 Report</span><span class="sub">${daysTxt(rep)}</span></h3>
     ${(() => { const F = st().repFold || {}; const hb = (k, closed) => `<button class="foldbtn" data-act="repFold" data-k="${k}">${closed ? 'Expand ▾' : 'Hide ▴'}</button>`;
       const kindName = rep.kind === 'week' ? 'Weekly' : rep.kind === 'custom' ? 'Manual dates' : rep.kind === 'seg' ? `${segLabel()} block` : (st().payMode === 'days' ? 'Pay period' : 'Monthly');
       return `<div class="repwrap ${F.all ? 'closed' : ''}"><div class="repwrap-h"><span>📅 <b>${rangeLabel(rep)}</b> <span class="muted small">· ${esc(kindName)}</span></span>${hb('all', F.all)}</div>
@@ -1035,13 +1033,13 @@ function reportHTML() {
     <div class="muted small" style="margin-top:8px">${ib('countAll')} Counting: <b>${anyCounted() ? 'working days + ' + [st().countWeekend && 'weekend', st().countLeave && 'leave', st().countHoliday && 'holiday'].filter(Boolean).join(' + ') + ` (${hm(dailyMin())} each)` : 'working days only'}</b> — change in Settings → Job settings.</div>
   </div>
   <div class="card">
-    <div class="stats">
+    ${ongoing ? '' : `<div class="stats">
       <div class="stat"><div class="v">${hm(sum.credit)}</div><div class="k">${anyCounted() ? 'Counted' : 'In office'}</div></div>
       <div class="stat"><div class="v">${hm(sum.target)}</div><div class="k">Required</div></div>
       <div class="stat"><div class="v ${bal >= 0 ? 'plus' : 'minus'}">${bal >= 0 ? '+' : ''}${hm(Math.abs(bal))}</div><div class="k">${bal >= 0 ? 'Extra' : 'Still needed'}</div></div>
       ${ongoing ? `<div class="stat"><div class="v">${hm(sum.targetToDate)}</div><div class="k">Required up to ${asOf}</div></div>
       <div class="stat"><div class="v ${balDue >= 0 ? 'plus' : 'minus'}">${balDue >= 0 ? '+' : '−'}${hm(Math.abs(balDue))}</div><div class="k">Balance as of ${asOf}</div></div>` : ''}
-    </div>
+    </div>`}
     <details class="morebox"><summary>More numbers — average, working days, leave, holidays</summary><div class="stats" style="margin-top:8px">
       <div class="stat"><div class="v">${hm(avg)}</div><div class="k">Average on days you worked</div></div>
       <div class="stat"><div class="v">${sum.counts.work}</div><div class="k">Working days</div></div>
@@ -1050,11 +1048,11 @@ function reportHTML() {
     </div></details>
     ${(() => { if (!ongoing) return ''; const pl = aheadPlan(rep), needAll = pl.need;
       return needAll <= 0 ? `<div class="stat" style="margin-bottom:8px">✅ This range is already complete (+${hm(sum.credit - sum.target)}).</div>`
-        : `<div class="stat" style="margin-bottom:8px;text-align:left"><div class="k">Still to do in this range</div><div style="font-size:15px;margin-top:4px">${pl.days ? `${daysWord(pl)} left · ` : ''}<b>${hm(needAll)}</b> needed</div>${pl.days ? `<div style="font-size:15px">➜ Average <b>${hm(pl.avg)}</b> per day${pl.avg > 14 * 60 ? ' (more than one day can hold)' : ''}</div>` : '<div class="small muted">No working day left in this range.</div>'}<div class="small muted" style="margin-top:2px">Office counts ${hm(dailyMin())}/day</div></div>`; })()}
-    <button class="btn block" data-act="punchDl" style="margin-bottom:10px">⬇ Download punch in / out data</button>
-    <div class="muted small" style="margin:-4px 0 8px">${ib('balance')} How balance is calculated</div>
+        : `<div class="stat" style="margin-bottom:8px;text-align:left"><div class="k">Still to do in this range</div>${pl.days ? `<div style="font-size:15px;margin-top:4px">${daysWord(pl)} left ➜ Average <b>${hm(pl.avg)}</b> per day${pl.avg > 14 * 60 ? ' (more than one day can hold)' : ''}</div>` : '<div class="small muted" style="margin-top:4px">No working day left in this range.</div>'}<div class="small muted" style="margin-top:2px">Office counts ${hm(dailyMin())}/day</div></div>`; })()}
     ${future ? '<div class="muted small" style="margin-bottom:6px">This range is in the future.</div>' : ''}
     ${progressHTML('Progress', '', sum.credit, sum.target, ongoing ? { toDate: sum.targetToDate } : {})}
+    <div class="muted small" style="margin:8px 0">${ib('balance')} How balance is calculated</div>
+    <button class="btn block" data-act="punchDl">⬇ Download punch in / out data</button>
   </div>
   <div class="card">
     <h3><span>📋 Day by day ${ib('dayByDay')}</span><button class="btn sm" data-act="punchDl">⬇ Download</button></h3>
@@ -1261,7 +1259,7 @@ function renderClasses() {
     ${bulkBar('cr', visCR.length)}
     ${visCR.map(c => personRow(`${c.role} · ${c.program} ${c.section}`, c.name || c.role, c.phone, 'cr', c.id)).join('') || (crs.length ? '<div class="empty">No CR/ACR for your sections</div>' : needRoutine('crs'))}
     ${crs.length ? SRC_NOTE : ''}
-    <div class="grid2" style="margin-top:8px"><button class="btn sm" data-act="addPerson" data-kind="cr">＋ Add CR/ACR</button><button class="btn sm" data-act="uploadPdf" data-part="crs">📄 Upload CR/ACR list</button></div>
+    <div class="grid2" style="margin-top:8px"><button class="btn sm" data-act="addPerson" data-kind="cr">＋ Add CR/ACR</button>${crs.length ? '<button class="btn sm" data-act="uploadPdf" data-part="crs">📄 Upload CR/ACR list</button>' : ''}</div>
   </div>
   <div class="card">
     <h3><span>Teachers (${(R && R.faculty || []).length}) ${ib('teachers')}</span><span class="sub">${updTxt('faculty')}</span></h3>
@@ -1269,7 +1267,7 @@ function renderClasses() {
     ${bulkBar('fac', fac.length)}
     <div style="margin-top:6px">${fac.map(f => personRow(`${f.initial || '—'} · ${f.designation || ''}${f.subject ? ' · ' + f.subject : ''}`, f.name, f.phone, 'fac', f.id, f.initial)).join('')}</div>${SRC_NOTE}
 ` : needRoutine('faculty')}
-    <div class="grid2" style="margin-top:8px"><button class="btn sm" data-act="addPerson" data-kind="fac">＋ Add teacher</button><button class="btn sm" data-act="uploadPdf" data-part="faculty">📄 Upload teacher list</button></div>
+    <div class="grid2" style="margin-top:8px"><button class="btn sm" data-act="addPerson" data-kind="fac">＋ Add teacher</button>${R && R.faculty && R.faculty.length ? '<button class="btn sm" data-act="uploadPdf" data-part="faculty">📄 Upload teacher list</button>' : ''}</div>
   </div>
   ${S.calendarIds.length ? `<div class="card"><div class="row between"><span class="muted small">${S.calendarIds.length} class events in your calendar</span><button class="btn sm" data-act="calRemove">Remove from Calendar</button></div></div>` : ''}`;
   $$('[data-sel]').forEach(cb => cb.onchange = () => { const set = selected[cb.dataset.sel]; cb.checked ? set.add(cb.value) : set.delete(cb.value); renderClasses(); });
@@ -2488,8 +2486,8 @@ function dutyCard(d, opts = {}) {
   return `<div class="cls ${past ? 'done' : ''} ${opts.next || ds === 'now' ? 'now' : ''}" style="border-left-color:${slotColor(d)}">
     <div class="room"><b>${esc(d.room)}</b><span>Room</span></div>
     <div class="info"><div class="l1">${slotTag(d)}${dutyDateLbl(d)} · ${esc(d.time || d.shiftDisplay || '')}</div>
-      <div class="l2">${d.ci ? '<span class="citag">⭐ Chief Invigilator</span>' : 'Invigilator'}${d.shift ? ' · ' + esc(d.shift) : ''}${past ? ' · <b class="donetag">✅ Completed</b>' : ds === 'now' ? ' · <b style="color:var(--ok)">● Running now</b>' : opts.next ? ' · <b style="color:var(--ok)">Next duty</b>' : ''}${manFlag(d)}${d.clash && d.clash.length ? ` · <span style="color:var(--bad)">clash: ${esc(d.clash.join(', '))}</span>` : ''}</div>
-      ${d.with && d.with.length ? `<div class="small" style="margin-top:6px"><span class="muted">With:</span> ${d.with.map(facChip).join('')}</div>` : ''}
+      <div class="l2">${d.ci ? '<span class="citag">⭐ Chief Invigilator</span>' : 'Invigilator'}${d.shift && d.shift !== slotInfo(d).name ? ' · ' + esc(d.shift) : ''}${past ? ' · <b class="donetag">✅ Completed</b>' : ds === 'now' ? ' · <b style="color:var(--ok);white-space:nowrap">● Running now</b>' : opts.next ? ' · <b style="color:var(--ok);white-space:nowrap">Next duty</b>' : ''}${manFlag(d)}${d.clash && d.clash.length ? ` · <span style="color:var(--bad)">clash: ${esc(d.clash.join(', '))}</span>` : ''}</div>
+      ${(() => { const w = (d.with || []).filter(i => !(d.ciList || []).includes(i)); return w.length ? `<div class="small" style="margin-top:6px"><span class="muted">With:</span> ${w.map(facChip).join('')}</div>` : ''; })()}
       ${!d.ci && d.ciList && d.ciList.length ? ciRow(d.ciList) : ''}
       ${d.swapNote ? `<div class="small" style="margin-top:4px"><span class="swaptag">🔄 ${esc(d.swapNote)}</span> <button class="linkbtn" data-act="dutyUnswap" data-id="${d.id}">Undo swap</button></div>` : ''}
       ${d.id ? `<div class="acts">${editMode.duty ? `<button class="call" data-act="editDuty" data-id="${d.id}">✎ Edit</button>` : ''}${!past && opts.mine ? `<button class="call" data-act="dutySwap" data-id="${d.id}">🔄 Swap</button>` : ''}</div>` : ''}
@@ -2506,14 +2504,14 @@ function balanceCardInner() {
   const sum = summarize(r.start, r.end), tk = todayKey();
   const bal = sum.creditToDate - sum.targetToDate;
   const pl = aheadPlan(r), needAll = pl.need;
-  return `<h3><span>⚖️ Balance till today ${ib('balToday')}</span><span class="sub">${rangeLabel(r)}</span></h3>
+  return `<h3><span>⚖️ Balance till today ${ib('balToday')}</span></h3>
     <div class="chips" style="justify-content:flex-start;margin-bottom:6px">${[['auto', '⚡ Highest (auto)'], ...kindChips()].map(([a, l]) => `<button class="chip sm ${(isAuto ? a === 'auto' : kind === a) ? 'on' : ''}" data-act="balKind" data-v="${a}">${l}</button>`).join('')}</div>${isAuto ? `<div class="muted small" style="margin:-2px 0 8px">Auto picks whichever needs more today — now: <b>${{ week: 'Week', seg: segLabel(), month: payLabel() }[kind] || kind}</b>.</div>` : ''}
     ${progressHTML({ today: 'Today', week: 'This week', seg: segLabel(), month: st().payMode === 'days' ? 'This pay period' : 'This month' }[kind], kind === 'today' ? '' : rangeLabel(r), sum.credit, sum.target, kind === 'today' ? {} : { toDate: sum.targetToDate })}
     ${(() => { const tDone = !(S.active && dkey(new Date(S.active.in)) === tk) && recOf(tk).out, past = sum.days.filter(d => (d.key < tk || (d.key === tk && tDone)) && d.target > 0); if (!past.length) return ''; const avg = past.reduce((a, d) => a + d.credit, 0) / past.length, per = dailyMin(), dv = avg - per;
       return `<div class="stat" style="margin-bottom:8px;display:flex;justify-content:space-between;align-items:center"><div><div class="k">Your average per day (${past.length} day${past.length === 1 ? '' : 's'})</div><div class="v ${dv >= 0 ? 'plus' : 'minus'}">${hm(avg)}</div><div class="k" style="color:var(${dv >= 0 ? '--ok' : '--warn'})">${dv >= 0 ? '+' : '−'}${hm(Math.abs(dv))}/day vs office ${hm(per)}</div></div><div style="text-align:right"><div class="k">Needed per day · ${{ today: 'today', week: 'this week', seg: `${segLabel()} avg`, month: st().payMode === 'days' ? 'this pay period' : 'this month' }[kind]}</div><div class="v">${kind === 'today' ? hm(targetMin(tk)) : pl.days ? hm(pl.avg) : needAll > 0 ? '—' : '0h 00m'}</div><div class="k">${kind === 'today' ? 'office day' : pl.days ? `for ${pl.days} working day${pl.days === 1 ? '' : 's'} left` : needAll > 0 ? 'no working day left' : 'complete ✓'}</div></div></div>`; })()}
     <div class="muted small">${kind === 'today' && !targetMin(tk) ? `No office today (${TYPE_LABEL[dayType(tk)]}).` : needAll > 0 ? '' : `✅ ${kind === 'today' ? 'Today' : kind === 'week' ? 'Week' : kind === 'seg' ? segLabel() + ' block' : payLabel()} complete (+${hm(sum.credit - sum.target)}).`}</div>
     <button class="linkbtn" data-act="allProg" style="margin-top:8px">${st().allProg ? 'Hide all periods ▴' : 'Show all periods (Today · Week · 10 days · Month) ▾'}</button>
-    ${st().allProg ? `<div class="nu-body"><div class="muted small" style="margin-bottom:6px">${anyCounted() ? 'Counting ' + [st().countWeekend && 'weekend', st().countLeave && 'leave', st().countHoliday && 'holiday'].filter(Boolean).join(' + ') + ' as 6h' : 'Working days only'} ${ib('progress')}</div><div class="chips">${kindChips().map(([k2, l]) => `<button class="chip sm ${st().progressShow[k2] ? 'on' : ''}" data-act="togProg" data-p="${k2}">${l}</button>`).join('')}</div><div id="progs"></div></div>` : ''}`;
+    ${st().allProg ? `<div class="nu-body"><div class="muted small" style="margin-bottom:6px">${anyCounted() ? 'Counting ' + [st().countWeekend && 'weekend', st().countLeave && 'leave', st().countHoliday && 'holiday'].filter(Boolean).join(' + ') + ' as 6h' : 'Working days only'} ${ib('progress')}</div><div class="chips">${kindChips().filter(([k2]) => k2 !== kind).map(([k2, l]) => `<button class="chip sm ${st().progressShow[k2] ? 'on' : ''}" data-act="togProg" data-p="${k2}">${l}</button>`).join('')}</div><div id="progs"></div></div>` : ''}`;
 }
 let homeOpen = { today: false };
 function nextUpCard(now, todays, nextIdx, nx, k) {
@@ -3107,7 +3105,7 @@ function monthSummaryOpen(startKey, kind = 'cycle') {
     <div class="stats" style="margin-top:10px">
       <div class="stat"><div class="v">${hm(t.q.credit)}</div><div class="k">${anyCounted() ? 'Counted' : 'In office'}</div></div>
       <div class="stat"><div class="v">${hm(t.q.target)}</div><div class="k">Required</div></div>
-      <div class="stat"><div class="v ${t.bal >= 0 ? 'plus' : 'minus'}">${t.bal >= 0 ? '+' : '−'}${hm(Math.abs(t.bal))}</div><div class="k">${t.bal >= 0 ? 'Surplus' : 'Deficit'}</div></div>
+      <div class="stat"><div class="v ${t.bal >= 0 ? 'plus' : 'minus'}">${t.bal >= 0 ? '+' : '−'}${hm(Math.abs(t.bal))}</div><div class="k">${t.bal >= 0 ? 'Surplus' : P.end >= new Date(new Date().setHours(0, 0, 0, 0)) ? 'Still needed' : 'Deficit'}</div></div>
       <div class="stat"><div class="v">${t.q.counts.work}</div><div class="k">Working days</div></div>
     </div>
     <div class="grid2" style="margin-top:14px"><button class="btn" id="msNo">Close</button><button class="btn primary" id="msPdf">📄 Make PDF</button></div>`);
@@ -3144,7 +3142,7 @@ function needRoutine(part) {
   const btn = noInitial ? '<button class="btn sm primary" data-act="goSettings">Choose teacher (Settings)</button>' : `<button class="btn sm primary" data-act="uploadPdf"${part !== 'classes' ? ` data-part="${part}"` : ''}>📄 Upload ${part === 'crs' ? 'CR / ACR list' : part === 'faculty' ? 'teacher list' : 'routine PDF'}</button>`;
   const fake = [1, 2, 3].map(i => `<div class="cls" style="margin-bottom:6px"><div class="room"><b>${200 + i * 3}</b><span>Room</span></div><div class="info"><div class="l1">Sec ${i}A · ${8 + i}:30 AM</div><div class="l2">CSE 21${i}0 · ${8 + i}:30–${9 + i}:30</div></div></div>`).join('');
   return `<div class="needbox"><div class="needghost">${fake}</div><div class="needover"><div style="font-size:26px">📄</div><b>${title}</b>
-    <span class="small muted">${noInitial ? 'Settings → Profile → Select teacher from routine' : UPLOAD_NOTE + ' Works offline — the PDF is read on your phone.'}</span>${btn}
+    <span class="small muted">${noInitial ? 'Settings → Profile → Select teacher from routine' : (tab !== 'classes' ? UPLOAD_NOTE + ' ' : '') + 'Works offline — the PDF is read on your phone.'}</span>${btn}
     ${part === 'classes' && !noInitial ? `${st().invigOn && !(S.invig && S.invig.duties && S.invig.duties.length) ? `<span class="small muted" style="margin-top:6px">Also upload the <b>exam invigilator list</b> (PDF or Excel) to get your exam duties.</span><button class="btn sm primary" data-act="dutyUpload">📝 Upload invigilator list</button>` : ''}
       <span class="small muted" style="margin-top:6px">No PDF? You can type your weekly classes yourself.</span><button class="btn sm" data-act="addClassManual">✏️ Add classes manually</button>` : ''}</div></div>`;
 }
@@ -3212,6 +3210,17 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 54, ver: '1.1.52', date: '19 Dec 2026', items: [
+    '🐞 Show all periods: no more empty list. If only the period shown on top was ticked, the other periods are ticked for you.',
+    '🧪 Full app check: fixed small problems on every screen —',
+    '📊 Report: the boxes that repeated the progress bar are gone for the running range, "Still to do" shows only days left and the average, and the date range is not repeated in the header.',
+    '⚖️ Balance till today: the date range shows once (in the bar), not also in the header.',
+    '📅 Today: "Your target" sits on its own line (no stray dot), and the average box just says which average today uses.',
+    '📋 Day by day: Weekend / Leave tags stay on one line.',
+    '📝 Exam duty: the Chief Invigilator is not repeated under "With", "R1/R2" is not written twice, and "Next duty" stays on one line.',
+    '🎓 Classes: only one upload button on empty CR/ACR and Teachers cards, and the "upload the latest file" note shows once.',
+    '🎉 Holiday list: "2 saved" shows once when the card is folded.',
+    '🗓 Month summary: a month that is still running says "Still needed", not "Deficit".'] },
   { id: 53, ver: '1.1.51', date: '19 Dec 2026', items: [
     '🧹 Balance till today: no repeated numbers — the three boxes and the "To finish…" line said the same as the progress bar, and Show all periods no longer repeats the period shown on top. The Need today box now only picks the average (its numbers were repeated below).'] },
   { id: 52, ver: '1.1.49', date: '19 Dec 2026', items: [
@@ -3520,7 +3529,7 @@ document.addEventListener('click', async e => {
     case 'whatsNew': return showWhatsNew(true);
     case 'upToggle': upOpen = !upOpen; return renderHome();
     case 'homeOpen': homeOpen[el.dataset.v] = !homeOpen[el.dataset.v]; return renderHome();
-    case 'allProg': st().allProg = !st().allProg; save(); { const b = $('#balCard'); if (b) b.innerHTML = balanceCardInner(); } tick._p = 0; return tick(true);
+    case 'allProg': st().allProg = !st().allProg; if (st().allProg) { const sh = effKind(st().balKind || 'auto'), ps = st().progressShow = st().progressShow || {}; if (!kindChips().some(([q]) => q !== sh && ps[q])) kindChips().forEach(([q]) => { if (q !== sh && q !== 'today') ps[q] = true; }); } save(); { const b = $('#balCard'); if (b) b.innerHTML = balanceCardInner(); } tick._p = 0; return tick(true);
     case 'homeView': setTimeout(() => animEnter(el.dataset.v === 'next' ? 'r' : 'l'), 0); homeView = el.dataset.v; window.scrollTo(0, 0); return renderHome();
     case 'toggleEdit': editMode[el.dataset.k] = !editMode[el.dataset.k]; return render();
     case 'editDuty': return dutyForm(el.dataset.id);
