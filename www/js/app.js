@@ -572,7 +572,7 @@ function czPeek(id, c) {
   const FS = { xs: 'Extra small', s: 'Small', n: 'Normal', l: 'Large' };
   const leaveY = (() => { const [m, d] = (s.leaveStart || '12-26').split('-').map(Number); return `${d} ${MON[m - 1]}`; })();
   const fixed = {
-    'settings:profile': `${esc(s.name || '—')} · ${esc(s.initial || '—')}${s.empId ? ' · ID ' + esc(s.empId) : ''}`,
+    'settings:profile': `${esc(s.name || '—')} · ${esc(s.initial || '—')}${s.designation ? ' · ' + esc(s.designation) : ''}${s.dept ? ', ' + esc(s.dept) : ''}${s.empId ? ' · ID ' + esc(s.empId) : ''}`,
     'settings:job-settings': `${hm(dailyMin())}/day · ${s.weeklyHours || 36}h/week · weekend ${(s.weekend || []).map(d => DOW[d]).join(', ') || '—'}`,
     'settings:text-size': FS[s.fontSize || 'n'],
     'settings:animations': s.animations === false ? 'Off' : `On · ${s.animStyle || 'tab'}`,
@@ -613,6 +613,19 @@ document.addEventListener('click', e => {
   (st().cz || (st().cz = {}))[c.dataset.cz] = open; save();
 });
 new MutationObserver(() => applyCollapse()).observe(document.getElementById('view'), { childList: true });
+// every date box shows day / month / year (e.g. 19/12/2026), whatever the phone's language is
+const dmy = v => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ''); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; };
+function dmyInputs(root = document) {
+  root.querySelectorAll('input[type=date]:not([data-dmy])').forEach(inp => {
+    inp.dataset.dmy = '1';
+    const w = document.createElement('span'); w.className = 'dmywrap'; inp.parentNode.insertBefore(w, inp); w.appendChild(inp);
+    const t = document.createElement('span'); t.className = 'dmytxt'; w.appendChild(t);
+    const upd = () => { t.textContent = dmy(inp.value) || 'dd/mm/yyyy'; t.classList.toggle('empty', !inp.value); };
+    inp.addEventListener('input', upd); inp.addEventListener('change', upd); upd();
+  });
+}
+new MutationObserver(ms => { if (ms.some(m => m.addedNodes.length)) dmyInputs(); }).observe(document.body, { childList: true, subtree: true });
+dmyInputs();
 function header(title, sub, extra) {
   $('#hdrTitle').textContent = title; $('#hdrSub').textContent = sub || '';
   let x = $('#tbExtra'); if (!x) { x = document.createElement('span'); x.id = 'tbExtra'; const hb = $('#helpBtn'); hb.parentNode.insertBefore(x, hb); }
@@ -638,7 +651,7 @@ function renderHome() {
   const updBanner = '' && upd ? `<div class="banner" style="background:var(--primary-soft);color:var(--primary);display:flex;align-items:center;gap:8px"><span class="grow">🆕 New version <b>${esc(upd.tag)}</b> available</span><button class="btn sm primary" data-act="doUpdate">Update</button></div>` : '';
   const isLeave = ['cl', 'ml', 'ol'].includes(status), showPhoto = isLeave || (status !== 'work' && (rec.present || rec.in || S.active));
   const punchedOut = rec.out && !S.active;
-   const idStrip = st().name || st().empId ? `<div class="idstrip"><div class="idav">${esc(((st().name || st().initial || '?').match(/\b\w/g) || ['?']).slice(0, 2).join('').toUpperCase())}</div><div class="grow"><div class="idname">${esc(st().name || '')}${st().initial ? ` <span class="muted">(${esc(st().initial)})</span>` : ''}</div><div class="idsub">${st().empId ? `🪪 Employee ID: <b>${esc(st().empId)}</b>` : `<a data-act="goSettings" class="linkbtn">＋ Add your employee ID</a>`}</div></div></div>` : '';
+   const idStrip = st().name || st().empId ? `<div class="idstrip"><div class="idav">${esc(((st().name || st().initial || '?').match(/\b\w/g) || ['?']).slice(0, 2).join('').toUpperCase())}</div><div class="grow"><div class="idname">${esc(st().name || '')}${st().initial ? ` <span class="muted">(${esc(st().initial)})</span>` : ''}</div>${st().designation || st().dept ? `<div class="idsub">${esc([st().designation, st().dept].filter(Boolean).join(' · '))}</div>` : ''}<div class="idsub">${st().empId ? `🪪 Employee ID: <b>${esc(st().empId)}</b>` : `<a data-act="goSettings" class="linkbtn">＋ Add your employee ID</a>`}</div></div></div>` : '';
   view.innerHTML = `${updBanner}${banner}${idStrip}
   <div class="card punch" style="position:relative">
     <div class="topline"><span class="tl-st ${status}">${{ work: '🏢', cl: '🏖', ml: '🩺', ol: '📝', holiday: '🎉', weekend: '😊' }[status] || ''} <b>${TYPE_LABEL[status]}${reasonOf(k) ? ' · ' + esc(reasonOf(k)) : ''}${rec.present && status !== 'work' ? ' · Present' : ''}</b></span>${sch[0] && status === 'work' ? `<span class="tl-dot">·</span><span>Your target ${m12(t2m(sch[0]))} – ${m12(t2m(sch[1]))} ${ib('myTarget')}</span>` : ''}<span class="tl-i">${ib('punch')}</span></div>
@@ -1452,7 +1465,7 @@ function periodSettingsHTML(s) {
 const SET_GROUPS = [['top', '⭐ Most used'], ['phone', '📱 Phone, alerts & backup'], ['look', '🎨 Look & help'], ['more', '⚙️ More']];
 const SET_DEFAULT = { top: ['profile', 'job-settings', 'schedule-target', 'leave-per-year', 'holiday-list', 'notifications'], phone: ['widget-shortcuts', 'permissions', 'backup-restore'], look: ['text-size', 'animations', 'tutorial'], more: ['features', 'manual-changes', 'share-this-app'] };
 const SET_DESC = {
-  'profile': 'Your name, initial and teacher from the routine', 'job-settings': 'Office hours a day / week, weekend, pay month',
+  'profile': 'Name, initial, designation, department, employee ID', 'job-settings': 'Office hours a day / week, weekend, pay month',
   'schedule-target': 'Your own office time for each weekday', 'leave-per-year': 'CL / ML quota and when the leave year starts',
   'holiday-list': 'Add holidays one by one or paste many', 'notifications': 'Class, punch, night and month-end reminders',
   'widget-shortcuts': 'Home-screen widget, timer in the notification bar', 'permissions': 'Notifications, exact alarm, battery saver',
@@ -1521,7 +1534,10 @@ function renderSettings() {
     <select id="sTeacher"><option value="">— choose —</option>${S.routine.faculty.filter(f => f.initial).sort((a, b) => a.name.localeCompare(b.name)).map(f => `<option value="${esc(f.initial)}" ${f.initial === s.initial ? 'selected' : ''}>${esc(f.name)} (${esc(f.initial)})</option>`).join('')}</select>` : ''}
     <div class="grid2"><div><label class="lbl">Initial (as in routine)</label><input id="sIni" data-upper autocapitalize="characters" autocorrect="off" spellcheck="false" value="${esc(s.initial)}" placeholder="SM"></div>
     <div><label class="lbl">Semester</label><input id="sSem" value="${esc(s.semester)}" placeholder="Fall 2026"></div></div>
-    <div class="grid2"><div><label class="lbl">Designation</label><input id="sDes" value="${esc(s.designation || '')}" placeholder="Lecturer"></div><div><label class="lbl">Department</label><input id="sDept" value="${esc(s.dept || '')}" placeholder="CSE"></div></div>
+    <label class="lbl">Designation</label><input id="sDes" list="desList" value="${esc(s.designation || '')}" placeholder="Choose or type, e.g. Lecturer">
+    <datalist id="desList">${['Lecturer', 'Senior Lecturer', 'Assistant Professor', 'Associate Professor', 'Professor', 'Lecturer & Coordinator', 'Head of the Department', 'Officer', 'Assistant Officer', 'Senior Officer', 'Lab Instructor'].map(x => `<option value="${x}">`).join('')}</datalist>
+    <label class="lbl">Department</label><input id="sDept" list="deptList" value="${esc(s.dept || '')}" placeholder="Choose or type, e.g. CSE">
+    <datalist id="deptList">${['CSE', 'EEE', 'Civil Engineering', 'BBA', 'English', 'Law', 'Economics', 'Mathematics', 'Registrar Office', 'Accounts', 'Library'].map(x => `<option value="${x}">`).join('')}</datalist>
     <label class="lbl">Employee ID</label><input id="sEmpId" value="${esc(s.empId || '')}" placeholder="e.g. NUBTK-0123" autocorrect="off" spellcheck="false">
     <div class="muted small" style="margin-top:4px">Shown on Today under your name, on PDFs and on the leave form.</div>
   </div>
@@ -1647,8 +1663,8 @@ function renderSettings() {
   });
   bind('sIni', e => setTeacher(e.target.value.trim().toUpperCase()));
   bind('sTeacher', e => { const f = S.routine.faculty.find(x => x.initial === e.target.value); if (!f) return; s.name = f.name; setTeacher(f.initial); });
-  bind('sDes', e => { s.designation = e.target.value.trim(); save(); });
-  bind('sDept', e => { s.dept = e.target.value.trim(); save(); });
+  bind('sDes', e => { s.designation = e.target.value.trim(); save(); toast('Designation saved'); });
+  bind('sDept', e => { s.dept = e.target.value.trim(); save(); toast('Department saved'); });
   bind('sEmpId', e => { s.empId = e.target.value.trim(); save(); toast(s.empId ? 'Employee ID saved' : 'Employee ID removed'); });
   bind('sSem', e => { s.semester = e.target.value.trim(); save(); });
   bind('sWeekly', e => { const v = parseDur(e.target.value); if (v > 0) { s.weeklyHours = v / 60; save(); renderSettings(); } else toast('Write like 36:00'); });
@@ -1856,7 +1872,8 @@ const lfSorted = rs => rs.map(r => ({ from: r.from, to: r.to < r.from ? r.from :
 function lfDaysOf(rs) { const set = new Set(); lfSorted(rs).forEach(r => { for (let d = pkey(r.from); dkey(d) <= r.to; d = addDays(d, 1)) { const k = dkey(d), t = dayType(k); if (t === 'work' || ['cl', 'ml', 'ol'].includes(t)) set.add(k); } }); return [...set].sort(); }
 function lfDatesText(rs) {
   const m = []; lfSorted(rs).forEach(r => { const l = m[m.length - 1]; if (l && r.from <= dkey(addDays(pkey(l.to), 1))) { if (r.to > l.to) l.to = r.to; } else m.push({ ...r }); });
-  return m.map(r => r.from === r.to ? lfDate(r.from) : `${lfDate(r.from)} to ${lfDate(r.to)}`).join(', ');
+  const t = m.map(r => r.from === r.to ? lfDate(r.from) : `${lfDate(r.from)} to ${lfDate(r.to)}`);
+  return t.length > 1 ? `${t.slice(0, -1).join(', ')} and ${t[t.length - 1]}` : (t[0] || '');
 }
 function leaveFormModal(o = {}) {
   const s = st(), f = { t: o.t || 'cl', ranges: [{ from: o.from || todayKey(), to: o.to || o.from || todayKey() }], reason: o.note || '', appDate: todayKey(), fill: false, keys: o.keys || [],
@@ -3131,6 +3148,10 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 40, ver: '1.1.37', date: '19 Dec 2026', items: [
+    '📅 Every date box shows day / month / year (e.g. 19/12/2026).',
+    '👤 Settings → Profile: pick your Designation and Department from a list (or type your own). They show on Today under your name and on the leave form.',
+    '📄 Leave form: separate days are joined with "and" (e.g. 19.12.2026 and 23.12.2026), and Total day(s) counts them all (Two (02), Three (03) …).'] },
   { id: 39, ver: '1.1.36', date: '19 Dec 2026', items: [
     '📋 Day by day: ↑ Oldest first / ↓ Newest first button to change the order.',
     '📅 Day by day: the date and the weekday are on two lines, matching In / Out.'] },
