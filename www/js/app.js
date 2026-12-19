@@ -690,7 +690,7 @@ function dayStatusPicker(k, status, rec, part) {
   return `<div style="text-align:left;margin:0">
     <div class="muted small leaveline">${ib('status')} Leave this month: CL ${LI.cl.month} · ML ${LI.ml.month} · Other ${LI.ol.month} &nbsp;|&nbsp; Year left: CL ${LI.cl.rem < 0 ? `over by ${-LI.cl.rem}` : `${LI.cl.rem}/${+st().leaveCL || 0}`} · ML ${LI.ml.rem < 0 ? `over by ${-LI.ml.rem}` : `${LI.ml.rem}/${+st().leaveML || 0}`}</div>
     ${needReason ? `${['cl', 'ml', 'ol'].includes(p.s) ? '<label class="lbl" style="margin-top:10px">📝 Note for this leave</label>' : ''}<input id="stReason" style="margin-top:${['cl', 'ml', 'ol'].includes(p.s) ? 4 : 8}px" placeholder="${p.s === 'holiday' ? 'Reason (e.g. Semester break, Govt holiday)' : p.s === 'ol' ? 'Write the leave (e.g. Adjustment)' : p.s === 'ml' ? 'e.g. Fever, doctor visit' : 'e.g. Family program, personal work'}" value="${esc(p.reason || '')}">
-    ${['cl', 'ml', 'ol'].includes(p.s) ? evidenceBox(k, p) : ''}
+    ${['cl', 'ml', 'ol'].includes(p.s) ? evidenceBox(k, p) + `<button class="btn sm" data-act="leaveForm" data-k="${k}" style="margin-top:8px">📄 Leave application form</button>` : ''}
     ${p.s === 'ol' ? `<div class="chips" style="margin-top:6px">${['Adjustment', 'Duty leave', 'Earned leave'].map(x => `<button class="chip sm" data-act="pickReason" data-v="${x}">${x}</button>`).join('')}</div>` : ''}
     ${p.s === 'holiday' ? `<div class="chips" style="margin-top:6px">${['Semester break', 'Govt holiday', 'University holiday'].map(x => `<button class="chip sm" data-act="pickReason" data-v="${x}">${x}</button>`).join('')}</div>` : ''}` : ''}
     ${changed ? `<button class="btn primary block" style="margin-top:8px" data-act="submitStatus">✓ Submit — mark today as ${TYPE_LABEL[p.s]}</button>` : ''}
@@ -1520,8 +1520,9 @@ function renderSettings() {
     <select id="sTeacher"><option value="">— choose —</option>${S.routine.faculty.filter(f => f.initial).sort((a, b) => a.name.localeCompare(b.name)).map(f => `<option value="${esc(f.initial)}" ${f.initial === s.initial ? 'selected' : ''}>${esc(f.name)} (${esc(f.initial)})</option>`).join('')}</select>` : ''}
     <div class="grid2"><div><label class="lbl">Initial (as in routine)</label><input id="sIni" data-upper autocapitalize="characters" autocorrect="off" spellcheck="false" value="${esc(s.initial)}" placeholder="SM"></div>
     <div><label class="lbl">Semester</label><input id="sSem" value="${esc(s.semester)}" placeholder="Fall 2026"></div></div>
+    <div class="grid2"><div><label class="lbl">Designation</label><input id="sDes" value="${esc(s.designation || '')}" placeholder="Lecturer"></div><div><label class="lbl">Department</label><input id="sDept" value="${esc(s.dept || '')}" placeholder="CSE"></div></div>
     <label class="lbl">Employee ID</label><input id="sEmpId" value="${esc(s.empId || '')}" placeholder="e.g. NUBTK-0123" autocorrect="off" spellcheck="false">
-    <div class="muted small" style="margin-top:4px">Shown on Today under your name, and on PDFs.</div>
+    <div class="muted small" style="margin-top:4px">Shown on Today under your name, on PDFs and on the leave form.</div>
   </div>
   <div class="card"><h3><span>Job settings ${ib('job')}</span></h3>
     <div class="grid2"><div><label class="lbl">Office hours / week (h:mm)</label><input ${DUR_ATTR} id="sWeekly" value="${hmc(s.weeklyHours * 60)}"></div>
@@ -1645,6 +1646,8 @@ function renderSettings() {
   });
   bind('sIni', e => setTeacher(e.target.value.trim().toUpperCase()));
   bind('sTeacher', e => { const f = S.routine.faculty.find(x => x.initial === e.target.value); if (!f) return; s.name = f.name; setTeacher(f.initial); });
+  bind('sDes', e => { s.designation = e.target.value.trim(); save(); });
+  bind('sDept', e => { s.dept = e.target.value.trim(); save(); });
   bind('sEmpId', e => { s.empId = e.target.value.trim(); save(); toast(s.empId ? 'Employee ID saved' : 'Employee ID removed'); });
   bind('sSem', e => { s.semester = e.target.value.trim(); save(); });
   bind('sWeekly', e => { const v = parseDur(e.target.value); if (v > 0) { s.weeklyHours = v / 60; save(); renderSettings(); } else toast('Write like 36:00'); });
@@ -1838,6 +1841,66 @@ function holidayManager() {
   $('#hClose').onclick = closeModal;
 }
 
+// ---- Official NUBTK leave application form (A4) — PDF or Word, filled from the app ----
+let lfHeader = null;
+async function lfHeaderDataUrl() {
+  if (lfHeader) return lfHeader;
+  try { const b = await (await fetch('img/nubtk-header.jpg')).blob(); lfHeader = await new Promise(ok => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = () => ok(''); f.readAsDataURL(b); }); } catch { lfHeader = ''; }
+  return lfHeader;
+}
+const lfDate = k => { const d = pkey(k); return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`; };
+function lfWorkDays(from, to) { let n = 0; for (let d = pkey(from); dkey(d) <= to; d = addDays(d, 1)) { const k = dkey(d), t = dayType(k); if (t === 'work' || ['cl', 'ml', 'ol'].includes(t)) n++; } return n; }
+function leaveFormModal(o = {}) {
+  const s = st(), f = { t: o.t || 'cl', from: o.from || todayKey(), to: o.to || o.from || todayKey(), reason: o.note || '', appDate: todayKey(), fill: false, keys: o.keys || [],
+    name: s.name || '', id: String(s.empId || '').replace(/^\s*NUBTK[\s:\-#]*/i, ''), designation: s.designation || '', dept: s.dept || '' };
+  const draw = () => {
+    const n = f.keys.length || lfWorkDays(f.from, f.to < f.from ? f.from : f.to);
+    openModal(`<h2>📄 Leave application form</h2><div class="muted small">The official NUBTK form on A4, filled in for you. Check the fields, then make a PDF or a Word file.</div>
+      <label class="lbl" style="margin-top:10px">Type of leave</label>
+      <div class="chips">${['cl', 'ml', 'ol'].map(t => `<button class="chip ${t} ${f.t === t ? 'on' : ''}" data-lft="${t}">${{ cl: 'Casual leave', ml: 'Medical leave', ol: 'Others' }[t]}</button>`).join('')}</div>
+      <div class="grid2"><div><label class="lbl">From</label><input type="date" id="lfFrom" value="${f.from}"></div><div><label class="lbl">To</label><input type="date" id="lfTo" value="${f.to}"></div></div>
+      <div class="muted small" style="margin-top:4px">Total day(s): <b>${esc(LFmod ? LFmod.daysWords(n) : n)}</b> ${f.keys.length ? '' : '(working days, weekends & holidays not counted)'}</div>
+      <label class="lbl">Reason</label><input id="lfReason" value="${esc(f.reason)}" placeholder="e.g. Family issue">
+      <div class="grid2"><div><label class="lbl">Name</label><input id="lfName" value="${esc(f.name)}"></div><div><label class="lbl">ID: NUBTK</label><input id="lfId" value="${esc(f.id)}" placeholder="3240391"></div></div>
+      <div class="grid2"><div><label class="lbl">Designation</label><input id="lfDes" value="${esc(f.designation)}" placeholder="Lecturer"></div><div><label class="lbl">Dept.</label><input id="lfDept" value="${esc(f.dept)}" placeholder="CSE"></div></div>
+      <label class="lbl">Date (under your signature)</label><input type="date" id="lfApp" value="${f.appDate}">
+      <label class="switch" style="margin-top:8px"><span class="small"><b>Fill the "Leave balance position" table</b><br><span class="muted">That part is for office use — leave it off unless the office asks you to fill it.</span></span><input type="checkbox" id="lfFill" ${f.fill ? 'checked' : ''}></label>
+      <div class="grid2" style="margin-top:12px"><button class="btn primary" id="lfPdf">📄 PDF</button><button class="btn primary" id="lfDoc">📝 Word</button></div>
+      <button class="btn block" style="margin-top:8px" id="lfX">Close</button>`);
+    const grab = () => { f.from = $('#lfFrom').value || f.from; f.to = $('#lfTo').value || f.from; if (f.to < f.from) f.to = f.from; f.reason = $('#lfReason').value.trim(); f.name = $('#lfName').value.trim(); f.id = $('#lfId').value.trim(); f.designation = $('#lfDes').value.trim(); f.dept = $('#lfDept').value.trim(); f.appDate = $('#lfApp').value || todayKey(); f.fill = $('#lfFill').checked; };
+    $$('#sheet [data-lft]').forEach(b => b.onclick = () => { grab(); f.t = b.dataset.lft; draw(); });
+    ['lfFrom', 'lfTo'].forEach(id => $('#' + id).onchange = () => { grab(); f.keys = []; draw(); });
+    $('#lfX').onclick = closeModal;
+    const data = () => {
+      grab();
+      if (f.designation !== (s.designation || '') || f.dept !== (s.dept || '')) { s.designation = f.designation; s.dept = f.dept; save(); }
+      const n2 = f.keys.length || lfWorkDays(f.from, f.to), d = pkey(f.appDate);
+      const out = { year: pkey(f.from).getFullYear(), name: f.name.toUpperCase(), id: f.id, designation: f.designation, dept: f.dept, dates: f.from === f.to ? lfDate(f.from) : `${lfDate(f.from)} to ${lfDate(f.to)}`, total: LFmod.daysWords(n2), type: f.t, reason: f.reason, appDate: `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${String(d.getFullYear()).slice(2)}` };
+      if (f.fill) {
+        const y = leaveYearOf(pkey(f.from)), q = { cl: +s.leaveCL || 0, ml: +s.leaveML || 0 }, B = { total: {}, availed: {}, bal: {}, applied: {}, net: {} };
+        const mine = new Set(f.keys);
+        ['cl', 'ml'].forEach(t => { const used = Object.keys(S.days).filter(k => k >= dkey(y.start) && k <= dkey(y.end) && S.days[k] && S.days[k].status === t && !mine.has(k)).length;
+          B.total[t] = q[t]; B.availed[t] = used; B.bal[t] = q[t] - used; B.applied[t] = t === f.t ? n2 : ''; B.net[t] = q[t] - used - (t === f.t ? n2 : 0); });
+        out.balance = B;
+      }
+      return out;
+    };
+    const fname = ext => `Leave-Form-${(st().initial || 'my').replace(/[^A-Za-z0-9]/g, '')}-${f.from}.${ext}`;
+    $('#lfPdf').onclick = async () => {
+      const d = data(); toast('Making PDF…'); let J; try { J = await loadPdfMaker(); } catch (e) { return toast(e.message || 'PDF error'); }
+      const b64 = LFmod.leaveFormPDF(J, d, await lfHeaderDataUrl()); pdfViewer(b64, fname('pdf').replace(/\.pdf$/, ''), 'Leave application form');
+    };
+    $('#lfDoc').onclick = async () => {
+      const d = data(), hd = await lfHeaderDataUrl(), b64 = LFmod.leaveFormDocx(d, hd ? hd.split(',')[1] : ''), name = fname('docx'), mime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+      if (isNative && NT && NT.saveToDownloads) { try { const r = await NT.saveToDownloads({ name, data: b64, mime }); return savedBox(r, name, b64, mime); } catch { } }
+      shareBinary(name, b64, mime);
+    };
+  };
+  if (!LFmod) return import('./leave-form.js').then(m => { LFmod = m; draw(); }).catch(() => toast('Could not open the form'));
+  draw();
+}
+let LFmod = null;
+
 // ---- Leave for many days at once (like the holiday list): a date range, or paste lines ----
 const LV_NAME = { cl: 'Casual Leave', ml: 'Medical Leave', ol: 'Other Leave' };
 let lvPick = { t: 'cl', skip: true };
@@ -1879,12 +1942,12 @@ function leaveManager() {
     <div class="grid2"><div><label class="lbl">From</label><input type="date" id="lvFrom" value="${todayKey()}"></div><div><label class="lbl">To (optional)</label><input type="date" id="lvTo"></div></div>
     <label class="lbl">Note</label><input id="lvNote" placeholder="e.g. Family program, fever, adjustment">
     <label class="switch" style="margin-top:6px"><span class="small">Skip weekends and holidays (leave is counted only on working days)</span><input type="checkbox" id="lvSkip" ${lvPick.skip ? 'checked' : ''}></label>
-    <button class="btn primary block" style="margin-top:8px" id="lvAdd">＋ Add leave</button>
+    <div class="grid2" style="margin-top:8px"><button class="btn primary" id="lvAdd">＋ Add leave</button><button class="btn" id="lvForm">📄 Leave form</button></div>
     <label class="lbl" style="margin-top:14px">Add many at once — one per line (start with CL, ML or Other; without it the type above is used)</label>
     <textarea id="lvBulk" rows="4" placeholder="CL 10 Jan 2027 Family program&#10;ML 15-01-2027 to 17-01-2027 Fever&#10;Other 2 Feb 2027 Adjustment"></textarea>
     <button class="btn block" style="margin-top:6px" id="lvBulkAdd">＋ Add all lines</button>
     <div class="daytitle">This leave year &amp; upcoming (${runs.length})</div>
-    ${runs.length ? runs.map((r, i) => `<div class="li"><span class="pill ${r.t}" style="min-width:44px;text-align:center">${r.t === 'ol' ? 'Other' : r.t.toUpperCase()}</span><div class="grow"><b>${r.from === r.to ? `${DOW[pkey(r.from).getDay()]} ${fmtD(pkey(r.from))}` : `${fmtD(pkey(r.from))} – ${fmtD(pkey(r.to))}`} · ${r.n} day${r.n === 1 ? '' : 's'}</b><span>${esc(r.note || LV_NAME[r.t])}${r.from < ya ? ' · started last leave year' : ''}</span></div><button class="call" data-lvdel="${i}">✕</button></div>`).join('') : '<div class="empty">No leave yet</div>'}
+    ${runs.length ? runs.map((r, i) => `<div class="li"><span class="pill ${r.t}" style="min-width:44px;text-align:center">${r.t === 'ol' ? 'Other' : r.t.toUpperCase()}</span><div class="grow"><b>${r.from === r.to ? `${DOW[pkey(r.from).getDay()]} ${fmtD(pkey(r.from))}` : `${fmtD(pkey(r.from))} – ${fmtD(pkey(r.to))}`} · ${r.n} day${r.n === 1 ? '' : 's'}</b><span>${esc(r.note || LV_NAME[r.t])}${r.from < ya ? ' · started last leave year' : ''}</span></div><button class="call" data-lvform="${i}" title="Leave form">📄</button><button class="call" data-lvdel="${i}">✕</button></div>`).join('') : '<div class="empty">No leave yet</div>'}
     <button class="btn block" style="margin-top:14px" id="lvClose">Done</button>`);
   const done = msg => { save(); scheduleAll(); render(); leaveManager(); if (msg) toast(msg, 4000); };
   const say = (r, n) => `✓ ${r.added} day${r.added === 1 ? '' : 's'} of leave added${n ? ` from ${n} lines` : ''}${r.off ? ` · ${r.off} weekend/holiday skipped` : ''}${r.punched ? ` · ${r.punched} day${r.punched === 1 ? '' : 's'} with a punch skipped` : ''}`;
@@ -1913,6 +1976,8 @@ function leaveManager() {
     r.keys.forEach(clearLeaveDay); done('Leave removed');
   });
   $('#lvClose').onclick = closeModal;
+  $('#lvForm').onclick = () => { const fr = $('#lvFrom').value || todayKey(), to = $('#lvTo').value || fr; leaveFormModal({ t: lvPick.t, from: fr, to: to < fr ? fr : to, note: $('#lvNote').value.trim() }); };
+  $$('#sheet [data-lvform]').forEach(b => b.onclick = () => { const r = runs[+b.dataset.lvform]; if (r) leaveFormModal({ t: r.t, from: r.from, to: r.to, note: r.note, keys: r.keys }); });
 }
 
 // ---- REMINDERS ----
@@ -3050,6 +3115,9 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 36, ver: '1.1.33', date: '19 Dec 2026', items: [
+    '📄 Official NUBTK leave application form (A4), filled in for you: name, ID, designation, dept., dates, total days, type of leave and reason. Make it as PDF or Word. Open it from Days → 🏖 Leave (📄 on each leave), or from Today on a leave day.',
+    '👤 Settings → Profile: Designation and Department.'] },
   { id: 35, ver: '1.1.32', date: '19 Dec 2026', items: [
     '🪪 Employee ID: add it in Settings → Profile. It shows on Today under your name and on PDFs.',
     '🔄 Exam duty swap: on My duties tap 🔄 Swap, type who takes it and, if you take one of their duties, pick it. Reminders follow the swap; Undo any time.',
@@ -3335,6 +3403,7 @@ document.addEventListener('click', async e => {
     case 'notPresent': { delete dayRec(todayKey()).present; save(); return renderHome(); }
     case 'holidays': return holidayManager();
     case 'leaves': return leaveManager();
+    case 'leaveForm': { const k = el.dataset.k || todayKey(), r = leaveRuns().find(x => x.keys.includes(k)); return leaveFormModal(r ? { t: r.t, from: r.from, to: r.to, note: r.note, keys: r.keys } : { t: dayType(k), from: k, to: k, note: (S.days[k] || {}).reason || '' }); }
     case 'pickReason': { homePick.reason = el.dataset.v; return renderHome(); }
     case 'pickStatus': { const rs = $('#stReason'); if (rs) homePick.reason = rs.value; homePick.s = el.dataset.s; return renderHome(); }
     case 'evToggle': { const rs = $('#stReason'); if (rs) homePick.reason = rs.value; evOpen = !evOpen; return renderHome(); }
