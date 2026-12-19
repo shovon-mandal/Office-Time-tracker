@@ -1018,11 +1018,12 @@ function reportHTML() {
   <div class="card">
     <h3><span>📋 Day by day ${ib('dayByDay')}</span><button class="btn sm" data-act="punchDl">⬇ Download</button></h3>
     <div class="reqline">Required: <b>${hm(dailyMin()).replace(' 00m', '')} per working day</b> · <span class="plus">+ more</span> / <span class="minus">− less</span> than that</div>
+    <div class="row between" style="align-items:center;margin:6px 0 2px"><span class="muted small">Order</span><button class="btn sm" data-act="dbdSort">${st().dbdDesc ? '↓ Newest first' : '↑ Oldest first'}</button></div>
     ${(() => { const { rows } = punchRows({ start: rep.start, end: rep.end }), tot = rows.reduce((a, x) => a + (x.sur || 0), 0), wk = rows.reduce((a, x) => a + x.worked, 0), rq = rows.reduce((a, x) => a + x.target, 0);
       return `<table class="t dbd"><thead><tr><th>Date</th><th>In / Out</th><th class="r">In office</th><th class="r">+ / −</th></tr></thead><tbody>
-      ${rows.map(x => { const rec = S.days[x.key] || {}, ph = rec.photos && rec.photos.length;
+      ${(st().dbdDesc ? rows.slice().reverse() : rows).map(x => { const rec = S.days[x.key] || {}, ph = rec.photos && rec.photos.length;
         return `<tr data-act="editDay" data-k="${x.key}" class="${['cl', 'ml', 'ol'].includes(x.type) ? 'lv' : ['holiday', 'weekend'].includes(x.type) ? 'off' : ''}">
-        <td><b>${DOW[x.date.getDay()]} ${fmtD(x.date)}</b>${ph ? ' 📎' : ''}${x.type !== 'work' ? `<div><span class="pill ${x.type}">${TYPE_LABEL[x.type]}</span></div>` : ''}${x.note ? `<div class="muted small">${esc(x.note)}</div>` : ''}</td>
+        <td><b>${fmtD(x.date)}</b>${ph ? ' 📎' : ''}<div class="dbd-dow">${DOWL[x.date.getDay()]}</div>${x.type !== 'work' ? `<div><span class="pill ${x.type}">${TYPE_LABEL[x.type]}</span></div>` : ''}${x.note ? `<div class="muted small">${esc(x.note)}</div>` : ''}</td>
         <td>${x.in ? `<span class="io">In</span> ${x.in}<br><span class="io">Out</span> ${x.out || '—'}` : '<span class="muted">—</span>'}</td>
         <td class="r">${x.worked ? `<b>${hm(x.worked)}</b>` : '—'}</td>
         <td class="r"><b class="${x.sur == null ? 'muted' : x.sur >= 0 ? 'plus' : 'minus'}">${x.sur == null ? '—' : sgn(x.sur)}</b></td></tr>`; }).join('')}
@@ -3130,6 +3131,9 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 39, ver: '1.1.36', date: '19 Dec 2026', items: [
+    '📋 Day by day: ↑ Oldest first / ↓ Newest first button to change the order.',
+    '📅 Day by day: the date and the weekday are on two lines, matching In / Out.'] },
   { id: 38, ver: '1.1.35', date: '19 Dec 2026', items: [
     '📅 Leave form: "＋ Add another day" for dates that are not in a row (e.g. 19 and 23 Dec). Days in a row still use From – To. Total days are counted for all of them.'] },
   { id: 37, ver: '1.1.34', date: '19 Dec 2026', items: [
@@ -3423,6 +3427,7 @@ document.addEventListener('click', async e => {
     case 'notPresent': { delete dayRec(todayKey()).present; save(); return renderHome(); }
     case 'holidays': return holidayManager();
     case 'leaves': return leaveManager();
+    case 'dbdSort': { st().dbdDesc = !st().dbdDesc; save(); return renderReport(); }
     case 'leaveForm': { const k = el.dataset.k || todayKey(), r = leaveRuns().find(x => x.keys.includes(k)); return leaveFormModal(r ? { t: r.t, from: r.from, to: r.to, note: r.note, keys: r.keys } : { t: dayType(k), from: k, to: k, note: (S.days[k] || {}).reason || '' }); }
     case 'pickReason': { homePick.reason = el.dataset.v; return renderHome(); }
     case 'pickStatus': { const rs = $('#stReason'); if (rs) homePick.reason = rs.value; homePick.s = el.dataset.s; return renderHome(); }
