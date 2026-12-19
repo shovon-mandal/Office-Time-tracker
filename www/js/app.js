@@ -198,6 +198,7 @@ function leaveInfo(d = new Date()) {
   return o;
 }
 const manFlag = x => st().showManFlag === false ? '' : x && (x.source === 'manual' || x.manual) ? ' <span class="manflag">✏️ Added manually</span>' : x && x.edited ? ' <span class="manflag">✏️ Edited</span>' : '';
+const DAY_EMO = { holiday: '🎉', cl: '😎', ml: '🤒', ol: '🌴' };
 const TYPE_SHORT = { work: 'Work', weekend: 'Weekend',  cl: 'CL', ml: 'ML', ol: 'OL', holiday: 'Hol' };
 
 function recOf(key) { return S.days[key] || {}; }
@@ -886,7 +887,7 @@ function renderHistory() {
     const fut = d.key > tk;
     const cls = [d.type !== 'work' ? d.type : '', d.key === tk ? 'today' : '', fut ? 'future' : '', d.type === 'work' && !fut && d.key !== tk ? (d.worked >= d.target ? 'good' : 'short') : ''].join(' ');
     cells.push(`<button class="d ${cls}" data-act="editDay" data-k="${d.key}"><span class="n">${d.date.getDate()}</span>
-      <span class="h">${d.worked > 0 ? hmc(d.worked) : ''}</span><span class="t">${d.type === 'weekend' ? '<span style="font-size:15px;line-height:1">😊</span><br>Weekend' : d.type !== 'work' ? TYPE_SHORT[d.type] : (d.rec && d.rec.note ? '✎' : '')}${d.rec && d.rec.photos && d.rec.photos.length ? '📎' : ''}</span></button>`);
+      <span class="h">${d.worked > 0 ? hmc(d.worked) : ''}</span><span class="t">${d.type === 'weekend' ? '<span style="font-size:15px;line-height:1">😊</span><br>Weekend' : d.type !== 'work' ? `<span style="font-size:15px;line-height:1">${DAY_EMO[d.type] || ''}</span><br>${TYPE_SHORT[d.type]}` : (d.rec && d.rec.note ? '✎' : '')}${d.rec && d.rec.photos && d.rec.photos.length ? '📎' : ''}</span></button>`);
   }
   view.innerHTML = `
   <div class="card">
@@ -895,7 +896,7 @@ function renderHistory() {
       <button class="btn sm" data-act="histPrev">‹ Prev</button><b>${rangeLabel(cy)}</b><button class="btn sm" data-act="histNext">Next ›</button>
     </div>
     <div class="cal">${[0, 1, 2, 3, 4, 5, 6].map(i => `<div class="dow">${DOW[(ws + i) % 7]}</div>`).join('')}${cells.join('')}</div>
-    <div class="legend"><span class="pill work">Work</span><span class="pill weekend">Weekend 😊</span><span class="pill cl">CL</span><span class="pill ml">ML</span><span class="pill holiday">Holiday</span></div>
+    <div class="legend"><span class="pill work">Work</span><span class="pill weekend">Weekend 😊</span><span class="pill cl">CL 😎</span><span class="pill ml">ML 🤒</span><span class="pill holiday">Holiday 🎉</span></div>
     <p class="muted small">Tap any day to edit punch time, leave, holiday or note.</p>
   </div>
   <div class="card"><h3><span>Holiday list ${ib('holidays')}</span><span class="sub">${S.holidays.length} saved</span></h3>
@@ -3188,6 +3189,9 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 47, ver: '1.1.44', date: '19 Dec 2026', items: [
+    '🛠 Day by day: the ⓘ button now shows the details for leave and holidays too (leave reason, holiday name and your note).',
+    '🎉 Calendar: holidays and leave get their own emoji — 🎉 Holiday, 😎 CL, 🤒 ML, 🌴 Other.'] },
   { id: 46, ver: '1.1.43', date: '19 Dec 2026', items: [
     '📅 Tap a leave day in the calendar → Edit → "Move this leave to another date".',
     '💾 Save button in every place you type: each Settings card and Today\'s note.',
@@ -3504,7 +3508,7 @@ document.addEventListener('click', async e => {
     case 'notPresent': { delete dayRec(todayKey()).present; save(); return renderHome(); }
     case 'holidays': return holidayManager();
     case 'leaves': return leaveManager();
-    case 'dayNote': { const k = el.dataset.k, n = (S.days[k] || {}).note || ''; const dt = pkey(k); openModal(`<h2>📝 Note</h2><div class="muted small">${DOWL[dt.getDay()]}, ${fmtD(dt)} ${dt.getFullYear()}</div><div style="white-space:pre-wrap;margin:12px 0">${esc(n)}</div><button class="btn block" id="dnClose">Close</button>`); $('#dnClose').onclick = closeModal; return; }
+    case 'dayNote': { const k = el.dataset.k, rs = reasonOf(k), nn = (S.days[k] || {}).note || '', ty = dayType(k), n = [rs ? `${TYPE_LABEL[ty] && ty !== 'work' ? TYPE_LABEL[ty] + ': ' : 'Reason: '}${rs}` : '', nn ? `Note: ${nn}` : ''].filter(Boolean).join('\n'); const dt = pkey(k); openModal(`<h2>ⓘ Details</h2><div class="muted small">${DOWL[dt.getDay()]}, ${fmtD(dt)} ${dt.getFullYear()}</div><div style="white-space:pre-wrap;margin:12px 0">${esc(n)}</div><button class="btn block" id="dnClose">Close</button>`); $('#dnClose').onclick = closeModal; return; }
     case 'cardSave': { const ae = document.activeElement; if (ae && ae.blur) ae.blur(); const c = el.closest('.card'); if (c) c.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([type=file]), textarea, select').forEach(i => { if (i.dataset.sv0 !== undefined && i.dataset.sv0 !== i.value) i.dispatchEvent(new Event('change', { bubbles: true })); i.dataset.sv0 = i.value; }); save(); return toast('Saved ✓'); }
     case 'dbdSort': { st().dbdDesc = !st().dbdDesc; save(); return renderReport(); }
     case 'leaveForm': { const k = el.dataset.k || todayKey(), r = leaveRuns().find(x => x.keys.includes(k)); return leaveFormModal(r ? { t: r.t, from: r.from, to: r.to, note: r.note, keys: r.keys } : { t: dayType(k), from: k, to: k, note: (S.days[k] || {}).reason || '' }); }
