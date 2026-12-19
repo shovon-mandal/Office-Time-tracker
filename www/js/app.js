@@ -1850,15 +1850,24 @@ async function lfHeaderDataUrl() {
 }
 const lfDate = k => { const d = pkey(k); return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`; };
 function lfWorkDays(from, to) { let n = 0; for (let d = pkey(from); dkey(d) <= to; d = addDays(d, 1)) { const k = dkey(d), t = dayType(k); if (t === 'work' || ['cl', 'ml', 'ol'].includes(t)) n++; } return n; }
+// several dates: each is one day or a from–to run; merged, sorted, working days only
+const lfSorted = rs => rs.map(r => ({ from: r.from, to: r.to < r.from ? r.from : r.to })).sort((a, b) => a.from.localeCompare(b.from));
+function lfDaysOf(rs) { const set = new Set(); lfSorted(rs).forEach(r => { for (let d = pkey(r.from); dkey(d) <= r.to; d = addDays(d, 1)) { const k = dkey(d), t = dayType(k); if (t === 'work' || ['cl', 'ml', 'ol'].includes(t)) set.add(k); } }); return [...set].sort(); }
+function lfDatesText(rs) {
+  const m = []; lfSorted(rs).forEach(r => { const l = m[m.length - 1]; if (l && r.from <= dkey(addDays(pkey(l.to), 1))) { if (r.to > l.to) l.to = r.to; } else m.push({ ...r }); });
+  return m.map(r => r.from === r.to ? lfDate(r.from) : `${lfDate(r.from)} to ${lfDate(r.to)}`).join(', ');
+}
 function leaveFormModal(o = {}) {
-  const s = st(), f = { t: o.t || 'cl', from: o.from || todayKey(), to: o.to || o.from || todayKey(), reason: o.note || '', appDate: todayKey(), fill: false, keys: o.keys || [],
+  const s = st(), f = { t: o.t || 'cl', ranges: [{ from: o.from || todayKey(), to: o.to || o.from || todayKey() }], reason: o.note || '', appDate: todayKey(), fill: false, keys: o.keys || [],
     name: s.name || '', id: String(s.empId || '').replace(/^\s*NUBTK[\s:\-#]*/i, ''), designation: s.designation || '', dept: s.dept || '' };
   const draw = () => {
-    const n = f.keys.length || lfWorkDays(f.from, f.to < f.from ? f.from : f.to);
+    const n = f.keys.length || lfDaysOf(f.ranges).length;
     openModal(`<h2>📄 Leave application form</h2><div class="muted small">The official NUBTK form on A4, filled in for you. Check the fields, then make a PDF or a Word file.</div>
       <label class="lbl" style="margin-top:10px">Type of leave</label>
       <div class="chips">${['cl', 'ml', 'ol'].map(t => `<button class="chip ${t} ${f.t === t ? 'on' : ''}" data-lft="${t}">${{ cl: 'Casual leave', ml: 'Medical leave', ol: 'Others' }[t]}</button>`).join('')}</div>
-      <div class="grid2"><div><label class="lbl">From</label><input type="date" id="lfFrom" value="${f.from}"></div><div><label class="lbl">To</label><input type="date" id="lfTo" value="${f.to}"></div></div>
+      ${f.ranges.map((r, i) => `<div class="lfr">${i ? `<div class="row between" style="align-items:center;margin-top:6px"><span class="small"><b>Another day</b></span><button class="linkbtn" data-lfdel="${i}">✕ Remove</button></div>` : ''}<div class="grid2"><div><label class="lbl">${i ? 'Date / From' : 'From'}</label><input type="date" data-lfr="${i}" data-f="from" value="${r.from}"></div><div><label class="lbl">To <span class="muted">(only if days in a row)</span></label><input type="date" data-lfr="${i}" data-f="to" value="${r.to !== r.from ? r.to : ''}"></div></div></div>`).join('')}
+      <button class="btn sm" id="lfAddDay" style="margin-top:6px">＋ Add another day</button>
+      <div class="muted small" style="margin-top:4px">Date applied for: <b>${esc(lfDatesText(f.ranges))}</b></div>
       <div class="muted small" style="margin-top:4px">Total day(s): <b>${esc(LFmod ? LFmod.daysWords(n) : n)}</b> ${f.keys.length ? '' : '(working days, weekends & holidays not counted)'}</div>
       <label class="lbl">Reason</label><input id="lfReason" value="${esc(f.reason)}" placeholder="e.g. Family issue">
       <div class="grid2"><div><label class="lbl">Name</label><input id="lfName" value="${esc(f.name)}"></div><div><label class="lbl">ID: NUBTK</label><input id="lfId" value="${esc(f.id)}" placeholder="3240391"></div></div>
@@ -1868,25 +1877,27 @@ function leaveFormModal(o = {}) {
       <div class="grid2" style="margin-top:12px"><button class="btn primary" id="lfPdf">📄 PDF</button><button class="btn primary" id="lfDoc">📝 Word</button></div>
       <div class="lfblank"><div class="small"><b>⬜ Blank form</b> <span class="muted">— nothing filled in, to write by hand</span></div><div class="grid2" style="margin-top:6px"><button class="btn" id="lfBPdf">📄 Blank PDF</button><button class="btn" id="lfBDoc">📝 Blank Word</button></div></div>
       <button class="btn block" style="margin-top:8px" id="lfX">Close</button>`);
-    const grab = () => { f.from = $('#lfFrom').value || f.from; f.to = $('#lfTo').value || f.from; if (f.to < f.from) f.to = f.from; f.reason = $('#lfReason').value.trim(); f.name = $('#lfName').value.trim(); f.id = $('#lfId').value.trim(); f.designation = $('#lfDes').value.trim(); f.dept = $('#lfDept').value.trim(); f.appDate = $('#lfApp').value || todayKey(); f.fill = $('#lfFill').checked; };
+    const grab = () => { $$('#sheet [data-lfr]').forEach(e => { const r = f.ranges[+e.dataset.lfr]; if (r) r[e.dataset.f] = e.value; }); f.ranges.forEach(r => { if (!r.from) r.from = r.to || todayKey(); if (!r.to || r.to < r.from) r.to = r.from; }); f.reason = $('#lfReason').value.trim(); f.name = $('#lfName').value.trim(); f.id = $('#lfId').value.trim(); f.designation = $('#lfDes').value.trim(); f.dept = $('#lfDept').value.trim(); f.appDate = $('#lfApp').value || todayKey(); f.fill = $('#lfFill').checked; };
     $$('#sheet [data-lft]').forEach(b => b.onclick = () => { grab(); f.t = b.dataset.lft; draw(); });
-    ['lfFrom', 'lfTo'].forEach(id => $('#' + id).onchange = () => { grab(); f.keys = []; draw(); });
+    $$('#sheet [data-lfr]').forEach(e => e.onchange = () => { grab(); f.keys = []; draw(); });
+    $$('#sheet [data-lfdel]').forEach(b => b.onclick = () => { grab(); f.ranges.splice(+b.dataset.lfdel, 1); f.keys = []; draw(); });
+    $('#lfAddDay').onclick = () => { grab(); const last = f.ranges[f.ranges.length - 1], nx = dkey(addDays(pkey(last.to), 1)); f.ranges.push({ from: nx, to: nx }); f.keys = []; draw(); };
     $('#lfX').onclick = closeModal;
     const data = () => {
       grab();
       if (f.designation !== (s.designation || '') || f.dept !== (s.dept || '')) { s.designation = f.designation; s.dept = f.dept; save(); }
-      const n2 = f.keys.length || lfWorkDays(f.from, f.to), d = pkey(f.appDate);
-      const out = { year: pkey(f.from).getFullYear(), name: f.name.toUpperCase(), id: f.id, designation: f.designation, dept: f.dept, dates: f.from === f.to ? lfDate(f.from) : `${lfDate(f.from)} to ${lfDate(f.to)}`, total: LFmod.daysWords(n2), type: f.t, reason: f.reason, appDate: `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${String(d.getFullYear()).slice(2)}` };
+      const days = f.keys.length ? f.keys : lfDaysOf(f.ranges), n2 = days.length, d = pkey(f.appDate), first = lfSorted(f.ranges)[0].from;
+      const out = { year: pkey(first).getFullYear(), name: f.name.toUpperCase(), id: f.id, designation: f.designation, dept: f.dept, dates: lfDatesText(f.ranges), total: LFmod.daysWords(n2), type: f.t, reason: f.reason, appDate: `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${String(d.getFullYear()).slice(2)}` };
       if (f.fill) {
-        const y = leaveYearOf(pkey(f.from)), q = { cl: +s.leaveCL || 0, ml: +s.leaveML || 0 }, B = { total: {}, availed: {}, bal: {}, applied: {}, net: {} };
-        const mine = new Set(f.keys);
+        const y = leaveYearOf(pkey(first)), q = { cl: +s.leaveCL || 0, ml: +s.leaveML || 0 }, B = { total: {}, availed: {}, bal: {}, applied: {}, net: {} };
+        const mine = new Set(days);
         ['cl', 'ml'].forEach(t => { const used = Object.keys(S.days).filter(k => k >= dkey(y.start) && k <= dkey(y.end) && S.days[k] && S.days[k].status === t && !mine.has(k)).length;
           B.total[t] = q[t]; B.availed[t] = used; B.bal[t] = q[t] - used; B.applied[t] = t === f.t ? n2 : ''; B.net[t] = q[t] - used - (t === f.t ? n2 : 0); });
         out.balance = B;
       }
       return out;
     };
-    const fname = (ext, blank) => blank ? `Leave-Form-Blank-${new Date().getFullYear()}.${ext}` : `Leave-Form-${(st().initial || 'my').replace(/[^A-Za-z0-9]/g, '')}-${f.from}.${ext}`;
+    const fname = (ext, blank) => blank ? `Leave-Form-Blank-${new Date().getFullYear()}.${ext}` : `Leave-Form-${(st().initial || 'my').replace(/[^A-Za-z0-9]/g, '')}-${lfSorted(f.ranges)[0].from}.${ext}`;
     const blankData = () => ({ year: new Date().getFullYear(), name: '', id: '', designation: '', dept: '', dates: '', total: '', type: '', reason: '', appDate: '' });
     const makePdf = async blank => {
       const d = blank ? blankData() : data(); toast('Making PDF…'); let J; try { J = await loadPdfMaker(); } catch (e) { return toast(e.message || 'PDF error'); }
@@ -3119,6 +3130,8 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 38, ver: '1.1.35', date: '19 Dec 2026', items: [
+    '📅 Leave form: "＋ Add another day" for dates that are not in a row (e.g. 19 and 23 Dec). Days in a row still use From – To. Total days are counted for all of them.'] },
   { id: 37, ver: '1.1.34', date: '19 Dec 2026', items: [
     '⬜ Leave form: download a blank form (PDF or Word) to fill in by hand.',
     '🖨 The leave form is now black and white, ready to print.'] },
