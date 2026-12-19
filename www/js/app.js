@@ -572,7 +572,7 @@ function czPeek(id, c) {
   const FS = { xs: 'Extra small', s: 'Small', n: 'Normal', l: 'Large' };
   const leaveY = (() => { const [m, d] = (s.leaveStart || '12-26').split('-').map(Number); return `${d} ${MON[m - 1]}`; })();
   const fixed = {
-    'settings:profile': `${esc(s.name || '—')} · ${esc(s.initial || '—')}`,
+    'settings:profile': `${esc(s.name || '—')} · ${esc(s.initial || '—')}${s.empId ? ' · ID ' + esc(s.empId) : ''}`,
     'settings:job-settings': `${hm(dailyMin())}/day · ${s.weeklyHours || 36}h/week · weekend ${(s.weekend || []).map(d => DOW[d]).join(', ') || '—'}`,
     'settings:text-size': FS[s.fontSize || 'n'],
     'settings:animations': s.animations === false ? 'Off' : `On · ${s.animStyle || 'tab'}`,
@@ -638,7 +638,8 @@ function renderHome() {
   const updBanner = '' && upd ? `<div class="banner" style="background:var(--primary-soft);color:var(--primary);display:flex;align-items:center;gap:8px"><span class="grow">🆕 New version <b>${esc(upd.tag)}</b> available</span><button class="btn sm primary" data-act="doUpdate">Update</button></div>` : '';
   const isLeave = ['cl', 'ml', 'ol'].includes(status), showPhoto = isLeave || (status !== 'work' && (rec.present || rec.in || S.active));
   const punchedOut = rec.out && !S.active;
-  view.innerHTML = `${updBanner}${banner}
+   const idStrip = st().name || st().empId ? `<div class="idstrip"><div class="idav">${esc(((st().name || st().initial || '?').match(/\b\w/g) || ['?']).slice(0, 2).join('').toUpperCase())}</div><div class="grow"><div class="idname">${esc(st().name || '')}${st().initial ? ` <span class="muted">(${esc(st().initial)})</span>` : ''}</div><div class="idsub">${st().empId ? `🪪 Employee ID: <b>${esc(st().empId)}</b>` : `<a data-act="goSettings" class="linkbtn">＋ Add your employee ID</a>`}</div></div></div>` : '';
+  view.innerHTML = `${updBanner}${banner}${idStrip}
   <div class="card punch" style="position:relative">
     <div class="topline"><span class="tl-st ${status}">${{ work: '🏢', cl: '🏖', ml: '🩺', ol: '📝', holiday: '🎉', weekend: '😊' }[status] || ''} <b>${TYPE_LABEL[status]}${reasonOf(k) ? ' · ' + esc(reasonOf(k)) : ''}${rec.present && status !== 'work' ? ' · Present' : ''}</b></span>${sch[0] && status === 'work' ? `<span class="tl-dot">·</span><span>Your target ${m12(t2m(sch[0]))} – ${m12(t2m(sch[1]))} ${ib('myTarget')}</span>` : ''}<span class="tl-i">${ib('punch')}</span></div>
     <div class="ring-wrap">
@@ -831,7 +832,7 @@ async function punch() {
     undoBar(`Punched in at ${ts12(now)}`, snap);
   }
   renderHome(); { const pb = $('#punchBtn'); if (pb) pb.classList.add('just'); }
-  schedulePunchNotifications(); scheduleMonthSummary();
+  schedulePunchNotifications(); scheduleMonthSummary(); scheduleWeekSummary();
 }
 
 // punched in on an earlier day and never punched out → ask for that day's out time
@@ -1114,7 +1115,7 @@ async function punchCsv(rg) {
 async function punchPdf(rg) {
   toast('Making PDF…');
   let J; try { J = await loadPdfMaker(); } catch (e) { return toast(e.message || 'PDF error'); }
-  const { sum, rows } = punchRows(rg), who = `${st().name || ''}${st().initial ? ' (' + st().initial + ')' : ''}`.trim();
+  const { sum, rows } = punchRows(rg), who = `${st().name || ''}${st().initial ? ' (' + st().initial + ')' : ''}${st().empId ? ' · ID ' + st().empId : ''}`.trim();
   const nowD = new Date(), stamp = `Generated on ${fmtDL(nowD)} at ${ts12(nowD.getTime())}`;
   const q = window.qrcode(0, 'M'); q.addData(`https://github.com/${REPO}/releases/latest/download/FacultyDay.apk`); q.make();
   const ALT = [244, 246, 250], OFF = [236, 253, 245], LEAVE = [254, 243, 199], BLUE = [37, 99, 235];
@@ -1519,6 +1520,8 @@ function renderSettings() {
     <select id="sTeacher"><option value="">— choose —</option>${S.routine.faculty.filter(f => f.initial).sort((a, b) => a.name.localeCompare(b.name)).map(f => `<option value="${esc(f.initial)}" ${f.initial === s.initial ? 'selected' : ''}>${esc(f.name)} (${esc(f.initial)})</option>`).join('')}</select>` : ''}
     <div class="grid2"><div><label class="lbl">Initial (as in routine)</label><input id="sIni" data-upper autocapitalize="characters" autocorrect="off" spellcheck="false" value="${esc(s.initial)}" placeholder="SM"></div>
     <div><label class="lbl">Semester</label><input id="sSem" value="${esc(s.semester)}" placeholder="Fall 2026"></div></div>
+    <label class="lbl">Employee ID</label><input id="sEmpId" value="${esc(s.empId || '')}" placeholder="e.g. NUBTK-0123" autocorrect="off" spellcheck="false">
+    <div class="muted small" style="margin-top:4px">Shown on Today under your name, and on PDFs.</div>
   </div>
   <div class="card"><h3><span>Job settings ${ib('job')}</span></h3>
     <div class="grid2"><div><label class="lbl">Office hours / week (h:mm)</label><input ${DUR_ATTR} id="sWeekly" value="${hmc(s.weeklyHours * 60)}"></div>
@@ -1597,6 +1600,7 @@ function renderSettings() {
     <div class="switch"><span><b>🌙 Night-before summary</b><br><span class="muted small">One notification with tomorrow's office time, classes, exam duties and reminders</span></span><input type="checkbox" id="sNight" ${s.nightSummary ? 'checked' : ''}></div>
     ${s.nightSummary ? `<div class="row" style="margin-bottom:8px"><span class="grow small"><b>Summary time</b></span><input type="time" id="sNightT" value="${esc(s.nightTime || '21:00')}" style="width:140px"></div>` : ''}
     <div class="switch"><span><b>📊 ${st().payMode === 'days' ? 'Pay period' : 'Month'}-end summary</b><br><span class="muted small">The morning after the ${st().payMode === 'days' ? 'pay period' : 'month'} ends (9 AM): worked, required and surplus / deficit. Tap it for the report or PDF.</span></span><input type="checkbox" id="sMonthSum" ${s.monthSummary !== false ? 'checked' : ''}></div>
+    <div class="switch"><span><b>🗓 Week summary</b><br><span class="muted small">The morning after each week ends (9 AM): hours in office, required and surplus / deficit for that week.</span></span><input type="checkbox" id="sWeekSum" ${s.weekSummary !== false ? 'checked' : ''}></div>
     <div class="switch"><span><b>Class reminders</b> ${ib('classNotif')}<br><span class="muted small">Room → Section → Time → Course</span></span><input type="checkbox" id="sNC" ${s.notifyClass ? 'checked' : ''}></div>
     <label class="lbl">Minutes before class (comma separated)</label><input id="sNM" value="${s.notifyMins.join(', ')}">
     <div class="switch"><span><b>Punch reminders</b><br><span class="muted small">Punch-in reminder at office start + target complete alert</span></span><input type="checkbox" id="sNP" ${s.notifyPunch ? 'checked' : ''}></div>
@@ -1605,7 +1609,9 @@ function renderSettings() {
   </div>
   <div class="card"><h3><span>Backup & restore ${ib('backup')}</span></h3>
     <p class="muted small">All data stays on this phone. Keep the backup file in Drive/WhatsApp/Files — after reinstalling, Restore brings everything back.</p>
+    <div class="banner ${bkDaysAgo() == null || bkDaysAgo() > 30 ? '' : 'okb'}" style="margin-bottom:8px">💾 Saved outside the phone (Drive / WhatsApp): <b>${bkDaysAgo() == null ? 'never yet' : bkDaysAgo() === 0 ? 'today' : bkDaysAgo() + ' days ago'}</b></div>
     <div class="grid2"><button class="btn primary" data-act="backup">⇩ Backup now</button><button class="btn" data-act="restore">⇧ Restore</button></div>
+    <div class="switch"><span><b>Monthly reminder</b><br><span class="muted small">Every 30 days a notification reminds you to save the backup to Drive or WhatsApp, with a "Save backup now" button</span></span><input type="checkbox" id="sBkRem" ${s.bkRemind !== false ? 'checked' : ''}></div>
     <div class="switch"><span><b>Daily auto-backup</b><br><span class="muted small">Every day at the time below, even if the app is closed → Documents/FacultyDay/FacultyDay-backup.json (same file, replaced each time)</span></span><input type="checkbox" id="sAB" ${s.autoBackup ? 'checked' : ''}></div>
     <div class="row" style="margin-bottom:8px"><span class="grow small"><b>Backup time</b></span><input type="time" id="sABt" value="${esc(s.backupTime || '23:00')}" style="width:140px"></div>
     <div class="muted small" id="bkInfo" style="margin-bottom:10px">${backupInfoHTML()}</div>
@@ -1639,6 +1645,7 @@ function renderSettings() {
   });
   bind('sIni', e => setTeacher(e.target.value.trim().toUpperCase()));
   bind('sTeacher', e => { const f = S.routine.faculty.find(x => x.initial === e.target.value); if (!f) return; s.name = f.name; setTeacher(f.initial); });
+  bind('sEmpId', e => { s.empId = e.target.value.trim(); save(); toast(s.empId ? 'Employee ID saved' : 'Employee ID removed'); });
   bind('sSem', e => { s.semester = e.target.value.trim(); save(); });
   bind('sWeekly', e => { const v = parseDur(e.target.value); if (v > 0) { s.weeklyHours = v / 60; save(); renderSettings(); } else toast('Write like 36:00'); });
   bind('sCS', e => { const v = +e.target.value; if (v >= 1 && v <= 31) { s.cycleStart = v; if (!e.target.dataset.touched) s.cycleEnd = v === 1 ? 31 : v - 1; save(); renderSettings(); } });
@@ -1654,6 +1661,8 @@ function renderSettings() {
   bind('sGroup', e => { s.contactGroup = e.target.value.trim() || 'NUBTK'; save(); });
   bind('sInvig', e => { s.invigOn = e.target.checked; save(); render(); scheduleDutyNotifications(); toast(s.invigOn ? 'Exam Duty tab on' : 'Exam Duty tab off'); });
   bind('sNight', e => { s.nightSummary = e.target.checked; save(); renderSettings(); scheduleAll(); });
+  bind('sWeekSum', e => { s.weekSummary = e.target.checked; save(); scheduleWeekSummary(); });
+  bind('sBkRem', e => { s.bkRemind = e.target.checked; save(); scheduleBackupNudge(); });
   bind('sMonthSum', e => { s.monthSummary = e.target.checked; save(); scheduleMonthSummary(); });
   bind('sNightT', e => { s.nightTime = e.target.value || '21:00'; save(); scheduleNightSummary(); toast(`Summary at ${m12(t2m(s.nightTime))}`); });
   bind('sClassesOn', e => { s.classesOn = e.target.checked; save(); render(); scheduleClassNotifications(); toast(s.classesOn ? 'Classes on' : 'Classes off'); });
@@ -2315,7 +2324,8 @@ function dutyCard(d, opts = {}) {
       <div class="l2">${d.ci ? '<span class="citag">⭐ Chief Invigilator</span>' : 'Invigilator'}${d.shift ? ' · ' + esc(d.shift) : ''}${past ? ' · <b class="donetag">✅ Completed</b>' : ds === 'now' ? ' · <b style="color:var(--ok)">● Running now</b>' : opts.next ? ' · <b style="color:var(--ok)">Next duty</b>' : ''}${manFlag(d)}${d.clash && d.clash.length ? ` · <span style="color:var(--bad)">clash: ${esc(d.clash.join(', '))}</span>` : ''}</div>
       ${d.with && d.with.length ? `<div class="small" style="margin-top:6px"><span class="muted">With:</span> ${d.with.map(facChip).join('')}</div>` : ''}
       ${!d.ci && d.ciList && d.ciList.length ? ciRow(d.ciList) : ''}
-      ${editMode.duty && d.id ? `<div class="acts"><button class="call" data-act="editDuty" data-id="${d.id}">✎ Edit</button></div>` : ''}
+      ${d.swapNote ? `<div class="small" style="margin-top:4px"><span class="swaptag">🔄 ${esc(d.swapNote)}</span> <button class="linkbtn" data-act="dutyUnswap" data-id="${d.id}">Undo swap</button></div>` : ''}
+      ${d.id ? `<div class="acts">${editMode.duty ? `<button class="call" data-act="editDuty" data-id="${d.id}">✎ Edit</button>` : ''}${!past && opts.mine ? `<button class="call" data-act="dutySwap" data-id="${d.id}">🔄 Swap</button>` : ''}</div>` : ''}
     </div></div>`;
 }
 function slotCard(g) {
@@ -2441,7 +2451,7 @@ async function renderDuty() {
   if (!dutyDate || !dates.find(d => d.date === dutyDate)) dutyDate = (dates.find(d => d.date >= t) || dates[dates.length - 1] || {}).date || '';
   let body = '';
   if (dutyView === 'mine') {
-    body = !st().initial ? needRoutine('classes') : mine.length ? `<div class="row wrap" style="gap:6px;margin-bottom:8px"><button class="btn sm primary" data-act="dutyCal">📅 Add my ${mine.filter(d => dutyState(d) !== 'done').length} duties to Calendar</button><button class="btn sm" data-act="pdfMine" data-from="duty">📄 Download PDF</button></div>` + mine.map((d, i) => dutyCard(d, { next: i === nextIdx })).join('') : `<div class="empty">No duties for ${esc(st().initial)} in this list 🎉</div>`;
+    body = !st().initial ? needRoutine('classes') : mine.length ? `<div class="row wrap" style="gap:6px;margin-bottom:8px"><button class="btn sm primary" data-act="dutyCal">📅 Add my ${mine.filter(d => dutyState(d) !== 'done').length} duties to Calendar</button><button class="btn sm" data-act="pdfMine" data-from="duty">📄 Download PDF</button></div>` + mine.map((d, i) => dutyCard(d, { next: i === nextIdx, mine: true })).join('') + (givenAway().length ? `<div class="daytitle">🔄 Given away (${givenAway().length})</div>` + givenAway().map(d => `<div class="li"><div class="grow"><b>${slotTag(d)}${dutyDateLbl(d)} · ${esc(d.time || '')}</b><span>Room ${esc(d.room)} · ${esc(d.swapNote || '')}</span></div><button class="btn sm" data-act="dutyUnswap" data-id="${d.id}">Undo</button></div>`).join('') : '') : `<div class="empty">No duties for ${esc(st().initial)} in this list 🎉</div>`;
   } else if (dutyView === 'date') {
     const di = dates.findIndex(d => d.date === dutyDate), list = P.dateDuties(sched, dutyDate).sort((a, b) => a.start - b.start || String(a.room).localeCompare(String(b.room), undefined, { numeric: true }));
     const groups = []; list.forEach(g => { const k = slotKeyOf(g), last = groups[groups.length - 1]; if (last && last.k === k) last.items.push(g); else groups.push({ k, first: g, items: [g] }); });
@@ -2619,7 +2629,7 @@ const isLab = c => /lab/i.test(String(c.room || '')) || /lab|sessional/i.test(St
 async function makePersonalPdf(which) {
   toast('Making PDF…');
   let J; try { J = await loadPdfMaker(); } catch (e) { return toast(e.message || 'PDF error'); }
-  const who = `${st().name || ''}${st().initial ? ' (' + st().initial + ')' : ''}`.trim();
+  const who = `${st().name || ''}${st().initial ? ' (' + st().initial + ')' : ''}${st().empId ? ' · ID ' + st().empId : ''}`.trim();
   const nowD = new Date(), stamp = `Generated on ${fmtDL(nowD)} at ${ts12(nowD.getTime())}`;
   const APK = `https://github.com/${REPO}/releases/latest/download/FacultyDay.apk`;
   const q = window.qrcode(0, 'M'); q.addData(APK); q.make();
@@ -2746,6 +2756,7 @@ async function shareFile(name, text, mime = 'application/json') {
 }
 async function backupNow() {
   const name = `FacultyDay-backup-${dkey(new Date())}.json`;
+  S.meta.bkShared = Date.now(); S.meta.bkNagAt = 0; save(); scheduleBackupNudge();
   if (isNative && NT) { await mirrorToFile(); const r = await safe(() => NT.backupToDocuments()); if (r) toast('Saved to ' + r.where, 3500); configureBackup(); }
   await shareFile('FacultyDay-backup.json', await backupJSON());
 }
@@ -2855,11 +2866,82 @@ async function scheduleMonthSummary() {
   });
   if (list.length) await safe(() => LN.schedule({ notifications: list }));
 }
-function monthSummaryOpen(startKey) {
-  const P = cycleOf(pkey(startKey)), t = monthSummaryText(P);
-  rep = { kind: 'cycle', start: P.start, end: P.end }; histAnchor = new Date(P.start);
+// ---- Weekly summary: the morning after the week ends (9 AM) ----
+const N_WEEK_BASE = 8510;
+async function scheduleWeekSummary() {
+  if (!isNative || !LN) return;
+  const perm = await safe(() => LN.checkPermissions()); if (!perm || perm.display !== 'granted') return;
+  await cancelRange(N_WEEK_BASE, N_WEEK_BASE + 5);
+  if (st().weekSummary === false) return;
+  const cur = weekOf(new Date()), prev = weekOf(addDays(cur.start, -1)), list = [];
+  [[prev, cur.start], [cur, addDays(cur.end, 1)]].forEach(([P, day], i) => {
+    const at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 9, 0);
+    if (at.getTime() <= Date.now() + 3000) return;
+    const t = monthSummaryText(P); if (!t.q.target && !t.q.credit) return;
+    list.push({ id: N_WEEK_BASE + i, title: `🗓 Week summary · ${rangeLabel(P)}`, body: `${t.l1}\n${t.l2}`, largeBody: `${t.l1}\n${t.l2}`, summaryText: 'Week summary', schedule: { at, allowWhileIdle: true }, channelId: 'timer', smallIcon: 'ic_stat_notify', extra: { week: dkey(P.start) } });
+  });
+  if (list.length) await safe(() => LN.schedule({ notifications: list }));
+}
+
+// ---- Backup reminder: every 30 days, save the backup outside the phone (Drive / WhatsApp) ----
+const N_BKUP = 8520, DAY_MS = 86400000;
+const bkDaysAgo = () => S.meta.bkShared ? Math.floor((Date.now() - S.meta.bkShared) / DAY_MS) : null;
+async function scheduleBackupNudge() {
+  if (!isNative || !LN) return;
+  const perm = await safe(() => LN.checkPermissions()); if (!perm || perm.display !== 'granted') return;
+  await safe(() => LN.cancel({ notifications: [{ id: N_BKUP }] }));
+  if (st().bkRemind === false) return;
+  if (!S.meta.bkFrom) { S.meta.bkFrom = Date.now(); save(); }
+  const now = Date.now(), base = (S.meta.bkShared || S.meta.bkFrom) + 30 * DAY_MS;
+  let due;
+  if (S.meta.bkNagAt && S.meta.bkNagAt > now && S.meta.bkNagAt >= base) due = S.meta.bkNagAt;   // already planned
+  else { const from = Math.max(base, S.meta.bkNagAt ? S.meta.bkNagAt + 7 * DAY_MS : 0, now + 60000); const d = new Date(from); due = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 20, 0).getTime(); if (due < from) due += DAY_MS; }
+  S.meta.bkNagAt = due; save();
+  const ago = bkDaysAgo();
+  await safe(() => LN.schedule({ notifications: [{ id: N_BKUP, title: '💾 Save your FacultyDay backup', body: ago == null ? 'Your data is only on this phone. Save a backup to Drive or WhatsApp so you never lose it.' : `Last saved outside the phone ${ago} days ago. Save a fresh backup to Drive or WhatsApp.`, schedule: { at: new Date(due), allowWhileIdle: true }, channelId: 'timer', smallIcon: 'ic_stat_notify', actionTypeId: 'fdBackup', extra: { backup: 1 } }] }));
+}
+
+// ---- Exam duty swap: give my duty to someone, optionally take one of theirs ----
+const swapTag = d => d.swapNote ? ` · <span class="swaptag">🔄 ${esc(d.swapNote)}</span>` : '';
+function dutySwap(id) {
+  const d = S.invig.duties.find(x => x.id === id); if (!d) return;
+  const me = st().initial, facs = (window.Parser ? window.Parser.allFaculty({ duties: S.invig.duties }) : []).filter(f => f !== me);
+  let who = '', pick = '';
+  const draw = () => {
+    const theirs = who ? S.invig.duties.filter(x => x.fac === who && x.date >= todayKey() && x.id !== d.id).sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start) : [];
+    openModal(`<h2>🔄 Swap this duty</h2>
+      <div class="cls" style="margin:8px 0;border-left-color:${slotColor(d)}"><div class="room"><b>${esc(d.room)}</b><span>Room</span></div><div class="info"><div class="l1">${slotTag(d)}${dutyDateLbl(d)} · ${esc(d.time || d.shiftDisplay || '')}</div><div class="l2">${d.ci ? 'Chief Invigilator' : 'Invigilator'}</div></div></div>
+      <label class="lbl">Who takes this duty? (initial)</label>
+      <input id="swWho" list="swFacs" value="${esc(who)}" placeholder="e.g. NS" style="text-transform:uppercase"><datalist id="swFacs">${facs.map(f => `<option value="${esc(f)}">${esc(facInfo(f).name || '')}</option>`).join('')}</datalist>
+      ${who ? `<label class="lbl" style="margin-top:12px">Do you take one of ${esc(who)}'s duties instead?</label>
+        <label class="li" style="cursor:pointer"><input type="radio" class="swr" name="swPick" value="" ${!pick ? 'checked' : ''}><div class="grow"><b>No — only give mine</b></div></label>
+        ${theirs.map(o => `<label class="li" style="cursor:pointer"><input type="radio" class="swr" name="swPick" value="${o.id}" ${pick === o.id ? 'checked' : ''}><div class="grow"><b>${slotTag(o)}${dutyDateLbl(o)} · ${esc(o.time || o.shiftDisplay || '')}</b><span>Room ${esc(o.room)}${o.ci ? ' · Chief Invigilator' : ''}</span></div></label>`).join('') || `<div class="muted small">No upcoming duty of ${esc(who)} in the list.</div>`}` : ''}
+      <div class="grid2" style="margin-top:14px"><button class="btn" id="swNo">Cancel</button><button class="btn primary" id="swOk" ${who ? '' : 'disabled'}>✓ Save swap</button></div>
+      <div class="muted small" style="margin-top:8px">Reminders follow the swap. If you upload a new invigilator list, swaps are reset to that list.</div>`);
+    $('#swWho').onchange = e => { who = e.target.value.trim().toUpperCase(); pick = ''; draw(); };
+    $$('#sheet input[name=swPick]').forEach(r => r.onchange = () => { pick = r.value; });
+    $('#swNo').onclick = closeModal;
+    $('#swOk').onclick = () => {
+      if (!who || who === me) return toast('Type the other teacher\'s initial');
+      d.origFac = d.origFac || d.fac; d.fac = who; d.swapNote = `Given to ${who}`; d.swapWith = pick || '';
+      const o = pick && S.invig.duties.find(x => x.id === pick);
+      if (o) { o.origFac = o.origFac || o.fac; o.fac = me; o.swapNote = `Taken from ${o.origFac}`; o.swapWith = d.id; }
+      save(); closeModal(); scheduleDutyNotifications(); renderDuty(); toast(o ? `Swapped with ${who} ✓` : `Given to ${who} ✓`);
+    };
+  };
+  draw();
+}
+function dutyUnswap(id) {
+  const d = S.invig.duties.find(x => x.id === id); if (!d) return;
+  [d, S.invig.duties.find(x => x.id === d.swapWith)].forEach(x => { if (!x || !x.origFac) return; x.fac = x.origFac; x.origFac = ''; x.swapNote = ''; x.swapWith = ''; });
+  save(); scheduleDutyNotifications(); renderDuty(); toast('Swap undone');
+}
+const givenAway = () => ((S.invig && S.invig.duties) || []).filter(x => x.origFac && x.origFac === st().initial && x.fac !== st().initial);
+function monthSummaryOpen(startKey, kind = 'cycle') {
+  const P = kind === 'week' ? weekOf(pkey(startKey)) : cycleOf(pkey(startKey)), t = monthSummaryText(P);
+  rep = { kind, start: P.start, end: P.end }; histAnchor = new Date(P.start);
   closeModal(); go('history');
-  openModal(`<h2>📊 ${monthWord()} summary</h2><div class="muted small">${rangeLabel(P)}</div>
+  openModal(`<h2>${kind === 'week' ? '🗓 Week' : '📊 ' + monthWord()} summary</h2><div class="muted small">${rangeLabel(P)}</div>
     <div class="stats" style="margin-top:10px">
       <div class="stat"><div class="v">${hm(t.q.credit)}</div><div class="k">${anyCounted() ? 'Counted' : 'In office'}</div></div>
       <div class="stat"><div class="v">${hm(t.q.target)}</div><div class="k">Required</div></div>
@@ -2881,14 +2963,16 @@ function onNotifAction(a) {
     return setTimeout(() => handleDeep('facultyday://punch'), 300);
   }
   if (ex.month) return setTimeout(() => monthSummaryOpen(ex.month), 300);
+  if (ex.week) return setTimeout(() => monthSummaryOpen(ex.week, 'week'), 300);
+  if (act === 'backup' || ex.backup) return setTimeout(() => { closeModal(); go('settings'); backupNow(); }, 300);
 }
 async function setupChannels() {
   if (!isNative || !LN) return;
-  await safe(() => LN.registerActionTypes({ types: [{ id: 'fdPunchIn', actions: [{ id: 'punchIn', title: '▶ Punch In' }] }, { id: 'fdPunchOut', actions: [{ id: 'punchOut', title: '■ Punch Out' }] }] }));
+  await safe(() => LN.registerActionTypes({ types: [{ id: 'fdPunchIn', actions: [{ id: 'punchIn', title: '▶ Punch In' }] }, { id: 'fdPunchOut', actions: [{ id: 'punchOut', title: '■ Punch Out' }] }, { id: 'fdBackup', actions: [{ id: 'backup', title: '📤 Save backup now' }] }] }));
   await safe(() => LN.createChannel({ id: 'classes', name: 'Class reminders', importance: 5, vibration: true, visibility: 1 }));
   await safe(() => LN.createChannel({ id: 'timer', name: 'Office timer', importance: 3, vibration: false, visibility: 1 }));
 }
-async function scheduleAll() { await scheduleClassNotifications(); await schedulePunchNotifications(); await scheduleReminderNotifications(); await scheduleDutyNotifications(); await scheduleNightSummary(); await scheduleMonthSummary(); }
+async function scheduleAll() { await scheduleClassNotifications(); await schedulePunchNotifications(); await scheduleReminderNotifications(); await scheduleDutyNotifications(); await scheduleNightSummary(); await scheduleMonthSummary(); await scheduleWeekSummary(); await scheduleBackupNudge(); }
 
 // ---------------- "Upload routine" placeholder with blurred background ----------------
 function needRoutine(part) {
@@ -2966,6 +3050,11 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 35, ver: '1.1.32', date: '19 Dec 2026', items: [
+    '🪪 Employee ID: add it in Settings → Profile. It shows on Today under your name and on PDFs.',
+    '🔄 Exam duty swap: on My duties tap 🔄 Swap, type who takes it and, if you take one of their duties, pick it. Reminders follow the swap; Undo any time.',
+    '🗓 Week summary: the morning after each week ends you get hours in office, required and surplus / deficit (Settings → Notifications).',
+    '💾 Backup reminder: every 30 days a notification asks you to save the backup to Drive or WhatsApp, with a Save button. Settings → Backup shows when you last did it.'] },
   { id: 34, ver: '1.1.31', date: '19 Dec 2026', items: [
     '🎯 "Your time" is now "Your target" — the office hours you gave in Settings → Schedule. Tap (i) to see how it differs from the office rule (6h per working day).',
     '⭐ Chief Invigilator (CI) is highlighted in its own colour on every exam duty.',
@@ -3197,6 +3286,8 @@ document.addEventListener('click', async e => {
   const a = el.dataset.act;
   switch (a) {
     case 'tutorials': return tutorialMenu();
+    case 'dutySwap': return dutySwap(el.dataset.id);
+    case 'dutyUnswap': return dutyUnswap(el.dataset.id);
     case 'repFold': { const F = st().repFold || (st().repFold = {}); F[el.dataset.k] = !F[el.dataset.k]; save(); return renderReport(); }
     case 'setReorder': { setReorder = !setReorder; const y = scrollY; renderSettings(); return window.scrollTo(0, y); }
     case 'setReset': { delete st().setLayout; save(); const y = scrollY; renderSettings(); return window.scrollTo(0, y); }
@@ -3425,7 +3516,7 @@ async function boot() {
     autoBackup(false); syncNative();
     if (AppP) {
       AppP.addListener('appStateChange', async s => {
-        if (!s.isActive) { scheduleMonthSummary(); return; }
+        if (!s.isActive) { scheduleMonthSummary(); scheduleWeekSummary(); return; }
         render(); scheduleAll(); autoBackup(false); autoCheckUpdate(false); syncNative();
         if (waitingInstallPerm && NT) { const c = await safe(() => NT.canInstall()); if (c && c.allowed) { waitingInstallPerm = false; doUpdate(); } }
       });
