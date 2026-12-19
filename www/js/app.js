@@ -809,12 +809,11 @@ function tick(full) {
     const bc = $('#balCard'); if (bc) bc.innerHTML = balanceCardInner();
     const ps = st().progressShow;
     const shownK = effKind(st().balKind || 'auto');
-    if ($('#progs')) $('#progs').innerHTML =
-      (ps.today && shownK !== 'today' ? progressHTML('Today', `need by ${{ today: 'Today', week: 'Week', seg: segLabel(), month: payLabel() }[hk] || ''} average`, creditMin(k), tgt) : '') +
-      (ps.week && shownK !== 'week' ? progressHTML('This week', rangeLabel(wk), sw.credit, sw.target, { toDate: sw.targetToDate, plan: aheadPlan(wk) }) : '') +
-      (ps.seg && hasBlocks() && shownK !== 'seg' ? progressHTML(segLabel(), rangeLabel(sg), ssg.credit, ssg.target, { toDate: ssg.targetToDate, plan: aheadPlan(sg) }) : '') +
-      (ps.month && shownK !== 'month' ? progressHTML('This month', rangeLabel(cy), sc.credit, sc.target, { toDate: sc.targetToDate, plan: aheadPlan(cy), extra: `${sc.counts.work} working days` }) : '') ||
-      '<div class="empty">Tap a period above to compare it here</div>';
+    if ($('#progs')) {
+      const D = { today: [creditMin(k), tgt, null], week: [sw.credit, sw.target, sw.targetToDate], seg: [ssg.credit, ssg.target, ssg.targetToDate], month: [sc.credit, sc.target, sc.targetToDate] };
+      $('#progs').innerHTML = `<table class="psum"><thead><tr><th></th><th>Done</th><th>Ahead / behind</th><th>Left</th></tr></thead><tbody>${kindChips().map(([q, l]) => { const [dn, nd, td] = D[q] || [0, 0, null], lf = nd - dn, ah = td == null ? null : dn - td;
+        return `<tr class="${q === shownK ? 'on' : ''}" data-act="balKind" data-v="${q}"><td>${esc(l)}</td><td><b>${hm(dn)}</b></td><td>${ah == null ? '<span class="muted">—</span>' : `<span style="color:var(${ah >= 0 ? '--ok' : '--bad'})">${ah >= 0 ? '+' : '−'}${hm(Math.abs(ah))}</span>`}</td><td>${lf > 0 ? `<span style="color:var(--warn)">${hm(lf)}</span>` : '✅'}</td></tr>`; }).join('')}</tbody></table>`;
+    }
   }
 }
 setInterval(() => tick(false), 1000);
@@ -2510,8 +2509,8 @@ function balanceCardInner() {
     ${(() => { const tDone = !(S.active && dkey(new Date(S.active.in)) === tk) && recOf(tk).out, past = sum.days.filter(d => (d.key < tk || (d.key === tk && tDone)) && d.target > 0); if (!past.length) return ''; const avg = past.reduce((a, d) => a + d.credit, 0) / past.length, per = dailyMin(), dv = avg - per;
       return `<div class="stat" style="margin-bottom:8px;display:flex;justify-content:space-between;align-items:center"><div><div class="k">Your average per day (${past.length} day${past.length === 1 ? '' : 's'})</div><div class="v ${dv >= 0 ? 'plus' : 'minus'}">${hm(avg)}</div><div class="k" style="color:var(${dv >= 0 ? '--ok' : '--warn'})">${dv >= 0 ? '+' : '−'}${hm(Math.abs(dv))}/day vs office ${hm(per)}</div></div><div style="text-align:right"><div class="k">Needed per day · ${{ today: 'today', week: 'this week', seg: `${segLabel()} avg`, month: st().payMode === 'days' ? 'this pay period' : 'this month' }[kind]}</div><div class="v">${kind === 'today' ? hm(targetMin(tk)) : pl.days ? hm(pl.avg) : needAll > 0 ? '—' : '0h 00m'}</div><div class="k">${kind === 'today' ? 'office day' : pl.days ? `for ${pl.days} working day${pl.days === 1 ? '' : 's'} left` : needAll > 0 ? 'no working day left' : 'complete ✓'}</div></div></div>`; })()}
     <div class="muted small">${kind === 'today' && !targetMin(tk) ? `No office today (${TYPE_LABEL[dayType(tk)]}).` : needAll > 0 ? '' : `✅ ${kind === 'today' ? 'Today' : kind === 'week' ? 'Week' : kind === 'seg' ? segLabel() + ' block' : payLabel()} complete (+${hm(sum.credit - sum.target)}).`}</div>
-    <button class="linkbtn" data-act="allProg" style="margin-top:8px">${st().allProg ? 'Hide all periods ▴' : 'Show all periods (Today · Week · 10 days · Month) ▾'}</button>
-    ${st().allProg ? `<div class="nu-body"><div class="muted small" style="margin-bottom:6px">${anyCounted() ? 'Counting ' + [st().countWeekend && 'weekend', st().countLeave && 'leave', st().countHoliday && 'holiday'].filter(Boolean).join(' + ') + ' as 6h' : 'Working days only'} ${ib('progress')}</div><div class="chips">${kindChips().filter(([k2]) => k2 !== kind).map(([k2, l]) => `<button class="chip sm ${st().progressShow[k2] ? 'on' : ''}" data-act="togProg" data-p="${k2}">${l}</button>`).join('')}</div><div id="progs"></div></div>` : ''}`;
+    <button class="linkbtn" data-act="allProg" style="margin-top:8px">${st().allProg ? 'Hide all periods ▴' : 'Compare all periods ▾'}</button>
+    ${st().allProg ? `<div class="nu-body"><div id="progs"></div><div class="muted small" style="margin-top:6px">${anyCounted() ? 'Counting ' + [st().countWeekend && 'weekend', st().countLeave && 'leave', st().countHoliday && 'holiday'].filter(Boolean).join(' + ') + ' as 6h' : 'Working days only'} · tap a row to show it above ${ib('progress')}</div></div>` : ''}`;
 }
 let homeOpen = { today: false };
 function nextUpCard(now, todays, nextIdx, nx, k) {
@@ -3210,6 +3209,8 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 55, ver: '1.1.53', date: '19 Dec 2026', items: [
+    '⚖️ Balance till today: "Compare all periods" is now one small table — Today, Week, 10 days and Month always shown, one line each (Done · Ahead / behind · Left). The period shown on top is highlighted; tap any row to show it on top. No more buttons to tick.'] },
   { id: 54, ver: '1.1.52', date: '19 Dec 2026', items: [
     '🐞 Show all periods: no more empty list. If only the period shown on top was ticked, the other periods are ticked for you.',
     '🧪 Full app check: fixed small problems on every screen —',
@@ -3434,7 +3435,7 @@ function showWhatsNew(force, all) {
 const HELP = {
   punch: ['Punch In / Out', 'Tap <b>Punch In</b> when you reach the office and <b>Punch Out</b> when you leave. Time is counted from punch in to punch out — closing or killing the app does not stop it.<br><br>One in/out per day. After punch out the big button becomes a small <b>↻ Punch Out</b> beside the time. Tapping it asks first and replaces the out time; the history (1st, 2nd… last) is kept and the <b>last</b> one counts.<br><br><b>✎ Edit</b> changes the in/out time (asks for confirmation). <b>🎯</b> changes today\'s target only.'],
   status: ['Day status', 'Choose what today is: Working, Casual Leave, Medical Leave, Holiday or Weekend, then tap <b>Submit</b>.<br><br>On leave / holiday / weekend no punch is needed and the day has no target. If you still go to the office, tap <b>Present / office today anyway</b> to punch.<br><br>If <b>Count all days</b> is on, these days are counted as a full day (e.g. 6h).'],
-  progress: ['Progress', 'Shows how many hours are done vs required for today, this week, the current 10-day block (26–05, 06–15, 16–25) and this month (26 → 25).<br><br>Use the buttons to choose which bars to show. Orange = hours still needed, green = extra.'],
+  progress: ['Progress', 'Shows how many hours are done vs required for today, this week, the current 10-day block (26–05, 06–15, 16–25) and this month (26 → 25).<br><br><b>Done</b> = hours so far · <b>Ahead / behind</b> = compared with what was needed up to today · <b>Left</b> = still needed to finish the period. The highlighted row is the one shown above; tap any row to show it.'],
   todayClasses: ['Today\'s tasks', 'Everything for today in one place: your classes (room, section, time, course — running class is green, finished ones are faded), exam duties and reminders.<br><br>📞 CR / ACR calls that section\'s class representative. Tomorrow and later things are in <b>Upcoming</b>.'],
   reminders: ['Reminders', 'Add things like a meeting, class test or presentation with date & time. You get a notification <b>1 day before</b> and <b>5 minutes before</b>. Tap ✓ to mark done, tap the title to edit.'],
   note: ['Note', 'An optional note for today (saved automatically). Shown in Days and Report.'],
@@ -3529,7 +3530,7 @@ document.addEventListener('click', async e => {
     case 'whatsNew': return showWhatsNew(true);
     case 'upToggle': upOpen = !upOpen; return renderHome();
     case 'homeOpen': homeOpen[el.dataset.v] = !homeOpen[el.dataset.v]; return renderHome();
-    case 'allProg': st().allProg = !st().allProg; if (st().allProg) { const sh = effKind(st().balKind || 'auto'), ps = st().progressShow = st().progressShow || {}; if (!kindChips().some(([q]) => q !== sh && ps[q])) kindChips().forEach(([q]) => { if (q !== sh && q !== 'today') ps[q] = true; }); } save(); { const b = $('#balCard'); if (b) b.innerHTML = balanceCardInner(); } tick._p = 0; return tick(true);
+    case 'allProg': st().allProg = !st().allProg; save(); { const b = $('#balCard'); if (b) b.innerHTML = balanceCardInner(); } tick._p = 0; return tick(true);
     case 'homeView': setTimeout(() => animEnter(el.dataset.v === 'next' ? 'r' : 'l'), 0); homeView = el.dataset.v; window.scrollTo(0, 0); return renderHome();
     case 'toggleEdit': editMode[el.dataset.k] = !editMode[el.dataset.k]; return render();
     case 'editDuty': return dutyForm(el.dataset.id);
