@@ -3218,7 +3218,7 @@ async function permissionsScreen(first) {
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
   { id: 52, ver: '1.1.49', date: '19 Dec 2026', items: [
-    '⚖️ "Hours" is now "Hours balance till today", and it opens on whichever needs more hours — 10 days block or month (⚡). Tap any other tab to choose yourself.'] },
+    '⚖️ "Hours" is now "Balance till today", and it opens on whichever needs more hours — 10 days block or month (⚡). Tap any other tab to choose yourself.'] },
   { id: 51, ver: '1.1.48', date: '19 Dec 2026', items: [
     '📝 Exam duty: the Chief Invigilator line no longer sits in a big pink box — just the ⭐ CI tag and the pink name.'] },
   { id: 50, ver: '1.1.47', date: '19 Dec 2026', items: [
