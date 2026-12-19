@@ -581,6 +581,7 @@ function czPeek(id, c) {
     'settings:tutorial': s.showHelp !== false ? '? Help button on' : '? Help button off',
     'settings:leave-per-year': `CL ${s.leaveCL} · ML ${s.leaveML} · year starts ${leaveY}`,
     'settings:holiday-list': `${S.holidays.length} saved`,
+    'settings:features': `Classes ${s.classesOn === false ? 'off' : 'on'} · Exam duty ${s.invigOn ? 'on' : 'off'}`,
     'settings:notifications': `Class ${s.notifyClass ? (s.notifyMins || []).join(' & ') + ' min before' : 'off'} · Punch ${s.notifyPunch ? 'on' : 'off'}`,
     'settings:backup-restore': s.autoBackup ? `Auto backup ${s.backupTime || '23:00'}` : 'Auto backup off',
     'history:holiday-list': `${S.holidays.length} saved`,
@@ -1488,7 +1489,7 @@ function periodSettingsHTML(s) {
 }
 // ---- Settings: groups, a short "what's inside" line on each card, and your own order ----
 const SET_GROUPS = [['top', '⭐ Most used'], ['phone', '📱 Phone, alerts & backup'], ['look', '🎨 Look & help'], ['more', '⚙️ More']];
-const SET_DEFAULT = { top: ['profile', 'job-settings', 'schedule-target', 'leave-per-year', 'leave-form', 'holiday-list', 'notifications'], phone: ['widget-shortcuts', 'permissions', 'backup-restore'], look: ['text-size', 'animations', 'tutorial'], more: ['features', 'manual-changes', 'share-this-app'] };
+const SET_DEFAULT = { top: ['profile', 'features', 'job-settings', 'schedule-target', 'leave-per-year', 'leave-form', 'holiday-list', 'notifications'], phone: ['widget-shortcuts', 'permissions', 'backup-restore'], look: ['text-size', 'animations', 'tutorial'], more: ['manual-changes', 'share-this-app'] };
 const SET_DESC = {
   'profile': 'Name, initial, designation, department, employee ID', 'job-settings': 'Office hours a day / week, weekend, pay month',
   'schedule-target': 'Your own office time for each weekday', 'leave-per-year': 'CL / ML quota and when the leave year starts', 'leave-form': 'NUBTK form, or upload your own Word form',
@@ -2456,8 +2457,8 @@ function facInfo(ini) {
   if (f) return { name: f.name, phone: (f.phones || [])[0] || f.phone || '', designation: f.designation || '' };
   return { name: '', phone: '' };
 }
-const ciChip = ini => facChip(ini).replace('<span class="pill"', '<span class="pill cichip"');
-const ciRow = list => `<div class="cirow"><span class="citag">⭐ CI</span>${list.map(ciChip).join('')}</div>`;
+const ciChip = ini => facChip(ini).replace(/^<span class="pill"([^>]*)>/, '<span class="pill cichip"$1><b class="cilbl">⭐ CI</b>');
+const ciRow = list => `<div class="cirow">${list.map(ciChip).join('')}</div>`;
 const facChip = ini => { const i = facInfo(ini); return `<span class="pill" style="margin:2px 4px 2px 0">${esc(ini)}${i.name ? ' · ' + esc(i.name) : ''}${i.phone ? ` <a data-act="dial" data-num="${esc(i.phone)}" style="text-decoration:none">📞</a>` : ''}</span>`; };
 const dutyDateLbl = d => { const x = pkey(d.date); return `${DOW[x.getDay()]}, ${pad(x.getDate())} ${MON[x.getMonth()]}`; };
 function myDuties() {
@@ -3209,6 +3210,9 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 56, ver: '1.1.54', date: '19 Dec 2026', items: [
+    '⭐ Exam duty: "CI" and the teacher\'s name are now in one tag, in a calm navy colour instead of pink/red.',
+    '⚙️ Settings: Features (Classes / Exam duty on or off) is now near the top, right under Profile, and shows whether each is on.'] },
   { id: 55, ver: '1.1.53', date: '19 Dec 2026', items: [
     '⚖️ Balance till today: "Compare all periods" is now one small table — Today, Week, 10 days and Month always shown, one line each (Done · Ahead / behind · Left). The period shown on top is highlighted; tap any row to show it on top. No more buttons to tick.'] },
   { id: 54, ver: '1.1.52', date: '19 Dec 2026', items: [
