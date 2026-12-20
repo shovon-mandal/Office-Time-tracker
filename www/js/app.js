@@ -2487,8 +2487,8 @@ function dutyCard(d, opts = {}) {
     <div class="room"><b>${esc(d.room)}</b><span>Room</span></div>
     <div class="info"><div class="l1">${slotTag(d)}${dutyDateLbl(d)} · ${esc(d.time || d.shiftDisplay || '')}</div>
       <div class="l2">Invigilator${d.ci ? ' <span class="citag">⭐ CI</span>' : ''}${d.shift && d.shift !== slotInfo(d).name ? ' · ' + esc(d.shift) : ''}${past ? ' · <b class="donetag">✅ Completed</b>' : ds === 'now' ? ' · <b style="color:var(--ok);white-space:nowrap">● Running now</b>' : opts.next ? ' · <b style="color:var(--ok);white-space:nowrap">Next duty</b>' : ''}${manFlag(d)}${d.clash && d.clash.length ? ` · <span style="color:var(--bad)">clash: ${esc(d.clash.join(', '))}</span>` : ''}</div>
-      ${(() => { const w = (d.with || []).filter(i => !(d.ciList || []).includes(i)); return w.length ? `<div class="small" style="margin-top:6px"><span class="muted">With:</span> ${w.map(facChip).join('')}</div>` : ''; })()}
-      ${!d.ci && d.ciList && d.ciList.length ? ciRow(d.ciList) : ''}
+      ${(() => { const w = [...new Set(d.with || [])]; return w.length ? `<div class="small" style="margin-top:6px"><span class="muted">With:</span> ${w.map(facChip).join('')}</div>` : ''; })()}
+      ${d.ciList && d.ciList.length ? ciRow(d.ciList) : ''}
       ${d.swapNote ? `<div class="small" style="margin-top:4px"><span class="swaptag">🔄 ${esc(d.swapNote)}</span> <button class="linkbtn" data-act="dutyUnswap" data-id="${d.id}">Undo swap</button></div>` : ''}
       ${d.id ? `<div class="acts">${editMode.duty ? `<button class="call" data-act="editDuty" data-id="${d.id}">✎ Edit</button>` : ''}${!past && opts.mine ? `<button class="call" data-act="dutySwap" data-id="${d.id}">🔄 Swap</button>` : ''}</div>` : ''}
     </div></div>`;
@@ -3249,6 +3249,8 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 67, ver: '1.1.65', date: '20 Dec 2026', items: [
+    '📝 My duties: "With" lists everyone in your room again, even if one of them is the CI, and the ⭐ CI row is always shown — also when you are the CI yourself.'] },
   { id: 66, ver: '1.1.64', date: '20 Dec 2026', items: [
     '📝 Exam duty → By date / Search: every teacher who has duty in a room is listed again, even if they are also the CI — and the ⭐ CI of the block is still shown in every room.',
     '📞 New "Need help" button at the top of Exam duty takes you straight to the Head and coordinators\' numbers at the bottom.'] },
