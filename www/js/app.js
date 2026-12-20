@@ -2494,10 +2494,10 @@ function dutyCard(d, opts = {}) {
     </div></div>`;
 }
 function slotCard(g, opts = {}) {
-  const ci = [...new Set(g.ciList || [])], facs = [...new Set(g.facs)].filter(f => !ci.includes(f));
+  const ci = [...new Set(g.ciList || [])], facs = [...new Set(g.facs)];
   const ed = f => editMode.duty ? (() => { const o = S.invig.duties.find(x => x.date === g.date && x.slot === g.slot && x.room === g.room && x.fac === f); return o ? `<button class="call" data-act="editDuty" data-id="${o.id}" style="padding:2px 6px">✎</button> ` : ''; })() : '';
   return `<div class="cls" style="border-left-color:${slotColor(g)}"><div class="room"><b>${esc(g.room)}</b><span>Room</span></div><div class="info">${opts.compact ? '' : `<div class="l1">${slotTag(g)}${dutyDateLbl(g)} · ${esc(g.time || g.shiftDisplay || '')}</div>`}
-    <div class="small" style="margin-top:4px">${facs.map(f => facChip(f) + ed(f)).join('')}</div>${ci.length ? ciRow(ci) + (editMode.duty ? ci.filter(f => g.facs.includes(f)).map(ed).join('') : '') : ''}</div></div>`;
+    <div class="small" style="margin-top:4px">${facs.map(f => facChip(f) + ed(f)).join('')}</div>${ci.length ? ciRow(ci) : ''}</div></div>`;
 }
 function balanceCardInner() {
   const now = new Date(), isAuto = (st().balKind || 'auto') === 'auto', kind = effKind(st().balKind || 'auto');
@@ -2654,7 +2654,7 @@ async function renderDuty() {
   const nf = Object.keys(S.invig.faculty || {}).length;
   view.innerHTML = `${BIG_CHECK}
   <div class="card">
-    <div class="row wrap" style="gap:6px;margin-bottom:8px"><button class="btn sm ${editMode.duty ? 'primary' : ''}" data-act="toggleEdit" data-k="duty">${editMode.duty ? '✓ Done editing' : '✏️ Edit manually'}</button>${editMode.duty ? '<button class="btn sm" data-act="addDuty">＋ Add duty</button>' : ''}</div>
+    <div class="row wrap" style="gap:6px;margin-bottom:8px"><button class="btn sm ${editMode.duty ? 'primary' : ''}" data-act="toggleEdit" data-k="duty">${editMode.duty ? '✓ Done editing' : '✏️ Edit manually'}</button><button class="btn sm" data-act="needHelp">📞 Need help</button>${editMode.duty ? '<button class="btn sm" data-act="addDuty">＋ Add duty</button>' : ''}</div>
     ${editMode.duty ? '<div class="banner" style="margin:0 0 8px;background:var(--primary-soft);color:var(--primary)">✏️ Edit mode: tap ✎ on any duty to change or delete it.</div>' : ''}
     <div class="seg" style="flex-wrap:wrap">${[['mine', `My duties (${mine.length})`], ['date', 'By date'], ['search', 'Search'], ['ci', '⭐ CI'], ['teachers', 'Teachers']].map(([k, l]) => `<button class="chip ${dutyView === k ? 'on' : ''}" data-act="dutyView" data-v="${k}">${l}</button>`).join('')}</div>
   </div>
@@ -2686,7 +2686,7 @@ const examContacts = () => { const a = autoExamContacts(), c = ((S.meta && S.met
   if (!(S.meta && S.meta.examContacts)) a.forEach((x, i) => { c[i] = x; }); return EXAM_ROLES.map((r, i) => ({ role: ((c[i] && c[i].role) || r).replace(/^exam coordinator$/i, 'Coordinator'), name: (c[i] && c[i].name) || '', phone: (c[i] && c[i].phone) || '', auto: !!(c[i] && c[i].auto) })); };
 function examContactsCard() {
   const c = examContacts(), any = c.some(x => x.name || x.phone);
-  return `<div class="card"><h3><span>📞 Need help? Call</span><button class="btn sm" data-act="examContacts">✎ Edit</button></h3>
+  return `<div class="card" id="helpCard"><h3><span>📞 Need help? Call</span><button class="btn sm" data-act="examContacts">✎ Edit</button></h3>
     ${any ? c.filter(x => x.name || x.phone).map(x => `<div class="li"><div class="avatar">${esc(((x.name.match(/\(([A-Z]{1,6})\)$/) || [])[1]) || (x.name || x.role).replace(/[^A-Za-z\s]/g, '').split(/\s+/).filter(Boolean).map(w => w[0]).join('').slice(0, 3).toUpperCase())}</div><div class="grow"><b>${esc(x.name || '—')}</b><span>${esc(x.role)}${x.phone ? ' · ' + esc(x.phone) : ''}</span></div>${x.phone ? `<button class="call cr" data-act="dial" data-num="${esc(x.phone)}">📞 Call</button>` : ''}</div>`).join('')
       + (c.some(x => x.auto) ? '<div class="muted small" style="margin-top:6px">Taken from the teacher list</div>' : '')
       : '<div class="empty" style="padding:8px">The Head / coordinators were not found in the teacher list. Upload the teacher list, or tap ✎ Edit to add them.</div>'}</div>`;
@@ -3249,6 +3249,9 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 66, ver: '1.1.64', date: '20 Dec 2026', items: [
+    '📝 Exam duty → By date / Search: every teacher who has duty in a room is listed again, even if they are also the CI — and the ⭐ CI of the block is still shown in every room.',
+    '📞 New "Need help" button at the top of Exam duty takes you straight to the Head and coordinators\' numbers at the bottom.'] },
   { id: 65, ver: '1.1.63', date: '20 Dec 2026', items: [
     '📞 Need help? Call: shows "Coordinator" (not "Exam coordinator") — the first two coordinators in the teacher list.'] },
   { id: 64, ver: '1.1.62', date: '20 Dec 2026', items: [
@@ -3686,6 +3689,7 @@ document.addEventListener('click', async e => {
     case 'calRemove': return calRemove();
     case 'dial': return dial(el.dataset.num);
     case 'examContacts': return examContactsModal();
+    case 'needHelp': { const h = $('#helpCard'); if (h) { h.classList.remove('closed'); h.scrollIntoView({ behavior: 'smooth', block: 'start' }); } return; }
     case 'saveCRs': return saveContacts(myCRs().map(contactForCR), 'CR/ACR');
     case 'selMode': { const k = el.dataset.kind; selMode[k] = !selMode[k]; selected[k].clear(); return renderClasses(); }
     case 'selAll': { const k = el.dataset.kind; const ids = k === 'cr' ? visible.cr : visible.fac; if (selected[k].size === ids.length) selected[k].clear(); else ids.forEach(i => selected[k].add(i)); return renderClasses(); }
