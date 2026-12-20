@@ -72,7 +72,7 @@ const DEFAULTS = {
   settings: {
     name: '', initial: '', weekend: [1], weeklyHours: 36, cycleStart: 26, cycleEnd: 25, showManFlag: true, showHelp: true, autoUpdate: true, fontSize: 'n', cz: {}, hintOpen: false, animations: true, animStyle: 'tab', animSpeed: 'normal', swipeTabs: true, scrollReveal: true, splash: true, timerNotif: true, payMode: 'month', payDays: 15, payAnchor: '', segMode: 'default', segEvery: 10, segStarts: [],
     weekStartMode: 'auto', weekStart: 2, schedule: DEFAULT_SCHEDULE, theme: 'auto', countAll: false, countWeekend: false, countLeave: false, countHoliday: false, leaveCL: 15, leaveML: 10, leaveStart: '12-26',
-    notifyClass: true, notifyMins: [5, 2], notifyPunch: true, remMins: 5, invigOn: true, invigNotify: true, classesOn: true, showPct: false, balKind: 'auto', targetFromSchedule: false, needHint: true, hintKind: 'seg', nightSummary: true, nightTime: '21:00', monthSummary: true, dayTargets: {}, progressShow: { today: true, week: true, seg: true, month: true }, contactGroup: 'NUBTK', semester: '', semesterEnd: '',
+    notifyClass: true, notifyMins: [5, 2], classEndOn: true, classEndMins: [3], dutyEndOn: true, dutyEndMins: [10, 5, 1], notifyPunch: true, remMins: 5, invigOn: true, invigNotify: true, classesOn: true, showPct: false, balKind: 'auto', targetFromSchedule: false, needHint: true, hintKind: 'seg', nightSummary: true, nightTime: '21:00', monthSummary: true, dayTargets: {}, progressShow: { today: true, week: true, seg: true, month: true }, contactGroup: 'NUBTK', semester: '', semesterEnd: '',
     autoBackup: true, backupTime: '23:00',
   },
   days: {},          // 'YYYY-MM-DD' -> { status, reason, note, in, out, outs:[{at,type,when}], ins:[...] }
@@ -582,7 +582,7 @@ function czPeek(id, c) {
     'settings:leave-per-year': `CL ${s.leaveCL} · ML ${s.leaveML} · year starts ${leaveY}`,
     'settings:holiday-list': `${S.holidays.length} saved`,
     'settings:features': `Classes ${s.classesOn === false ? 'off' : 'on'} · Exam duty ${s.invigOn ? 'on' : 'off'}`,
-    'settings:notifications': `Class ${s.notifyClass ? (s.notifyMins || []).join(' & ') + ' min before' : 'off'} · Punch ${s.notifyPunch ? 'on' : 'off'}`,
+    'settings:notifications': `Class ${s.notifyClass ? (s.notifyMins || []).join(' & ') + ' min before' : 'off'} · Ends: exam ${s.dutyEndOn !== false ? (s.dutyEndMins || [10, 5, 1]).join('/') + ' min' : 'off'}, class ${s.classEndOn !== false ? (s.classEndMins || [3]).join('/') + ' min' : 'off'}`,
     'settings:backup-restore': s.autoBackup ? `Auto backup ${s.backupTime || '23:00'}` : 'Auto backup off',
     'history:holiday-list': `${S.holidays.length} saved`,
   }[key];
@@ -1493,7 +1493,7 @@ const SET_DEFAULT = { top: ['profile', 'features', 'job-settings', 'schedule-tar
 const SET_DESC = {
   'profile': 'Name, initial, designation, department, employee ID', 'job-settings': 'Office hours a day / week, weekend, pay month',
   'schedule-target': 'Your own office time for each weekday', 'leave-per-year': 'CL / ML quota and when the leave year starts', 'leave-form': 'NUBTK form, or upload your own Word form',
-  'holiday-list': 'Add holidays one by one or paste many', 'notifications': 'Class, punch, night and month-end reminders',
+  'holiday-list': 'Add holidays one by one or paste many', 'notifications': 'Class, exam / class end, punch, night and month-end reminders',
   'widget-shortcuts': 'Home-screen widget, timer in the notification bar', 'permissions': 'Notifications, exact alarm, battery saver',
   'backup-restore': 'Auto backup, save to file, restore on a new phone', 'text-size': 'Make all text smaller or bigger',
   'animations': 'Page animations on / off and their style', 'tutorial': 'Step-by-step tours and the ? help button',
@@ -1656,6 +1656,11 @@ function renderSettings() {
     <div class="switch"><span><b>🗓 Week summary</b><br><span class="muted small">The morning after each week ends (9 AM): hours in office, required and surplus / deficit for that week.</span></span><input type="checkbox" id="sWeekSum" ${s.weekSummary !== false ? 'checked' : ''}></div>
     <div class="switch"><span><b>Class reminders</b> ${ib('classNotif')}<br><span class="muted small">Room → Section → Time → Course</span></span><input type="checkbox" id="sNC" ${s.notifyClass ? 'checked' : ''}></div>
     <label class="lbl">Minutes before class (comma separated)</label><input id="sNM" value="${s.notifyMins.join(', ')}">
+    <div class="lbl" style="margin-top:12px">⏰ Before it ends</div>
+    <div class="switch"><span><b>Exam duty ends</b><br><span class="muted small">Notification before your exam duty ends</span></span><input type="checkbox" id="sDE" ${s.dutyEndOn !== false ? 'checked' : ''}></div>
+    ${s.dutyEndOn !== false ? `<label class="lbl">Minutes before exam ends (comma separated — add or remove)</label><input id="sDEM" inputmode="numeric" value="${(s.dutyEndMins || [10, 5, 1]).join(', ')}">` : ''}
+    <div class="switch"><span><b>Class ends</b><br><span class="muted small">Notification before each class ends</span></span><input type="checkbox" id="sCE" ${s.classEndOn !== false ? 'checked' : ''}></div>
+    ${s.classEndOn !== false ? `<label class="lbl">Minutes before class ends (comma separated — add or remove)</label><input id="sCEM" inputmode="numeric" value="${(s.classEndMins || [3]).join(', ')}">` : ''}
     <div class="switch"><span><b>Punch reminders</b><br><span class="muted small">Punch-in reminder at office start + target complete alert</span></span><input type="checkbox" id="sNP" ${s.notifyPunch ? 'checked' : ''}></div>
     <div class="grid2"><button class="btn sm" data-act="testNotif">Test notification</button><button class="btn sm" data-act="perms">Permissions</button></div>
     <label class="lbl">Contacts group name</label><input id="sGroup" value="${esc(s.contactGroup)}">
@@ -1712,6 +1717,11 @@ function renderSettings() {
 
   bind('sNC', e => { s.notifyClass = e.target.checked; save(); scheduleClassNotifications(); });
   bind('sNM', e => { const v = e.target.value.split(/[,\s]+/).map(Number).filter(n => n > 0 && n < 180); s.notifyMins = v.length ? v : [5, 2]; save(); scheduleClassNotifications(); });
+  const minsOf = (v, def) => { const a = [...new Set(String(v).split(/[,\s]+/).map(Number).filter(n => n > 0 && n < 180))].sort((x, y) => y - x); return a.length ? a : def; };
+  bind('sDE', e => { s.dutyEndOn = e.target.checked; save(); scheduleDutyNotifications(); renderSettings(); });
+  bind('sDEM', e => { s.dutyEndMins = minsOf(e.target.value, [10, 5, 1]); e.target.value = s.dutyEndMins.join(', '); save(); scheduleDutyNotifications(); toast('Saved'); });
+  bind('sCE', e => { s.classEndOn = e.target.checked; save(); scheduleClassNotifications(); renderSettings(); });
+  bind('sCEM', e => { s.classEndMins = minsOf(e.target.value, [3]); e.target.value = s.classEndMins.join(', '); save(); scheduleClassNotifications(); toast('Saved'); });
   bind('sNP', e => { s.notifyPunch = e.target.checked; save(); schedulePunchNotifications(); });
   bind('sGroup', e => { s.contactGroup = e.target.value.trim() || 'NUBTK'; save(); });
   bind('sInvig', e => { s.invigOn = e.target.checked; save(); render(); scheduleDutyNotifications(); toast(s.invigOn ? 'Exam Duty tab on' : 'Exam Duty tab off'); });
@@ -2704,12 +2714,16 @@ async function scheduleDutyNotifications() {
   if (!isNative || !LN) return;
   const perm = await safe(() => LN.checkPermissions()); if (!perm || perm.display !== 'granted') return;
   await cancelRange(N_DUTY_BASE, N_DUTY_BASE + 900);
-  if (!st().invigOn || !st().invigNotify || !S.invig) return;
+  if (!st().invigOn || (!st().invigNotify && st().dutyEndOn === false) || !S.invig) return;
   await loadInvigParser();
   const now = Date.now(), list = []; let id = N_DUTY_BASE;
   for (const d of myDuties()) {
     const day = pkey(d.date), start = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, d.start || 540).getTime();
-    if (start < now) continue;
+    if (st().dutyEndOn !== false && d.end) for (const m of (st().dutyEndMins || [10, 5, 1])) {
+      const at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, d.end - m).getTime();
+      if (at > now + 3000 && id < N_DUTY_BASE + 890) list.push({ id: id++, title: `⏰ Exam ends in ${m} min — Room ${d.room}`, body: `${d.time || ''} · ends ${m12(d.end)}`, schedule: { at: new Date(at), allowWhileIdle: true }, channelId: 'classes', smallIcon: 'ic_stat_notify' });
+    }
+    if (start < now || !st().invigNotify) continue;
     const eve = new Date(day.getFullYear(), day.getMonth(), day.getDate() - 1, 21, 0).getTime();
     const body = `${dutyDateLbl(d)} · ${d.time || ''} · ${d.ci ? 'Chief Invigilator' : 'Invigilator'}${d.with && d.with.length ? ' · with ' + d.with.join(', ') : ''}`;
     for (const [at, when] of [[eve, 'Tomorrow'], [start - 3600000, 'In 1 hour'], [start - 15 * 60000, 'In 15 minutes'], [start - 60000, 'Starts in 1 minute']]) {
@@ -3004,17 +3018,22 @@ async function cancelRange(lo, hi) {
 async function scheduleClassNotifications() {
   if (!(await notifReady())) return;
   await cancelRange(N_CLASS_BASE, N_CLASS_BASE + 5000);
-  if (!st().notifyClass || st().classesOn === false || !S.classes.length) return;
+  if ((!st().notifyClass && st().classEndOn === false) || st().classesOn === false || !S.classes.length) return;
   const now = Date.now(); const list = []; let id = N_CLASS_BASE;
   for (let i = 0; i < 14; i++) {
     const d = addDays(new Date(), i), k = dkey(d);
     if (dayType(k) !== 'work') continue;
     for (const c of classesOn(d)) {
-      for (const m of st().notifyMins) {
+      for (const m of (st().notifyClass ? st().notifyMins : [])) {
         const at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, c.start - m).getTime();
         if (at <= now + 5000) continue;
         const cr = crFor(c).map(p => `${p.role} ${p.phone}`).join(' · ');
         list.push({ id: id++, title: `🏫 Room ${c.room} · Sec ${c.section}`, body: `${m12(c.start)} · ${c.course} — starts in ${m} min${cr ? '\n' + cr : ''}`, schedule: { at: new Date(at), allowWhileIdle: true }, channelId: 'classes', smallIcon: 'ic_stat_notify' });
+      }
+      if (st().classEndOn !== false && c.end) for (const m of (st().classEndMins || [3])) {
+        const at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, c.end - m).getTime();
+        if (at <= now + 5000 || id >= N_CLASS_BASE + 4990) continue;
+        list.push({ id: id++, title: `⏰ Class ends in ${m} min — Room ${c.room}`, body: `Sec ${c.section} · ${c.course} · ends ${m12(c.end)}`, schedule: { at: new Date(at), allowWhileIdle: true }, channelId: 'classes', smallIcon: 'ic_stat_notify' });
       }
     }
   }
@@ -3249,6 +3268,8 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 68, ver: '1.1.66', date: '20 Dec 2026', items: [
+    '⏰ New: a notification before things end — exam duty 10, 5 and 1 min before it ends, class 3 min before it ends. Change the minutes, add more or turn them off in Settings → Notifications → Before it ends.'] },
   { id: 67, ver: '1.1.65', date: '20 Dec 2026', items: [
     '📝 My duties: "With" lists everyone in your room again, even if one of them is the CI, and the ⭐ CI row is always shown — also when you are the CI yourself.'] },
   { id: 66, ver: '1.1.64', date: '20 Dec 2026', items: [
