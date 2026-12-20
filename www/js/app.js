@@ -2663,9 +2663,27 @@ async function renderDuty() {
     <div class="banner" style="margin:8px 0 0;font-weight:600">📄 ${UPLOAD_NOTE}</div>
     <div class="grid2" style="margin-top:8px"><button class="btn sm" data-act="dutyUpload">📄 Upload new list</button><button class="btn sm" data-act="dutyFac">👥 Upload teacher list</button></div>
     ${S.invigCalIds.length ? `<button class="btn sm ghost" data-act="dutyCalRemove" style="margin-top:6px">Remove ${S.invigCalIds.length} duties from Calendar</button>` : ''}
-  </div>`;
+  </div>
+  ${examContactsCard()}`;
   { const ds = $('#dutyDateSel'); if (ds) ds.onchange = () => { dutyDate = ds.value; renderDuty(); }; }
   const q = $('#dutyQ'); if (q) q.oninput = () => { dutyQuery = q.value; const pos = q.selectionStart; renderDuty().then(() => { const n = $('#dutyQ'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }); };
+}
+// Exam office contacts (Head + 2 coordinators) at the bottom of Exam duty, so anyone can call if needed
+const EXAM_ROLES = ['Head', 'Exam coordinator', 'Exam coordinator'];
+const examContacts = () => { const c = (S.meta && S.meta.examContacts) || []; return EXAM_ROLES.map((r, i) => ({ role: (c[i] && c[i].role) || r, name: (c[i] && c[i].name) || '', phone: (c[i] && c[i].phone) || '' })); };
+function examContactsCard() {
+  const c = examContacts(), any = c.some(x => x.name || x.phone);
+  return `<div class="card"><h3><span>📞 Need help? Call</span><button class="btn sm" data-act="examContacts">✎ Edit</button></h3>
+    ${any ? c.filter(x => x.name || x.phone).map(x => `<div class="li"><div class="avatar">${esc((x.name || x.role).split(/\s+/).filter(Boolean).map(w => w[0]).join('').slice(0, 3).toUpperCase())}</div><div class="grow"><b>${esc(x.name || '—')}</b><span>${esc(x.role)}${x.phone ? ' · ' + esc(x.phone) : ''}</span></div>${x.phone ? `<button class="call cr" data-act="dial" data-num="${esc(x.phone)}">📞 Call</button>` : ''}</div>`).join('')
+      : '<div class="empty" style="padding:8px">Add the Head and the 2 exam coordinators with their phone numbers — tap ✎ Edit.</div>'}</div>`;
+}
+function examContactsModal() {
+  const c = examContacts();
+  openModal(`<h2>📞 Exam office contacts</h2><p class="muted small">Shown at the bottom of Exam duty so you can call quickly.</p>
+    ${c.map((x, i) => `<div style="margin-top:10px"><input id="ecR${i}" value="${esc(x.role)}" placeholder="Role" style="font-weight:700"><div class="grid2" style="margin-top:6px"><input id="ecN${i}" value="${esc(x.name)}" placeholder="Name"><input id="ecP${i}" type="tel" inputmode="tel" value="${esc(x.phone)}" placeholder="Phone"></div></div>`).join('')}
+    <div class="grid2" style="margin-top:14px"><button class="btn" id="ecNo">Cancel</button><button class="btn primary" id="ecOk">💾 Save</button></div>`);
+  $('#ecNo').onclick = closeModal;
+  $('#ecOk').onclick = () => { S.meta.examContacts = EXAM_ROLES.map((r, i) => ({ role: $('#ecR' + i).value.trim() || r, name: $('#ecN' + i).value.trim(), phone: $('#ecP' + i).value.replace(/[^\d+]/g, '') })); save(); closeModal(); renderDuty(); toast('Contacts saved'); };
 }
 const N_DUTY_BASE = 9000;
 async function scheduleDutyNotifications() {
@@ -3217,6 +3235,8 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 63, ver: '1.1.61', date: '20 Dec 2026', items: [
+    '📞 Exam duty: at the very bottom, "Need help? Call" shows the Head and the 2 exam coordinators with a Call button. Tap ✎ Edit to add or change names and numbers.'] },
   { id: 62, ver: '1.1.60', date: '20 Dec 2026', items: [
     '📝 Exam duty → By date and Search: every room box shows its CI inside the same box (⭐ CI | name), just like My duties.',
     '⭐ New CI tab in Exam duty: pick a day (‹ dropdown ›) and see who is Chief Invigilator in each time block, with room and 📞.'] },
@@ -3647,6 +3667,7 @@ document.addEventListener('click', async e => {
     case 'calAdd': return calAdd();
     case 'calRemove': return calRemove();
     case 'dial': return dial(el.dataset.num);
+    case 'examContacts': return examContactsModal();
     case 'saveCRs': return saveContacts(myCRs().map(contactForCR), 'CR/ACR');
     case 'selMode': { const k = el.dataset.kind; selMode[k] = !selMode[k]; selected[k].clear(); return renderClasses(); }
     case 'selAll': { const k = el.dataset.kind; const ids = k === 'cr' ? visible.cr : visible.fac; if (selected[k].size === ids.length) selected[k].clear(); else ids.forEach(i => selected[k].add(i)); return renderClasses(); }
