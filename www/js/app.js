@@ -2486,16 +2486,19 @@ function dutyCard(d, opts = {}) {
   return `<div class="cls ${past ? 'done' : ''} ${opts.next || ds === 'now' ? 'now' : ''}" style="border-left-color:${slotColor(d)}">
     <div class="room"><b>${esc(d.room)}</b><span>Room</span></div>
     <div class="info"><div class="l1">${slotTag(d)}${dutyDateLbl(d)} · ${esc(d.time || d.shiftDisplay || '')}</div>
-      <div class="l2">${d.ci ? '<span class="citag">⭐ Chief Invigilator</span>' : 'Invigilator'}${d.shift && d.shift !== slotInfo(d).name ? ' · ' + esc(d.shift) : ''}${past ? ' · <b class="donetag">✅ Completed</b>' : ds === 'now' ? ' · <b style="color:var(--ok);white-space:nowrap">● Running now</b>' : opts.next ? ' · <b style="color:var(--ok);white-space:nowrap">Next duty</b>' : ''}${manFlag(d)}${d.clash && d.clash.length ? ` · <span style="color:var(--bad)">clash: ${esc(d.clash.join(', '))}</span>` : ''}</div>
+      <div class="l2">Invigilator${d.ci ? ' <span class="citag">⭐ CI</span>' : ''}${d.shift && d.shift !== slotInfo(d).name ? ' · ' + esc(d.shift) : ''}${past ? ' · <b class="donetag">✅ Completed</b>' : ds === 'now' ? ' · <b style="color:var(--ok);white-space:nowrap">● Running now</b>' : opts.next ? ' · <b style="color:var(--ok);white-space:nowrap">Next duty</b>' : ''}${manFlag(d)}${d.clash && d.clash.length ? ` · <span style="color:var(--bad)">clash: ${esc(d.clash.join(', '))}</span>` : ''}</div>
       ${(() => { const w = (d.with || []).filter(i => !(d.ciList || []).includes(i)); return w.length ? `<div class="small" style="margin-top:6px"><span class="muted">With:</span> ${w.map(facChip).join('')}</div>` : ''; })()}
       ${!d.ci && d.ciList && d.ciList.length ? ciRow(d.ciList) : ''}
       ${d.swapNote ? `<div class="small" style="margin-top:4px"><span class="swaptag">🔄 ${esc(d.swapNote)}</span> <button class="linkbtn" data-act="dutyUnswap" data-id="${d.id}">Undo swap</button></div>` : ''}
       ${d.id ? `<div class="acts">${editMode.duty ? `<button class="call" data-act="editDuty" data-id="${d.id}">✎ Edit</button>` : ''}${!past && opts.mine ? `<button class="call" data-act="dutySwap" data-id="${d.id}">🔄 Swap</button>` : ''}</div>` : ''}
     </div></div>`;
 }
-function slotCard(g) {
-  return `<div class="cls" style="border-left-color:${slotColor(g)}"><div class="room"><b>${esc(g.room)}</b><span>Room</span></div><div class="info"><div class="l1">${slotTag(g)}${dutyDateLbl(g)} · ${esc(g.time || g.shiftDisplay || '')}</div>
-    <div class="small" style="margin-top:4px">${[...new Set(g.facs)].filter(f => !(g.ciList || []).includes(f)).map(f => facChip(f) + (editMode.duty ? (() => { const o = S.invig.duties.find(x => x.date === g.date && x.slot === g.slot && x.room === g.room && x.fac === f); return o ? `<button class="call" data-act="editDuty" data-id="${o.id}" style="padding:2px 6px">✎</button> ` : ''; })() : '')).join('')}</div>${g.ciList && g.ciList.length ? ciRow(g.ciList) : ''}${editMode.duty ? [...new Set(g.facs)].filter(f => (g.ciList || []).includes(f)).map(f => { const o = S.invig.duties.find(x => x.date === g.date && x.slot === g.slot && x.room === g.room && x.fac === f); return o ? `<button class="call" data-act="editDuty" data-id="${o.id}" style="padding:2px 6px;margin-top:4px">✎ ${esc(f)}</button> ` : ''; }).join('') : ''}</div></div>`;
+function slotCard(g, opts = {}) {
+  const ci = [...new Set(g.ciList || [])], facs = [...new Set(g.facs)];
+  const chip = f => (ci.includes(f) ? facChip(f).replace(/<\/span>$/, ' <b class="cimini">CI</b></span>') : facChip(f)) + (editMode.duty ? (() => { const o = S.invig.duties.find(x => x.date === g.date && x.slot === g.slot && x.room === g.room && x.fac === f); return o ? `<button class="call" data-act="editDuty" data-id="${o.id}" style="padding:2px 6px">✎</button> ` : ''; })() : '');
+  const ciElse = opts.blockCI ? [] : ci.filter(f => !facs.includes(f));
+  return `<div class="cls" style="border-left-color:${slotColor(g)}"><div class="room"><b>${esc(g.room)}</b><span>Room</span></div><div class="info"><div class="l1">${opts.blockCI ? '' : slotTag(g) + dutyDateLbl(g) + ' · ' + esc(g.time || g.shiftDisplay || '')}</div>
+    <div class="small" style="margin-top:4px">${facs.map(chip).join('')}</div>${ciElse.length ? ciRow(ciElse) : ''}</div></div>`;
 }
 function balanceCardInner() {
   const now = new Date(), isAuto = (st().balKind || 'auto') === 'auto', kind = effKind(st().balKind || 'auto');
@@ -2618,7 +2621,7 @@ async function renderDuty() {
     body = `<div class="row" style="gap:6px;margin-bottom:10px;align-items:center"><button class="btn sm" data-act="dutyDate" data-d="${di > 0 ? dates[di - 1].date : ''}" ${di > 0 ? '' : 'disabled'}>‹</button>
       <select id="dutyDateSel" class="stsel">${dates.map(d => `<option value="${d.date}" ${d.date === dutyDate ? 'selected' : ''}>${dutyDateLbl(d)}${d.date === t ? ' (today)' : d.date < t ? ' ✓' : ''}</option>`).join('')}</select>
       <button class="btn sm" data-act="dutyDate" data-d="${di >= 0 && di < dates.length - 1 ? dates[di + 1].date : ''}" ${di >= 0 && di < dates.length - 1 ? '' : 'disabled'}>›</button></div>`
-      + groups.map(G => `<div class="slothead" style="--sc:${slotColor(G.first)}">${slotTag(G.first)}<span>${esc(G.first.time || G.first.shiftDisplay || '')}</span><span class="muted small">${G.items.length} room${G.items.length === 1 ? '' : 's'}</span></div>` + G.items.map(slotCard).join('')).join('');
+      + groups.map(G => `<div class="slothead" style="--sc:${slotColor(G.first)}">${slotTag(G.first)}<span>${esc(G.first.time || G.first.shiftDisplay || '')}</span><span class="muted small">${G.items.length} room${G.items.length === 1 ? '' : 's'}</span></div>` + ((cl => cl.length ? `<div class="blockci">${cl.map(c => ciChip(c.fac).replace(/<\/span>$/, ` <span class="cirm">Room ${esc(c.room)}</span></span>`)).join('')}</div>` : '')((P.shiftCIs(sched)[G.first.date + '|' + G.first.slot] || []).filter((c, n, a) => a.findIndex(x => x.fac === c.fac) === n))) + G.items.map(x => slotCard(x, { blockCI: true })).join('')).join('');
   } else if (dutyView === 'search') {
     const q = dutyQuery.trim().toUpperCase().replace(/^ROOM\s*/, '');
     let res = '';
@@ -2626,7 +2629,7 @@ async function renderDuty() {
       const facs = P.allFaculty(sched).filter(i => i === q || (facInfo(i).name || '').toUpperCase().includes(q));
       const rooms = P.allRooms(sched).filter(r => String(r).toUpperCase() === q);
       res = facs.slice(0, 3).map(i => `<div class="daytitle">${esc(i)} ${esc(facInfo(i).name || '')}</div>` + P.facultyDuties(sched, i).sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start).map(d => dutyCard(d)).join('')).join('')
-        + rooms.map(r => `<div class="daytitle">Room ${esc(r)}</div>` + P.roomDuties(sched, r).sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start).map(slotCard).join('')).join('');
+        + rooms.map(r => `<div class="daytitle">Room ${esc(r)}</div>` + P.roomDuties(sched, r).sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start).map(x => slotCard(x)).join('')).join('');
       if (!res) res = '<div class="empty">Nothing found — type a teacher initial (e.g. AG) or a room number (e.g. 306)</div>';
     }
     body = `<input id="dutyQ" data-upper autocapitalize="characters" placeholder="Teacher initial, name or room (e.g. AG, 306)" value="${esc(dutyQuery)}"><div style="margin-top:8px">${res}</div>`;
@@ -3210,6 +3213,9 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 61, ver: '1.1.59', date: '20 Dec 2026', items: [
+    '📝 Exam duty → By date: every room lists all its teachers again, so the Chief Invigilator\'s own room shows them too, with a small CI mark. The CI of each time block is shown once, right under the block\'s time, with the room they sit in, instead of in every room.',
+    '📝 My duties: a CI duty shows the room as usual with a small ⭐ CI tag.'] },
   { id: 60, ver: '1.1.58', date: '19 Dec 2026', items: [
     '🔐 Holidays have the 🔐 emoji (office closed) on the calendar, Today and the day list.'] },
   { id: 59, ver: '1.1.57', date: '19 Dec 2026', items: [
