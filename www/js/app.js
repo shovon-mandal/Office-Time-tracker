@@ -2668,9 +2668,9 @@ async function renderDuty() {
   { const ds = $('#dutyDateSel'); if (ds) ds.onchange = () => { dutyDate = ds.value; renderDuty(); }; }
   const q = $('#dutyQ'); if (q) q.oninput = () => { dutyQuery = q.value; const pos = q.selectionStart; renderDuty().then(() => { const n = $('#dutyQ'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }); };
 }
-// Exam office contacts (Head + 2 coordinators) at the bottom of Exam duty, so anyone can call if needed
-const EXAM_ROLES = ['Head', 'Exam coordinator', 'Exam coordinator'];
-// Head and exam coordinators found in the uploaded teacher list (routine / invigilator PDF)
+// Contacts (Head + 2 coordinators) at the bottom of Exam duty, so anyone can call if needed
+const EXAM_ROLES = ['Head', 'Coordinator', 'Coordinator'];
+// Head and coordinators found in the uploaded teacher list (routine / invigilator PDF)
 function autoExamContacts() {
   const all = [], seen = new Set();
   ((S.routine && S.routine.faculty) || []).forEach(f => all.push({ ini: f.initial, name: f.name, des: f.designation || '', phone: f.phone || '' }));
@@ -2678,22 +2678,22 @@ function autoExamContacts() {
   const uniq = all.filter(f => { const k = f.ini || f.name; if (!k || seen.has(k)) return false; seen.add(k); return true; });
   const txt = f => `${f.des} ${f.name}`;
   const head = uniq.find(f => /\bhead\b|chairman|chairperson/i.test(txt(f)));
-  const co = uniq.filter(f => /co-?ordinator/i.test(txt(f)) && f !== head).sort((a, b) => /exam/i.test(txt(b)) - /exam/i.test(txt(a))).slice(0, 2);
+  const co = uniq.filter(f => /co-?ordinator/i.test(txt(f)) && f !== head).slice(0, 2);
   const pick = (f, r) => f ? { role: r, name: `${f.name || f.ini}${f.ini && f.name ? ' (' + f.ini + ')' : ''}`, phone: f.phone, auto: 1 } : null;
-  return [pick(head, 'Head'), pick(co[0], 'Exam coordinator'), pick(co[1], 'Exam coordinator')];
+  return [pick(head, 'Head'), pick(co[0], 'Coordinator'), pick(co[1], 'Coordinator')];
 }
 const examContacts = () => { const a = autoExamContacts(), c = ((S.meta && S.meta.examContacts) || []).map((x, i) => x && (x.name || x.phone) ? x : a[i]);
-  if (!(S.meta && S.meta.examContacts)) a.forEach((x, i) => { c[i] = x; }); return EXAM_ROLES.map((r, i) => ({ role: (c[i] && c[i].role) || r, name: (c[i] && c[i].name) || '', phone: (c[i] && c[i].phone) || '', auto: !!(c[i] && c[i].auto) })); };
+  if (!(S.meta && S.meta.examContacts)) a.forEach((x, i) => { c[i] = x; }); return EXAM_ROLES.map((r, i) => ({ role: ((c[i] && c[i].role) || r).replace(/^exam coordinator$/i, 'Coordinator'), name: (c[i] && c[i].name) || '', phone: (c[i] && c[i].phone) || '', auto: !!(c[i] && c[i].auto) })); };
 function examContactsCard() {
   const c = examContacts(), any = c.some(x => x.name || x.phone);
   return `<div class="card"><h3><span>📞 Need help? Call</span><button class="btn sm" data-act="examContacts">✎ Edit</button></h3>
     ${any ? c.filter(x => x.name || x.phone).map(x => `<div class="li"><div class="avatar">${esc(((x.name.match(/\(([A-Z]{1,6})\)$/) || [])[1]) || (x.name || x.role).replace(/[^A-Za-z\s]/g, '').split(/\s+/).filter(Boolean).map(w => w[0]).join('').slice(0, 3).toUpperCase())}</div><div class="grow"><b>${esc(x.name || '—')}</b><span>${esc(x.role)}${x.phone ? ' · ' + esc(x.phone) : ''}</span></div>${x.phone ? `<button class="call cr" data-act="dial" data-num="${esc(x.phone)}">📞 Call</button>` : ''}</div>`).join('')
       + (c.some(x => x.auto) ? '<div class="muted small" style="margin-top:6px">Taken from the teacher list</div>' : '')
-      : '<div class="empty" style="padding:8px">The Head / exam coordinators were not found in the teacher list. Upload the teacher list, or tap ✎ Edit to add them.</div>'}</div>`;
+      : '<div class="empty" style="padding:8px">The Head / coordinators were not found in the teacher list. Upload the teacher list, or tap ✎ Edit to add them.</div>'}</div>`;
 }
 function examContactsModal() {
   const c = examContacts();
-  openModal(`<h2>📞 Exam office contacts</h2><p class="muted small">Shown at the bottom of Exam duty so you can call quickly.</p>
+  openModal(`<h2>📞 Head & coordinators</h2><p class="muted small">Shown at the bottom of Exam duty so you can call quickly.</p>
     ${c.map((x, i) => `<div style="margin-top:10px"><input id="ecR${i}" value="${esc(x.role)}" placeholder="Role" style="font-weight:700"><div class="grid2" style="margin-top:6px"><input id="ecN${i}" value="${esc(x.name)}" placeholder="Name"><input id="ecP${i}" type="tel" inputmode="tel" value="${esc(x.phone)}" placeholder="Phone"></div></div>`).join('')}
     <div class="grid2" style="margin-top:14px"><button class="btn" id="ecNo">Cancel</button><button class="btn primary" id="ecOk">💾 Save</button></div>`);
   $('#ecNo').onclick = closeModal;
@@ -3249,10 +3249,12 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 65, ver: '1.1.63', date: '20 Dec 2026', items: [
+    '📞 Need help? Call: shows "Coordinator" (not "Exam coordinator") — the first two coordinators in the teacher list.'] },
   { id: 64, ver: '1.1.62', date: '20 Dec 2026', items: [
-    '📞 Need help? Call: the Head and the exam coordinators are now taken from the uploaded teacher list automatically (by their designation). You can still change them with ✎ Edit.'] },
+    '📞 Need help? Call: the Head and the coordinators are now taken from the uploaded teacher list automatically (by their designation). You can still change them with ✎ Edit.'] },
   { id: 63, ver: '1.1.61', date: '20 Dec 2026', items: [
-    '📞 Exam duty: at the very bottom, "Need help? Call" shows the Head and the 2 exam coordinators with a Call button. Tap ✎ Edit to add or change names and numbers.'] },
+    '📞 Exam duty: at the very bottom, "Need help? Call" shows the Head and the 2 coordinators with a Call button. Tap ✎ Edit to add or change names and numbers.'] },
   { id: 62, ver: '1.1.60', date: '20 Dec 2026', items: [
     '📝 Exam duty → By date and Search: every room box shows its CI inside the same box (⭐ CI | name), just like My duties.',
     '⭐ New CI tab in Exam duty: pick a day (‹ dropdown ›) and see who is Chief Invigilator in each time block, with room and 📞.'] },
