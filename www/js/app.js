@@ -2494,11 +2494,10 @@ function dutyCard(d, opts = {}) {
     </div></div>`;
 }
 function slotCard(g, opts = {}) {
-  const ci = [...new Set(g.ciList || [])], facs = [...new Set(g.facs)];
-  const chip = f => (ci.includes(f) ? facChip(f).replace(/<\/span>$/, ' <b class="cimini">CI</b></span>') : facChip(f)) + (editMode.duty ? (() => { const o = S.invig.duties.find(x => x.date === g.date && x.slot === g.slot && x.room === g.room && x.fac === f); return o ? `<button class="call" data-act="editDuty" data-id="${o.id}" style="padding:2px 6px">✎</button> ` : ''; })() : '');
-  const ciElse = opts.blockCI ? [] : ci.filter(f => !facs.includes(f));
-  return `<div class="cls" style="border-left-color:${slotColor(g)}"><div class="room"><b>${esc(g.room)}</b><span>Room</span></div><div class="info"><div class="l1">${opts.blockCI ? '' : slotTag(g) + dutyDateLbl(g) + ' · ' + esc(g.time || g.shiftDisplay || '')}</div>
-    <div class="small" style="margin-top:4px">${facs.map(chip).join('')}</div>${ciElse.length ? ciRow(ciElse) : ''}</div></div>`;
+  const ci = [...new Set(g.ciList || [])], facs = [...new Set(g.facs)].filter(f => !ci.includes(f));
+  const ed = f => editMode.duty ? (() => { const o = S.invig.duties.find(x => x.date === g.date && x.slot === g.slot && x.room === g.room && x.fac === f); return o ? `<button class="call" data-act="editDuty" data-id="${o.id}" style="padding:2px 6px">✎</button> ` : ''; })() : '';
+  return `<div class="cls" style="border-left-color:${slotColor(g)}"><div class="room"><b>${esc(g.room)}</b><span>Room</span></div><div class="info">${opts.compact ? '' : `<div class="l1">${slotTag(g)}${dutyDateLbl(g)} · ${esc(g.time || g.shiftDisplay || '')}</div>`}
+    <div class="small" style="margin-top:4px">${facs.map(f => facChip(f) + ed(f)).join('')}</div>${ci.length ? ciRow(ci) + (editMode.duty ? ci.filter(f => g.facs.includes(f)).map(ed).join('') : '') : ''}</div></div>`;
 }
 function balanceCardInner() {
   const now = new Date(), isAuto = (st().balKind || 'auto') === 'auto', kind = effKind(st().balKind || 'auto');
@@ -2613,15 +2612,17 @@ async function renderDuty() {
   const dates = P.allDates(sched);
   if (!dutyDate || !dates.find(d => d.date === dutyDate)) dutyDate = (dates.find(d => d.date >= t) || dates[dates.length - 1] || {}).date || '';
   let body = '';
+  const di = dates.findIndex(d => d.date === dutyDate);
+  const dateNav = () => `<div class="row" style="gap:6px;margin-bottom:10px;align-items:center"><button class="btn sm" data-act="dutyDate" data-d="${di > 0 ? dates[di - 1].date : ''}" ${di > 0 ? '' : 'disabled'}>‹</button>
+      <select id="dutyDateSel" class="stsel">${dates.map(d => `<option value="${d.date}" ${d.date === dutyDate ? 'selected' : ''}>${dutyDateLbl(d)}${d.date === t ? ' (today)' : d.date < t ? ' ✓' : ''}</option>`).join('')}</select>
+      <button class="btn sm" data-act="dutyDate" data-d="${di >= 0 && di < dates.length - 1 ? dates[di + 1].date : ''}" ${di >= 0 && di < dates.length - 1 ? '' : 'disabled'}>›</button></div>`;
   if (dutyView === 'mine') {
     body = !st().initial ? needRoutine('classes') : mine.length ? `<div class="row wrap" style="gap:6px;margin-bottom:8px"><button class="btn sm primary" data-act="dutyCal">📅 Add my ${mine.filter(d => dutyState(d) !== 'done').length} duties to Calendar</button><button class="btn sm" data-act="pdfMine" data-from="duty">📄 Download PDF</button></div>` + mine.map((d, i) => dutyCard(d, { next: i === nextIdx, mine: true })).join('') + (givenAway().length ? `<div class="daytitle">🔄 Given away (${givenAway().length})</div>` + givenAway().map(d => `<div class="li"><div class="grow"><b>${slotTag(d)}${dutyDateLbl(d)} · ${esc(d.time || '')}</b><span>Room ${esc(d.room)} · ${esc(d.swapNote || '')}</span></div><button class="btn sm" data-act="dutyUnswap" data-id="${d.id}">Undo</button></div>`).join('') : '') : `<div class="empty">No duties for ${esc(st().initial)} in this list 🎉</div>`;
   } else if (dutyView === 'date') {
-    const di = dates.findIndex(d => d.date === dutyDate), list = P.dateDuties(sched, dutyDate).sort((a, b) => a.start - b.start || String(a.room).localeCompare(String(b.room), undefined, { numeric: true }));
+    const list = P.dateDuties(sched, dutyDate).sort((a, b) => a.start - b.start || String(a.room).localeCompare(String(b.room), undefined, { numeric: true }));
     const groups = []; list.forEach(g => { const k = slotKeyOf(g), last = groups[groups.length - 1]; if (last && last.k === k) last.items.push(g); else groups.push({ k, first: g, items: [g] }); });
-    body = `<div class="row" style="gap:6px;margin-bottom:10px;align-items:center"><button class="btn sm" data-act="dutyDate" data-d="${di > 0 ? dates[di - 1].date : ''}" ${di > 0 ? '' : 'disabled'}>‹</button>
-      <select id="dutyDateSel" class="stsel">${dates.map(d => `<option value="${d.date}" ${d.date === dutyDate ? 'selected' : ''}>${dutyDateLbl(d)}${d.date === t ? ' (today)' : d.date < t ? ' ✓' : ''}</option>`).join('')}</select>
-      <button class="btn sm" data-act="dutyDate" data-d="${di >= 0 && di < dates.length - 1 ? dates[di + 1].date : ''}" ${di >= 0 && di < dates.length - 1 ? '' : 'disabled'}>›</button></div>`
-      + groups.map(G => `<div class="slothead" style="--sc:${slotColor(G.first)}">${slotTag(G.first)}<span>${esc(G.first.time || G.first.shiftDisplay || '')}</span><span class="muted small">${G.items.length} room${G.items.length === 1 ? '' : 's'}</span></div>` + ((cl => cl.length ? `<div class="blockci">${cl.map(c => ciChip(c.fac).replace(/<\/span>$/, ` <span class="cirm">Room ${esc(c.room)}</span></span>`)).join('')}</div>` : '')((P.shiftCIs(sched)[G.first.date + '|' + G.first.slot] || []).filter((c, n, a) => a.findIndex(x => x.fac === c.fac) === n))) + G.items.map(x => slotCard(x, { blockCI: true })).join('')).join('');
+    body = dateNav()
+      + groups.map(G => `<div class="slothead" style="--sc:${slotColor(G.first)}">${slotTag(G.first)}<span>${esc(G.first.time || G.first.shiftDisplay || '')}</span><span class="muted small">${G.items.length} room${G.items.length === 1 ? '' : 's'}</span></div>` + G.items.map(x => slotCard(x, { compact: true })).join('')).join('');
   } else if (dutyView === 'search') {
     const q = dutyQuery.trim().toUpperCase().replace(/^ROOM\s*/, '');
     let res = '';
@@ -2645,14 +2646,17 @@ async function renderDuty() {
         ${cnt[f.ini] ? `<button class="call" data-act="dutyOf" data-i="${esc(f.ini)}">${cnt[f.ini]} dut${cnt[f.ini] === 1 ? 'y' : 'ies'}</button>` : '<span class="muted small">—</span>'}${f.phone ? `<button class="call cr" data-act="dial" data-num="${esc(f.phone)}">📞</button>` : ''}</div>`).join('') || '<div class="empty">No teachers found</div>'}
       <button class="btn sm" data-act="dutyFac" style="margin-top:8px">👥 Upload teacher list</button>`;
   } else if (dutyView === 'ci') {
-    body = P.ciRoster(sched).filter(d => d.date >= t).sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start).map(d => `<div class="li"><div class="avatar">${esc(d.fac)}</div><div class="grow"><b>${dutyDateLbl(d)} · ${esc(d.time || '')}</b><span>Room ${esc(d.room)} · ${esc(facInfo(d.fac).name || d.fac)}</span></div>${facInfo(d.fac).phone ? `<button class="call cr" data-act="dial" data-num="${esc(facInfo(d.fac).phone)}">📞</button>` : ''}</div>`).join('') || '<div class="empty">No upcoming chief invigilators</div>';
+    const rows = P.ciRoster(sched).filter(d => d.date === dutyDate).sort((a, b) => a.start - b.start || String(a.room).localeCompare(String(b.room), undefined, { numeric: true }));
+    const groups = []; rows.forEach(d => { const k = slotKeyOf(d), last = groups[groups.length - 1]; if (last && last.k === k) last.items.push(d); else groups.push({ k, first: d, items: [d] }); });
+    body = dateNav() + (groups.map(G => `<div class="slothead" style="--sc:${slotColor(G.first)}">${slotTag(G.first)}<span>${esc(G.first.time || G.first.shiftDisplay || '')}</span><span class="muted small">${G.items.length} CI</span></div>`
+      + G.items.map(d => `<div class="li"><div class="avatar" style="background:var(--ci);color:var(--ci-on)">${esc(d.fac)}</div><div class="grow"><b>⭐ CI · ${esc(facInfo(d.fac).name || d.fac)}${d.fac === st().initial ? ' <span class="cimini">You</span>' : ''}</b><span>${facInfo(d.fac).name ? esc(d.fac) + ' · ' : ''}Room ${esc(d.room)}</span></div>${facInfo(d.fac).phone ? `<button class="call cr" data-act="dial" data-num="${esc(facInfo(d.fac).phone)}">📞</button>` : ''}</div>`).join('')).join('') || '<div class="empty">No chief invigilator on this day</div>');
   }
   const nf = Object.keys(S.invig.faculty || {}).length;
   view.innerHTML = `${BIG_CHECK}
   <div class="card">
     <div class="row wrap" style="gap:6px;margin-bottom:8px"><button class="btn sm ${editMode.duty ? 'primary' : ''}" data-act="toggleEdit" data-k="duty">${editMode.duty ? '✓ Done editing' : '✏️ Edit manually'}</button>${editMode.duty ? '<button class="btn sm" data-act="addDuty">＋ Add duty</button>' : ''}</div>
     ${editMode.duty ? '<div class="banner" style="margin:0 0 8px;background:var(--primary-soft);color:var(--primary)">✏️ Edit mode: tap ✎ on any duty to change or delete it.</div>' : ''}
-    <div class="seg" style="flex-wrap:wrap">${[['mine', `My duties (${mine.length})`], ['date', 'By date'], ['search', 'Search'], ['ci', 'CI list'], ['teachers', 'Teachers']].map(([k, l]) => `<button class="chip ${dutyView === k ? 'on' : ''}" data-act="dutyView" data-v="${k}">${l}</button>`).join('')}</div>
+    <div class="seg" style="flex-wrap:wrap">${[['mine', `My duties (${mine.length})`], ['date', 'By date'], ['search', 'Search'], ['ci', '⭐ CI'], ['teachers', 'Teachers']].map(([k, l]) => `<button class="chip ${dutyView === k ? 'on' : ''}" data-act="dutyView" data-v="${k}">${l}</button>`).join('')}</div>
   </div>
   <div class="card">${body}${SRC_NOTE}</div>
   <div class="card"><div class="muted small">📄 ${esc(S.invig.file || '')} · ${S.invig.duties.length} duties · uploaded ${new Date(S.invig.at || Date.now()).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}<br>👥 Teachers: ${((S.routine && S.routine.faculty) || []).length} — one shared list with Classes${S.routine && S.routine.updated && S.routine.updated.faculty ? ` (from ${esc(S.routine.updated.faculty.file || 'upload')})` : S.routine && S.routine.bundled ? ' (built-in)' : ''}. Edit names/phones in Classes → Teachers.</div>
@@ -3213,6 +3217,9 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 62, ver: '1.1.60', date: '20 Dec 2026', items: [
+    '📝 Exam duty → By date and Search: every room box shows its CI inside the same box (⭐ CI | name), just like My duties.',
+    '⭐ New CI tab in Exam duty: pick a day (‹ dropdown ›) and see who is Chief Invigilator in each time block, with room and 📞.'] },
   { id: 61, ver: '1.1.59', date: '20 Dec 2026', items: [
     '📝 Exam duty → By date: every room lists all its teachers again, so the Chief Invigilator\'s own room shows them too, with a small CI mark. The CI of each time block is shown once, right under the block\'s time, with the room they sit in, instead of in every room.',
     '📝 My duties: a CI duty shows the room as usual with a small ⭐ CI tag.'] },
