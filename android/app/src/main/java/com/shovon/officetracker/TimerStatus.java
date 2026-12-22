@@ -54,7 +54,7 @@ public class TimerStatus {
         if (!task.isEmpty()) more.append(task);
         String extra = s.getString("extra", "");
         if (punched && !extra.isEmpty()) { if (more.length() > 0) more.append("\n"); more.append(extra); }
-        if (!punched && (task.isEmpty() || !s.getBoolean("nbAlways", true))) { nm.cancel(NID); return; }
+        if (!punched && (task.isEmpty() || !s.getBoolean("nbAlways", false))) { nm.cancel(NID); return; }
         if (Build.VERSION.SDK_INT >= 26) {
             try { nm.deleteNotificationChannel("punch_timer"); } catch (Exception ignored) {}
             NotificationChannel ch = new NotificationChannel(CH, "Punch timer", NotificationManager.IMPORTANCE_DEFAULT);

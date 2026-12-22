@@ -42,7 +42,7 @@ public class AutoUpdate {
         int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
         PendingIntent pi = PendingIntent.getBroadcast(c, 7703, i, flags);
         am.cancel(pi);
-        if (!prefs(c).getBoolean("auto", true)) return;
+        if (!prefs(c).getBoolean("auto", false)) return;
         long every = 4L * 60 * 60 * 1000;
         am.setInexactRepeating(AlarmManager.RTC, System.currentTimeMillis() + 30L * 60 * 1000, every, pi);
     }
@@ -61,7 +61,7 @@ public class AutoUpdate {
     /** Runs on a background thread. */
     public static void checkAndInstall(Context c) {
         SharedPreferences p = prefs(c);
-        if (!p.getBoolean("auto", true)) return;
+        if (!p.getBoolean("auto", false)) return;
         if (Build.VERSION.SDK_INT >= 26 && !c.getPackageManager().canRequestPackageInstalls()) return;
         HttpURLConnection h = null;
         try {

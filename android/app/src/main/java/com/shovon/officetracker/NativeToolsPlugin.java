@@ -67,7 +67,7 @@ public class NativeToolsPlugin extends Plugin {
         e.putString("tasks", call.getString("tasks", "[]"));
         e.putBoolean("nbNow", call.getBoolean("nbNow", true));
         e.putBoolean("nbNext", call.getBoolean("nbNext", true));
-        e.putBoolean("nbAlways", call.getBoolean("nbAlways", true));
+        e.putBoolean("nbAlways", call.getBoolean("nbAlways", false));
         e.putBoolean("nbNeed", call.getBoolean("nbNeed", true));
         e.putString("extra", call.getString("extra", ""));
         e.apply();

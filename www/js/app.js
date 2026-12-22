@@ -70,9 +70,9 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 const DEFAULT_SCHEDULE = { 0: ['08:30', '14:30'], 1: ['08:30', '14:30'], 2: ['08:30', '14:30'], 3: ['08:30', '14:30'], 4: ['08:30', '14:30'], 5: ['08:30', '14:30'], 6: ['08:30', '14:30'] };
 const DEFAULTS = {
   settings: {
-    name: '', initial: '', weekend: [1], weeklyHours: 36, cycleStart: 26, cycleEnd: 25, showManFlag: true, showHelp: true, autoUpdate: true, fontSize: 'n', cz: {}, hintOpen: false, animations: true, animStyle: 'tab', animSpeed: 'normal', swipeTabs: true, scrollReveal: true, splash: true, timerNotif: true, payMode: 'month', payDays: 15, payAnchor: '', segMode: 'default', segEvery: 10, segStarts: [],
+    name: '', initial: '', weekend: [1], weeklyHours: 36, cycleStart: 26, cycleEnd: 25, showManFlag: true, showHelp: true, autoUpdate: false, fontSize: 'n', cz: {}, hintOpen: false, animations: true, animStyle: 'tab', animSpeed: 'normal', swipeTabs: true, scrollReveal: true, splash: true, timerNotif: true, payMode: 'month', payDays: 15, payAnchor: '', segMode: 'default', segEvery: 10, segStarts: [],
     weekStartMode: 'auto', weekStart: 2, schedule: DEFAULT_SCHEDULE, theme: 'auto', countAll: false, countWeekend: false, countLeave: false, countHoliday: false, leaveCL: 15, leaveML: 10, leaveStart: '12-26',
-    notifyClass: true, notifyMins: [5, 2], classEndOn: true, classEndMins: [3], tnNow: true, tnNext: true, nbNow: true, nbNext: true, nbAlways: true, nbNeed: true, nbFinish: false, nbBal: false, dutyEndOn: true, dutyEndMins: [10, 5, 1], notifyPunch: true, remMins: 5, invigOn: true, invigNotify: true, classesOn: true, showPct: false, balKind: 'auto', targetFromSchedule: false, needHint: true, hintKind: 'seg', nightSummary: true, nightTime: '21:00', monthSummary: true, dayTargets: {}, progressShow: { today: true, week: true, seg: true, month: true }, contactGroup: 'NUBTK', semester: '', semesterEnd: '',
+    notifyClass: true, notifyMins: [5, 2], classEndOn: true, classEndMins: [3], tnNow: true, tnNext: true, nbNow: true, nbNext: true, nbAlways: false, nbNeed: true, nbFinish: false, nbBal: false, dutyEndOn: true, dutyEndMins: [10, 5, 1], notifyPunch: true, remMins: 5, invigOn: true, invigNotify: true, classesOn: true, showPct: false, balKind: 'auto', targetFromSchedule: false, needHint: true, hintKind: 'seg', nightSummary: true, nightTime: '21:00', monthSummary: true, dayTargets: {}, progressShow: { today: true, week: true, seg: true, month: true }, contactGroup: 'NUBTK', semester: '', semesterEnd: '',
     autoBackup: true, backupTime: '23:00',
   },
   days: {},          // 'YYYY-MM-DD' -> { status, reason, note, in, out, outs:[{at,type,when}], ins:[...] }
@@ -152,7 +152,7 @@ function syncNative() {
     if (s0.nbFinish && act && need > 0) { const left = need - workedMin(k); extra.push(left > 0 ? `🏁 Today's need done at ${ts12(Date.now() + left * 60000)}` : '✅ Today\'s need is done'); }
     if (s0.nbBal) { const bk = effKind(s0.balKind || 'auto'), n0 = new Date(), r = bk === 'today' ? { start: n0, end: n0 } : bk === 'week' ? weekOf(n0) : bk === 'seg' ? segOf(n0) : cycleOf(n0), q = summarize(r.start, r.end), b = q.creditToDate - q.targetToDate; extra.push(`⚖️ ${{ today: 'Today', week: 'Week', seg: segLabel(), month: payLabel() }[bk]}: ${b >= 0 ? '+' : '−'}${hm(Math.abs(b))} ${b >= 0 ? 'ahead' : 'behind'}`); }
     NT.setTimerState({ activeIn: act, needMin: need, doneMin: act ? 0 : Math.round(workedMin(k)), label: lbl, day: k, showNotif: s0.timerNotif !== false, tasks: notifTasks(),
-      nbNow: s0.nbNow !== false, nbNext: s0.nbNext !== false, nbAlways: s0.nbAlways !== false, nbNeed: s0.nbNeed !== false, extra: extra.join('\n') }).catch(() => { });
+      nbNow: s0.nbNow !== false, nbNext: s0.nbNext !== false, nbAlways: !!s0.nbAlways, nbNeed: s0.nbNeed !== false, extra: extra.join('\n') }).catch(() => { });
   } catch { }
 }
 // today's and tomorrow's classes / exam duties / reminders for the notification bar ("ends 12:00 PM · Next starts 1:00 PM")
@@ -1668,7 +1668,7 @@ function renderSettings() {
     <div class="lbl">In the notification bar</div>
     <div class="switch"><span><b>▶ Current task ends</b><br><span class="muted small">e.g. "Exam duty · Room 106 ends 12:00 PM"</span></span><input type="checkbox" data-cnt="nbNow" ${s.nbNow !== false ? 'checked' : ''}></div>
     <div class="switch"><span><b>⏭ Next task starts</b><br><span class="muted small">e.g. "Next: Room 405 starts 1:00 PM"</span></span><input type="checkbox" data-cnt="nbNext" ${s.nbNext !== false ? 'checked' : ''}></div>
-    <div class="switch"><span><b>Show these even when not punched in</b><br><span class="muted small">Otherwise they appear only with the punch timer</span></span><input type="checkbox" data-cnt="nbAlways" ${s.nbAlways !== false ? 'checked' : ''}></div>
+    <div class="switch"><span><b>Show these even when not punched in</b> <span class="pill" style="font-size:10px;padding:1px 6px">new</span><br><span class="muted small">Otherwise they appear only with the punch timer</span></span><input type="checkbox" data-cnt="nbAlways" ${s.nbAlways ? 'checked' : ''}></div>
     <div class="switch"><span><b>⏱ Need today</b><br><span class="muted small">Hours needed today, with the punch timer</span></span><input type="checkbox" data-cnt="nbNeed" ${s.nbNeed !== false ? 'checked' : ''}></div>
     <div class="switch"><span><b>🏁 Need done at</b> <span class="pill" style="font-size:10px;padding:1px 6px">new</span><br><span class="muted small">The time today's need will be complete</span></span><input type="checkbox" data-cnt="nbFinish" ${s.nbFinish ? 'checked' : ''}></div>
     <div class="switch"><span><b>⚖️ Balance till today</b> <span class="pill" style="font-size:10px;padding:1px 6px">new</span><br><span class="muted small">Ahead / behind for the period shown in Balance till today</span></span><input type="checkbox" data-cnt="nbBal" ${s.nbBal ? 'checked' : ''}></div>
@@ -3355,8 +3355,11 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 72, ver: '1.1.70', date: '22 Dec 2026', items: [
+    '🔄 Auto update is now off for new installs. Turn it on in Settings → App update; your choice (on or off) is kept in every later version. You can always tap "Check for update" to update by hand.',
+    '🔔 "Show Now / Next even when not punched in" is a new option and starts off.'] },
   { id: 71, ver: '1.1.69', date: '22 Dec 2026', items: [
-    '🔔 Notification bar: current task end time and next task start time now show clearly (also when you are not punched in), and stay readable when the notification is folded.',
+    '🔔 Notification bar: current task end time and next task start time now show in the punch timer, also when the notification is folded. New option (off by default): show them even when not punched in.',
     '📲 New Settings → Notification bar & Now / Next: choose what the notification bar shows — current task, next task, need today, and new (off by default) "Need done at" and "Balance till today".',
     '× Today: hide the Now or Next box with its ×; turn it back on in the same Settings card.'] },
   { id: 70, ver: '1.1.68', date: '22 Dec 2026', items: [
@@ -3674,7 +3677,7 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('change', e => {
   const el = e.target; if (!el.matches || !el.matches('input[data-cnt]')) return;
-  st()[el.dataset.cnt] = el.checked; save(); render(); scheduleAll(); syncNative();
+  st()[el.dataset.cnt] = el.checked; if (el.dataset.cnt === 'autoUpdate') S.meta.autoUpdChosen = true; save(); render(); scheduleAll(); syncNative();
 });
 // initials / sections: always CAPITAL letters while typing
 document.addEventListener('input', e => {
