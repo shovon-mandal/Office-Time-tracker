@@ -518,3 +518,23 @@ html[data-fs=l] #app, html[data-fs=l] #modal { zoom: 1.12; }
 .cimini { font-size: 10px; font-weight: 800; color: var(--ci-on); background: var(--ci); border-radius: 4px; padding: 0 4px; margin-left: 4px; }
 .blockci { margin: 2px 0 8px; }
 .blockci .cirm { font-weight: 600; opacity: .8; margin-left: 4px; padding-left: 6px; border-left: 1px solid currentColor; }
+
+/* Now / Next under the circle */
+.tasknow { display: grid; gap: 6px; margin: 2px 0 10px; }
+.tasknow:empty { display: none; }
+.tn { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: center; padding: 7px 10px; border-radius: 12px; background: var(--card2); border: 1px solid var(--line); text-align: left; font-size: 13px; line-height: 1.3; }
+.tn-l { grid-row: span 2; font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .4px; padding: 3px 7px; border-radius: 7px; color: #fff; background: var(--primary); }
+.tn.run .tn-l { background: var(--ok); }
+.tn-t { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tn-w { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.tn-w b { color: var(--text); }
+/* ID card */
+.idstrip > .btn { flex: none; }
+.idgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.idslot { text-align: center; }
+.idpic { width: 100%; aspect-ratio: 54 / 85.6; border-radius: 12px; border: 1.5px dashed var(--line); background: var(--card2); overflow: hidden; padding: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); }
+.idgrid.land .idpic { aspect-ratio: 85.6 / 54; }
+.idpic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.idpic:has(img) { border-style: solid; }
+.idadd { font-size: 26px; line-height: 1; }
+.idlbl { font-size: 12.5px; font-weight: 700; margin-top: 4px; }

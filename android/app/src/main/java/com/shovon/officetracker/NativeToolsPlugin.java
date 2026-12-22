@@ -64,6 +64,7 @@ public class NativeToolsPlugin extends Plugin {
         e.putString("label", call.getString("label", ""));
         e.putString("day", call.getString("day", ""));
         e.putBoolean("showNotif", call.getBoolean("showNotif", true));
+        e.putString("tasks", call.getString("tasks", "[]"));
         e.apply();
         TimerStatus.refresh(c);
         call.resolve();

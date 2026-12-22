@@ -57,12 +57,15 @@ public class TimerStatus {
         String title = "⏱ Punched in at " + t12(in);
         String sub = need > 0 ? "Need today " + hm(need) + (lbl.isEmpty() ? "" : " · " + lbl) : "Timer is running";
         long base = SystemClock.elapsedRealtime() - (System.currentTimeMillis() - in);
+        String task = taskLine(c, s);
         RemoteViews rv = new RemoteViews(c.getPackageName(), R.layout.notif_timer);
         rv.setTextViewText(R.id.n_title, title); rv.setTextViewText(R.id.n_sub, sub);
+        rv.setTextViewText(R.id.n_task, task);
+        rv.setViewVisibility(R.id.n_task, task.isEmpty() ? android.view.View.GONE : android.view.View.VISIBLE);
         rv.setChronometer(R.id.n_chrono, base, null, true);
         NotificationCompat.Builder b = new NotificationCompat.Builder(c, CH)
             .setSmallIcon(R.drawable.ic_stat_notify)
-            .setContentTitle(title).setContentText(sub)
+            .setContentTitle(title).setContentText(task.isEmpty() ? sub : task.replace("\n", " · "))
             .setCustomContentView(rv).setCustomBigContentView(rv)
             .setStyle(new NotificationCompat.DecoratedCustomViewStyle())
             .setWhen(in).setShowWhen(true).setUsesChronometer(true)
@@ -73,6 +76,34 @@ public class TimerStatus {
             .addAction(0, "Punch out", deep(c, "punch", 7812))
             .setDeleteIntent(PendingIntent.getBroadcast(c, 7813, new Intent(c, TimerRepostReceiver.class), PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0)));
         nm.notify(NID, b.build());
+    }
+
+    /** "Now: … ends 12:00 PM · Next: … starts 1:00 PM" from today's classes / exam duties; re-drawn at the next change. */
+    static String taskLine(Context c, SharedPreferences s) {
+        String out = "";
+        try {
+            org.json.JSONArray a = new org.json.JSONArray(s.getString("tasks", "[]"));
+            long now = System.currentTimeMillis(), wake = 0;
+            String run = "", next = "";
+            for (int i = 0; i < a.length(); i++) {
+                org.json.JSONObject o = a.getJSONObject(i);
+                long st = o.optLong("s"), en = o.optLong("e"); String t = o.optString("t");
+                if (run.isEmpty() && en > 0 && st <= now && en > now) { run = t + " ends " + t12(en); if (wake == 0 || en < wake) wake = en; }
+                else if (next.isEmpty() && st > now) { next = t + " starts " + t12(st); if (wake == 0 || st < wake) wake = st; }
+            }
+            if (!run.isEmpty()) out = "▶ " + run;
+            if (!next.isEmpty()) out += (out.isEmpty() ? "" : "\n") + "⏭ Next: " + next;
+            android.app.AlarmManager am = (android.app.AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+            PendingIntent pi = PendingIntent.getBroadcast(c, 7814, new Intent(c, TimerRepostReceiver.class), PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
+            if (am != null) {
+                am.cancel(pi);
+                if (wake > now) {
+                    if (Build.VERSION.SDK_INT >= 23) am.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, wake + 1000, pi);
+                    else am.set(android.app.AlarmManager.RTC_WAKEUP, wake + 1000, pi);
+                }
+            }
+        } catch (Exception ignored) {}
+        return out;
     }
 
     static void widgets(Context c) {

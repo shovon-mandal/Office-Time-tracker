@@ -9,6 +9,10 @@
         <TextView android:id="@+id/n_sub" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:text="" android:textSize="12sp"
             android:textAppearance="@style/TextAppearance.Compat.Notification" />
+        <TextView android:id="@+id/n_task" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="" android:textSize="12sp" android:layout_marginTop="2dp" android:maxLines="2"
+            android:visibility="gone"
+            android:textAppearance="@style/TextAppearance.Compat.Notification" />
     </LinearLayout>
     <Chronometer android:id="@+id/n_chrono" android:layout_width="wrap_content" android:layout_height="wrap_content"
         android:textSize="24sp" android:textStyle="bold" android:layout_marginStart="8dp"

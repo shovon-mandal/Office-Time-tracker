@@ -148,8 +148,13 @@ function syncNative() {
     const k = todayKey(), act = S.active && S.active.in ? S.active.in : 0, hk = effKind(st().hintKind || 'seg');
     const need = targetMin(k) > 0 ? Math.round(needTodayMin(hk).need) : 0;
     const lbl = { today: 'Today', week: 'Week', seg: segLabel(), month: payLabel() }[hk] + ' avg';
-    NT.setTimerState({ activeIn: act, needMin: need, doneMin: act ? 0 : Math.round(workedMin(k)), label: lbl, day: k, showNotif: st().timerNotif !== false }).catch(() => { });
+    NT.setTimerState({ activeIn: act, needMin: need, doneMin: act ? 0 : Math.round(workedMin(k)), label: lbl, day: k, showNotif: st().timerNotif !== false, tasks: notifTasks() }).catch(() => { });
   } catch { }
+}
+// today's and tomorrow's classes / exam duties / reminders for the notification bar ("ends 12:00 PM · Next starts 1:00 PM")
+function notifTasks() {
+  let l = []; try { l = upcomingItems(1).filter(x => x.sub !== 'All day').slice(0, 30).map(x => ({ s: x.at, e: x.end || 0, t: `${x.icon} ${x.title}` })); } catch { }
+  return (syncNative._tj = JSON.stringify(l));
 }
 // links from widget / shortcuts / notification: facultyday://punch | note | next | open
 async function handleDeep(url) {
@@ -655,7 +660,7 @@ function renderHome() {
   const updBanner = '' && upd ? `<div class="banner" style="background:var(--primary-soft);color:var(--primary);display:flex;align-items:center;gap:8px"><span class="grow">🆕 New version <b>${esc(upd.tag)}</b> available</span><button class="btn sm primary" data-act="doUpdate">Update</button></div>` : '';
   const isLeave = ['cl', 'ml', 'ol'].includes(status), showPhoto = isLeave || (status !== 'work' && (rec.present || rec.in || S.active));
   const punchedOut = rec.out && !S.active;
-   const idStrip = st().name || st().empId ? `<div class="idstrip"><div class="idav">${esc(((st().name || st().initial || '?').match(/\b\w/g) || ['?']).slice(0, 2).join('').toUpperCase())}</div><div class="grow"><div class="idname">${esc(st().name || '')}${st().initial ? ` <span class="muted">(${esc(st().initial)})</span>` : ''}</div>${st().designation || st().dept ? `<div class="idsub">${esc([st().designation, st().dept].filter(Boolean).join(' · '))}</div>` : ''}<div class="idsub">${st().empId ? `🪪 Employee ID: <b>${esc(st().empId)}</b>` : `<a data-act="goSettings" class="linkbtn">＋ Add your employee ID</a>`}</div></div></div>` : '';
+   const idStrip = st().name || st().empId ? `<div class="idstrip"><div class="idav">${esc(((st().name || st().initial || '?').match(/\b\w/g) || ['?']).slice(0, 2).join('').toUpperCase())}</div><div class="grow"><div class="idname">${esc(st().name || '')}${st().initial ? ` <span class="muted">(${esc(st().initial)})</span>` : ''}</div>${st().designation || st().dept ? `<div class="idsub">${esc([st().designation, st().dept].filter(Boolean).join(' · '))}</div>` : ''}<div class="idsub">${st().empId ? `🪪 Employee ID: <b>${esc(st().empId)}</b>` : `<a data-act="goSettings" class="linkbtn">＋ Add your employee ID</a>`}</div></div><button class="btn sm" data-act="idCard">🪪 ID card${idPages().length ? '' : ' ＋'}</button></div>` : '';
   view.innerHTML = `${updBanner}${banner}${idStrip}
   <div class="card punch" style="position:relative">
     <div class="topline"><span class="tl-st ${status}">${{ work: '🏢', cl: '😄', ml: '🩺', ol: '🌴', holiday: '🔐', weekend: '😊' }[status] || ''} <b>${TYPE_LABEL[status]}${reasonOf(k) ? ' · ' + esc(reasonOf(k)) : ''}${rec.present && status !== 'work' ? ' · Present' : ''}</b></span>${sch[0] && status === 'work' ? `<span class="tl-dot">·</span><span>Your target ${m12(t2m(sch[0]))} – ${m12(t2m(sch[1]))} ${ib('myTarget')}</span>` : ''}<span class="tl-i">${ib('punch')}</span></div>
@@ -666,6 +671,7 @@ function renderHome() {
       <div class="ring-center"><div class="ring-pct" id="ringPct"></div><div class="clock" id="clk">00:00:00</div><div class="clock-sub" id="clkSub">today</div><div class="delta" id="dlt"></div>
         <div class="ringleft" id="dlLeftBox"><span id="dlLeftLbl"></span> <b id="dlLeft"></b></div><div class="ringnext" id="ringNext"></div></div>
     </div>
+    <div class="tasknow" id="taskNow"></div>
     <div class="muted small" id="finishAt" style="margin:-4px 0 10px"></div><div class="small" id="myTime"></div>
     <div class="twin" id="twin"></div>
 
@@ -746,6 +752,7 @@ function tick(full) {
   const now = new Date(), k = dkey(now);
   if (tick._day && tick._day !== k) { tick._day = k; return renderHome(); }
   tick._day = k;
+  taskNowTick(full);
   const hk = effKind(st().hintKind || 'seg');
   if (!tick._n || tick._nk !== hk + k || Date.now() - tick._nt > 30000) { tick._n = needTodayMin(hk); tick._nk = hk + k; tick._nt = Date.now();
     const n0 = new Date(), r0 = hk === 'week' ? weekOf(n0) : hk === 'seg' ? segOf(n0) : hk === 'month' ? cycleOf(n0) : null;
@@ -784,7 +791,7 @@ function tick(full) {
   if (full || !tick._p || Date.now() - tick._p > 30000) {
     tick._p = Date.now();
     const tw = $('#twin'); if (tw) tw.innerHTML = twinHTML();
-    const rn = $('#ringNext'); if (rn) { const po = !S.active && recOf(k).out, nx0 = po ? upcomingItems()[0] : null;
+    const rn = $('#ringNext'); if (rn) { const nx0 = null;
       rn.innerHTML = nx0 ? `<span class="rn-l">Next</span> ${nx0.icon} <b>${esc(nx0.title)}</b><br><span class="rn-w">${esc(whenLabel(nx0.at, nx0.end))}${/AM|PM/.test(whenLabel(nx0.at, nx0.end)) || nx0.allDay ? '' : ' · ' + ts12(nx0.at)}</span>` : ''; }
     const wk = weekOf(now), cy = cycleOf(now), sg = segOf(now);
     const sw = summarize(wk.start, wk.end), sc = summarize(cy.start, cy.end), ssg = summarize(sg.start, sg.end);
@@ -1556,6 +1563,7 @@ function renderSettings() {
     <button class="btn sm ghost" data-act="whatsNew" style="margin-top:6px">🆕 What's new</button>
   </div>
   <div class="card"><h3><span>Profile ${ib('profile')}</span></h3>
+    <button class="btn block" data-act="idCard" style="margin-bottom:10px">🪪 ID card pictures${idPages().length ? ` (${idPages().length})` : ' — add front / back'}</button>
     <label class="lbl">Your name</label><input id="sName" value="${esc(s.name)}" placeholder="Shovon Mandal">
     ${S.routine && S.routine.faculty && S.routine.faculty.length ? `<label class="lbl">Select teacher from routine</label>
     <select id="sTeacher"><option value="">— choose —</option>${S.routine.faculty.filter(f => f.initial).sort((a, b) => a.name.localeCompare(b.name)).map(f => `<option value="${esc(f.initial)}" ${f.initial === s.initial ? 'selected' : ''}>${esc(f.name)} (${esc(f.initial)})</option>`).join('')}</select>` : ''}
@@ -2369,6 +2377,21 @@ async function renderNextDay() {
 }
 // "Upcoming" — the next things from now (classes, exam duties, reminders, holidays)
 let upOpen = false;
+// Two short lines under the circle: what is running now (time left) and what comes next (time until it starts)
+const leftTxt = ms => { const m = Math.ceil(ms / 60000); return m <= 1 ? 'less than 1 min' : m < 60 ? `${m} min` : hm(m); };
+function taskNowTick(full) {
+  const el = $('#taskNow'); if (!el) return;
+  if (full || !taskNowTick._t || Date.now() - taskNowTick._t > 30000) { taskNowTick._t = Date.now(); try { taskNowTick._l = upcomingItems(1).filter(x => x.sub !== 'All day'); } catch { taskNowTick._l = []; }
+    if (isNative && NT && syncNative._tj != null) { const j = JSON.stringify(taskNowTick._l.slice(0, 30).map(x => ({ s: x.at, e: x.end || 0, t: `${x.icon} ${x.title}` }))); if (j !== syncNative._tj) syncNative(); } }
+  const now = Date.now(), L = taskNowTick._l || [];
+  const run = L.filter(x => x.end && x.at <= now && x.end > now).sort((a, b) => a.end - b.end)[0];
+  const nxt = L.find(x => x.at > now && x !== run);
+  const line = (cls, lbl, x, txt) => `<div class="tn ${cls}"><span class="tn-l">${lbl}</span><span class="tn-t">${x.icon} ${esc(x.title)}</span><span class="tn-w">${txt}</span></div>`;
+  const nd = x => dkey(new Date(x.at)) === todayKey() ? '' : 'tomorrow ';
+  const h = (run ? line('run', 'Now', run, `<b>${leftTxt(run.end - now)}</b> left · ends ${ts12(run.end)}`) : '')
+    + (nxt ? line('next', 'Next', nxt, `starts in <b>${leftTxt(nxt.at - now)}</b> · ${nd(nxt)}${ts12(nxt.at)}`) : '');
+  if (el._h !== h) { el.innerHTML = h; el._h = h; }
+}
 function upcomingItems(days = 14) {
   const now = Date.now(), out = [];
   for (let i = 0; i <= days; i++) {
@@ -2801,6 +2824,53 @@ async function photosModal(k, back) {
   $('#phGal').onclick = () => { const l = lbl(); seen(); addPhoto(k, false, back, l); };
   $('#phBack').onclick = () => { if (back) return back(); closeModal(); render(); };
   $$('#sheet [data-ph]').forEach(b => b.onclick = () => photoView(k, b.dataset.ph, back));
+}
+// ID card: front, back and any extra pages; portrait or landscape. Pictures live with the other photos (in backups too).
+const idCard = () => S.meta.idCard || (S.meta.idCard = { orient: 'portrait', pages: [] });
+const idPages = () => (S.meta && S.meta.idCard && S.meta.idCard.pages) || [];
+const ID_SLOTS = ['Front', 'Back'];
+async function idCardModal() {
+  await phLoad();
+  const c = idCard(), land = c.orient === 'landscape';
+  const slots = [...ID_SLOTS.map(l => c.pages.find(p => p.label === l) || { label: l }), ...c.pages.filter(p => !ID_SLOTS.includes(p.label))];
+  openModal(`<h2>🪪 ID card</h2><div class="muted small">Keep a picture of your ID card. Tap a side to view it full size.</div>
+    <div class="chips" style="justify-content:flex-start;margin:10px 0 6px"><button class="chip sm ${!land ? 'on' : ''}" id="idPor">▯ Portrait</button><button class="chip sm ${land ? 'on' : ''}" id="idLan">▭ Landscape</button></div>
+    <div class="idgrid ${land ? 'land' : ''}">${slots.map((p, i) => `<div class="idslot"><button class="idpic" data-i="${i}">${p.id && PH[p.id] ? `<img src="${PH[p.id]}" alt="">` : '<span class="idadd">＋<br><small>Add</small></span>'}</button><div class="idlbl">${esc(p.label)}</div></div>`).join('')}</div>
+    <button class="btn block" id="idMore" style="margin-top:10px">＋ Add extra page</button>
+    <button class="btn ghost block" id="idClose" style="margin-top:8px">Close</button>`);
+  $('#idPor').onclick = () => { c.orient = 'portrait'; save(); idCardModal(); };
+  $('#idLan').onclick = () => { c.orient = 'landscape'; save(); idCardModal(); };
+  $('#idClose').onclick = () => { closeModal(); render(); };
+  $('#idMore').onclick = () => idAddPage(`Page ${slots.length + 1}`);
+  $$('#sheet .idpic').forEach(b => b.onclick = () => { const p = slots[+b.dataset.i]; p.id && PH[p.id] ? idView(p.label) : idAddPage(p.label); });
+}
+function idSource() {
+  return new Promise(res => { openModal(`<h2>Add picture</h2><div class="grid2" style="margin-top:10px"><button class="btn primary" id="isCam">📷 Take photo</button><button class="btn" id="isGal">🖼 From gallery</button></div><button class="btn ghost block" id="isNo" style="margin-top:8px">Cancel</button>`);
+    $('#isCam').onclick = () => res(true); $('#isGal').onclick = () => res(false); $('#isNo').onclick = () => res(null); });
+}
+async function idAddPage(label) {
+  const cam = await idSource(); if (cam == null) return idCardModal();
+  const f = await pickImage(cam); if (!f) return idCardModal();
+  let data; try { data = await shrinkImage(f); } catch (e) { toast(e.message); return idCardModal(); }
+  await phLoad(); const c = idCard(), old = c.pages.find(p => p.label === label), id = uid(); PH[id] = data;
+  if (old) { delete PH[old.id]; old.id = id; old.at = Date.now(); } else c.pages.push({ id, label, at: Date.now() });
+  if (!c.pages.some(p => p !== (old || c.pages[c.pages.length - 1]))) { const im = new Image(); im.onload = () => { c.orient = im.width > im.height ? 'landscape' : 'portrait'; save(); idCardModal(); }; im.src = data; }
+  await phSave(); save(); toast('🪪 Saved'); idCardModal();
+}
+function idView(label) {
+  const c = idCard(), p = c.pages.find(x => x.label === label); if (!p) return idCardModal();
+  openModal(`<h2>🪪 ${esc(p.label)}</h2><div class="muted small">Added ${new Date(p.at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</div>
+    <img src="${PH[p.id] || ''}" style="width:100%;border-radius:12px;margin-top:10px" alt="">
+    <div class="grid2" style="margin-top:10px"><button class="btn" id="ivRep">🔄 Replace</button><button class="btn" id="ivShare">📤 Share / save</button></div>
+    <button class="btn bad block" id="ivDel" style="margin-top:8px">🗑 Delete</button>
+    <button class="btn ghost block" id="ivBack" style="margin-top:8px">← Back</button>`);
+  $('#ivBack').onclick = idCardModal;
+  $('#ivRep').onclick = () => idAddPage(p.label);
+  $('#ivShare').onclick = () => shareBinary(`ID-card-${p.label.replace(/\s+/g, '-')}.jpg`, (PH[p.id] || '').split(',')[1] || '', 'image/jpeg');
+  $('#ivDel').onclick = async () => {
+    if (!(await confirmBox('Delete picture?', `The ${p.label} picture will be removed.`, 'Delete', true))) return idView(label);
+    c.pages = c.pages.filter(x => x !== p); delete PH[p.id]; await phSave(); save(); toast('Deleted'); idCardModal();
+  };
 }
 function photoView(k, id, back) {
   const p = photosOf(k).find(x => x.id === id); if (!p) return photosModal(k, back);
@@ -3268,6 +3338,10 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 69, ver: '1.1.67', date: '22 Dec 2026', items: [
+    '⏱ Today: two lines under the circle — "Now" shows how long the running class / exam duty has left, "Next" shows how long until the next one starts (e.g. starts in 47 min · 1:00 PM).',
+    '🔔 Notification bar: the punch timer also shows when the running class / exam duty ends and when the next one starts.',
+    '🪪 ID card: keep pictures of your ID card — front, back and extra pages, portrait or landscape. Tap "🪪 ID card" next to your name on Today or in Settings → Profile to add, view, replace or share.'] },
   { id: 68, ver: '1.1.66', date: '20 Dec 2026', items: [
     '⏰ New: a notification before things end — exam duty 10, 5 and 1 min before it ends, class 3 min before it ends. Change the minutes, add more or turn them off in Settings → Notifications → Before it ends.'] },
   { id: 67, ver: '1.1.65', date: '20 Dec 2026', items: [
@@ -3712,6 +3786,7 @@ document.addEventListener('click', async e => {
     case 'calRemove': return calRemove();
     case 'dial': return dial(el.dataset.num);
     case 'examContacts': return examContactsModal();
+    case 'idCard': return idCardModal();
     case 'needHelp': { const h = $('#helpCard'); if (h) { h.classList.remove('closed'); h.scrollIntoView({ behavior: 'smooth', block: 'start' }); } return; }
     case 'saveCRs': return saveContacts(myCRs().map(contactForCR), 'CR/ACR');
     case 'selMode': { const k = el.dataset.kind; selMode[k] = !selMode[k]; selected[k].clear(); return renderClasses(); }
