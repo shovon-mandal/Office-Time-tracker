@@ -42,6 +42,11 @@ public class TimerStatus {
         try { widgets(c); } catch (Exception ignored) {}
     }
 
+    /** Current task (ends at runEnd) and next task, worked out from the list the app sends. */
+    static class Tasks { long runEnd = 0; String runKind = ""; String runTxt = ""; String next = ""; }
+
+    static String kindName(String k) { return "duty".equals(k) ? "Duty" : "class".equals(k) ? "Class" : ""; }
+
     static void notif(Context c) {
         SharedPreferences s = p(c);
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
@@ -49,49 +54,29 @@ public class TimerStatus {
         long in = s.getLong("activeIn", 0);
         boolean punched = in > 0 && s.getBoolean("showNotif", true);
         if (!NotificationManagerCompat.from(c).areNotificationsEnabled()) { nm.cancel(NID); return; }
-        String task = taskLine(c, s, punched);
-        StringBuilder more = new StringBuilder();
-        if (!task.isEmpty()) more.append(task);
-        String extra = s.getString("extra", "");
-        if (punched && !extra.isEmpty()) { if (more.length() > 0) more.append("\n"); more.append(extra); }
-        if (!punched && (task.isEmpty() || !s.getBoolean("nbAlways", false))) { nm.cancel(NID); return; }
+        Tasks t = tasks(c, s, punched);
+        boolean hasTask = t.runEnd > 0 || !t.next.isEmpty();
+        if (!punched && (!hasTask || !s.getBoolean("nbAlways", false))) { nm.cancel(NID); return; }
         if (Build.VERSION.SDK_INT >= 26) {
             try { nm.deleteNotificationChannel("punch_timer"); } catch (Exception ignored) {}
             NotificationChannel ch = new NotificationChannel(CH, "Punch timer", NotificationManager.IMPORTANCE_DEFAULT);
             ch.setSound(null, null); ch.enableVibration(false); ch.setShowBadge(false); nm.createNotificationChannel(ch);
         }
         long need = s.getLong("needMin", 0); String lbl = s.getString("label", "");
-        String title, sub;
-        if (punched) {
-            title = "⏱ Punched in at " + t12(in);
-            sub = need > 0 && s.getBoolean("nbNeed", true) ? "Need today " + hm(need) + (lbl.isEmpty() ? "" : " · " + lbl) : "Timer is running";
-        } else {
-            String[] ls = task.split("\n", 2);
-            title = ls[0]; sub = ls.length > 1 ? ls[1] : "";
-            more.setLength(0);
-        }
-        String body = more.toString();
-        String oneLine = body.isEmpty() ? sub : body.replace("\n", " · ");
-        // folded: title + one line (current / next first); opened: every line
-        RemoteViews small = new RemoteViews(c.getPackageName(), R.layout.notif_timer);
-        small.setTextViewText(R.id.n_title, title);
-        small.setTextViewText(R.id.n_sub, punched ? oneLine : sub);
-        small.setInt(R.id.n_sub, "setMaxLines", 1);
-        small.setViewVisibility(R.id.n_task, android.view.View.GONE);
-        RemoteViews big = new RemoteViews(c.getPackageName(), R.layout.notif_timer);
-        big.setTextViewText(R.id.n_title, title); big.setTextViewText(R.id.n_sub, sub);
-        big.setInt(R.id.n_sub, "setMaxLines", 3);
-        big.setTextViewText(R.id.n_task, body);
-        big.setViewVisibility(R.id.n_task, body.isEmpty() ? android.view.View.GONE : android.view.View.VISIBLE);
-        if (punched) {
-            long base = SystemClock.elapsedRealtime() - (System.currentTimeMillis() - in);
-            small.setChronometer(R.id.n_chrono, base, null, true); big.setChronometer(R.id.n_chrono, base, null, true);
-        } else {
-            small.setViewVisibility(R.id.n_chrono, android.view.View.GONE); big.setViewVisibility(R.id.n_chrono, android.view.View.GONE);
-        }
+        String title = punched ? "⏱ Punched in at " + t12(in) : "FacultyDay";
+        String sub = punched ? (need > 0 && s.getBoolean("nbNeed", true) ? "Need today " + hm(need) + (lbl.isEmpty() ? "" : " · " + lbl) : "Timer is running") : "";
+        String extra = punched ? s.getString("extra", "") : "";
+        // one short line: "Duty ends in 19:58 · Next class 302 · 1:00 PM" (the countdown ticks by itself)
+        String left = "", right = "";
+        boolean cd = t.runEnd > 0 && Build.VERSION.SDK_INT >= 24;
+        if (t.runEnd > 0) { left = t.runTxt + (cd ? " ends in " : " ends " + t12(t.runEnd)); }
+        if (!t.next.isEmpty()) right = (t.runEnd > 0 ? " · " : "") + t.next;
+        String plain = (t.runEnd > 0 ? t.runTxt + " ends " + t12(t.runEnd) : "") + right;
+        RemoteViews small = view(c, title, sub, hasTask, cd, t.runEnd, left, right, "", punched, in, true);
+        RemoteViews big = view(c, title, sub, hasTask, cd, t.runEnd, left, right, extra, punched, in, false);
         NotificationCompat.Builder b = new NotificationCompat.Builder(c, CH)
             .setSmallIcon(R.drawable.ic_stat_notify)
-            .setContentTitle(title).setContentText(punched ? oneLine : sub)
+            .setContentTitle(title).setContentText(hasTask ? plain : sub)
             .setStyle(new NotificationCompat.DecoratedCustomViewStyle())
             .setCustomContentView(small).setCustomBigContentView(big)
             .setOnlyAlertOnce(true).setSilent(true)
@@ -107,26 +92,52 @@ public class TimerStatus {
         nm.notify(NID, b.build());
     }
 
-    /** "▶ … ends 12:00 PM" and "⏭ Next: … starts 1:00 PM" from today's classes / exam duties; re-drawn at the next change. */
-    static String taskLine(Context c, SharedPreferences s, boolean punched) {
-        String out = "";
+    static RemoteViews view(Context c, String title, String sub, boolean hasTask, boolean cd, long runEnd, String left, String right, String extra, boolean punched, long in, boolean folded) {
+        RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.notif_timer);
+        v.setTextViewText(R.id.n_title, title);
+        v.setTextViewText(R.id.n_sub, sub);
+        // folded: title + the short task line (or "Need today" when there is no task); opened: title, need, task line, extras
+        boolean showSub = !sub.isEmpty() && (!folded || !hasTask);
+        v.setViewVisibility(R.id.n_sub, showSub ? android.view.View.VISIBLE : android.view.View.GONE);
+        v.setViewVisibility(R.id.n_trow, hasTask ? android.view.View.VISIBLE : android.view.View.GONE);
+        v.setTextViewText(R.id.n_tl, left);
+        v.setTextViewText(R.id.n_tr, right);
+        if (cd && Build.VERSION.SDK_INT >= 24) {
+            v.setChronometer(R.id.n_tcd, SystemClock.elapsedRealtime() + (runEnd - System.currentTimeMillis()), null, true);
+            v.setChronometerCountDown(R.id.n_tcd, true);
+            v.setViewVisibility(R.id.n_tcd, android.view.View.VISIBLE);
+        } else v.setViewVisibility(R.id.n_tcd, android.view.View.GONE);
+        v.setTextViewText(R.id.n_task, extra);
+        v.setViewVisibility(R.id.n_task, extra.isEmpty() ? android.view.View.GONE : android.view.View.VISIBLE);
+        if (punched) v.setChronometer(R.id.n_chrono, SystemClock.elapsedRealtime() - (System.currentTimeMillis() - in), null, true);
+        else v.setViewVisibility(R.id.n_chrono, android.view.View.GONE);
+        return v;
+    }
+
+    /** Running / next class or exam duty from the app's list; re-drawn when one ends or starts. */
+    static Tasks tasks(Context c, SharedPreferences s, boolean punched) {
+        Tasks r = new Tasks();
         try {
             org.json.JSONArray a = new org.json.JSONArray(s.getString("tasks", "[]"));
             long now = System.currentTimeMillis(), wake = 0;
             String today = new SimpleDateFormat("yyyyMMdd", Locale.US).format(new Date(now));
-            String run = "", next = "";
+            boolean wantNow = s.getBoolean("nbNow", true), wantNext = s.getBoolean("nbNext", true);
             for (int i = 0; i < a.length(); i++) {
                 org.json.JSONObject o = a.getJSONObject(i);
-                long st = o.optLong("s"), en = o.optLong("e"); String t = o.optString("t");
-                if (en > 0 && st <= now && en > now) { if (run.isEmpty()) run = t + " ends " + t12(en); if (wake == 0 || en < wake) wake = en; }
-                else if (st > now) {
+                long st = o.optLong("s"), en = o.optLong("e");
+                String k = o.optString("k"), room = o.optString("r"), txt = o.optString("t");
+                if (en > 0 && st <= now && en > now) {
+                    if (wake == 0 || en < wake) wake = en;
+                    if (wantNow && r.runEnd == 0) { r.runEnd = en; r.runKind = k; r.runTxt = kindName(k).isEmpty() ? (txt.isEmpty() ? "Now" : txt) : kindName(k); }
+                } else if (st > now) {
                     if (wake == 0 || st < wake) wake = st;
                     boolean sameDay = today.equals(new SimpleDateFormat("yyyyMMdd", Locale.US).format(new Date(st)));
-                    if (next.isEmpty() && (punched || sameDay)) next = t + " starts " + (sameDay ? "" : "tomorrow ") + t12(st);
+                    if (wantNext && r.next.isEmpty() && (punched || sameDay)) {
+                        String what = kindName(k).isEmpty() ? (txt.isEmpty() ? "" : txt) : kindName(k).toLowerCase(Locale.US) + (room.isEmpty() ? "" : " " + room);
+                        r.next = "Next " + what + " · " + (sameDay ? "" : "tomorrow ") + t12(st);
+                    }
                 }
             }
-            if (!run.isEmpty() && s.getBoolean("nbNow", true)) out = "▶ " + run;
-            if (!next.isEmpty() && s.getBoolean("nbNext", true)) out += (out.isEmpty() ? "" : "\n") + "⏭ Next: " + next;
             android.app.AlarmManager am = (android.app.AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
             PendingIntent pi = PendingIntent.getBroadcast(c, 7814, new Intent(c, TimerRepostReceiver.class), PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
             if (am != null) {
@@ -137,7 +148,7 @@ public class TimerStatus {
                 }
             }
         } catch (Exception ignored) {}
-        return out;
+        return r;
     }
 
     static void widgets(Context c) {

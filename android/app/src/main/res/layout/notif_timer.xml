@@ -9,6 +9,18 @@
         <TextView android:id="@+id/n_sub" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:text="" android:textSize="12sp" android:ellipsize="end"
             android:textAppearance="@style/TextAppearance.Compat.Notification" />
+        <LinearLayout android:id="@+id/n_trow" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:visibility="gone" android:layout_marginTop="1dp">
+            <TextView android:id="@+id/n_tl" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="" android:textSize="12sp" android:singleLine="true"
+                android:textAppearance="@style/TextAppearance.Compat.Notification" />
+            <Chronometer android:id="@+id/n_tcd" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textSize="12sp" android:textStyle="bold" android:singleLine="true"
+                android:textAppearance="@style/TextAppearance.Compat.Notification" />
+            <TextView android:id="@+id/n_tr" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="" android:textSize="12sp" android:singleLine="true" android:ellipsize="end"
+                android:textAppearance="@style/TextAppearance.Compat.Notification" />
+        </LinearLayout>
         <TextView android:id="@+id/n_task" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:text="" android:textSize="12sp" android:layout_marginTop="2dp" android:maxLines="5"
             android:visibility="gone"

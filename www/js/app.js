@@ -157,7 +157,7 @@ function syncNative() {
 }
 // today's and tomorrow's classes / exam duties / reminders for the notification bar ("ends 12:00 PM · Next starts 1:00 PM")
 function notifTasks() {
-  let l = []; try { l = upcomingItems(1).filter(x => x.sub !== 'All day').slice(0, 30).map(x => ({ s: x.at, e: x.end || 0, t: `${x.icon} ${x.title}` })); } catch { }
+  let l = []; try { l = upcomingItems(1).filter(x => x.sub !== 'All day').slice(0, 30).map(x => ({ s: x.at, e: x.end || 0, t: x.kind === 'rem' ? x.title : '', k: x.kind || '', r: x.room || '' })); } catch { }
   return (syncNative._tj = JSON.stringify(l));
 }
 // links from widget / shortcuts / notification: facultyday://punch | note | next | open
@@ -2399,7 +2399,7 @@ const leftTxt = ms => { const m = Math.ceil(ms / 60000); return m <= 1 ? 'less t
 function taskNowTick(full) {
   const el = $('#taskNow'); if (!el) return;
   if (full || !taskNowTick._t || Date.now() - taskNowTick._t > 30000) { taskNowTick._t = Date.now(); try { taskNowTick._l = upcomingItems(1).filter(x => x.sub !== 'All day'); } catch { taskNowTick._l = []; }
-    if (isNative && NT && syncNative._tj != null) { const j = JSON.stringify(taskNowTick._l.slice(0, 30).map(x => ({ s: x.at, e: x.end || 0, t: `${x.icon} ${x.title}` }))); if (j !== syncNative._tj) syncNative(); } }
+    if (isNative && NT && syncNative._tj != null) { const j = JSON.stringify(taskNowTick._l.slice(0, 30).map(x => ({ s: x.at, e: x.end || 0, t: x.kind === 'rem' ? x.title : '', k: x.kind || '', r: x.room || '' }))); if (j !== syncNative._tj) syncNative(); } }
   const now = Date.now(), L = taskNowTick._l || [];
   const run = L.filter(x => x.end && x.at <= now && x.end > now).sort((a, b) => a.end - b.end)[0];
   const nxt = L.find(x => x.at > now && x !== run);
@@ -2414,9 +2414,9 @@ function upcomingItems(days = 14) {
   for (let i = 0; i <= days; i++) {
     const d = addDays(new Date(), i), k = dkey(d), p = dayPlan(d), base = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
     if (i > 0 && (p.type === 'holiday' || p.type === 'cl' || p.type === 'ml' || p.type === 'ol')) out.push({ at: base, icon: DAY_EMO[p.type] || '🏖', title: `${TYPE_LABEL[p.type]}${p.reason ? ' — ' + p.reason : ''}`, sub: 'All day' });
-    p.classes.forEach(c => out.push({ at: base + c.start * 60000, end: base + c.end * 60000, icon: '📚', title: `Room ${c.room} · Sec ${c.section}`, sub: `${m12(c.start)} · ${c.course}` }));
-    p.duties.forEach(x => out.push({ at: base + (x.start || 540) * 60000, end: base + (x.end || ((x.start || 540) + 90)) * 60000, icon: '📝', title: `Exam duty · Room ${x.room}${x.ci ? ' (CI)' : ''}`, sub: `${x.time || ''}${x.with && x.with.length ? ' · with ' + x.with.join(', ') : ''}` }));
-    p.rems.forEach(x => out.push({ at: base + (t2m(x.time || '09:00')) * 60000, icon: '🔔', title: x.title, sub: `${x.time ? m12(t2m(x.time)) : ''}${x.note ? ' · ' + x.note : ''}` }));
+    p.classes.forEach(c => out.push({ kind: 'class', room: c.room, at: base + c.start * 60000, end: base + c.end * 60000, icon: '📚', title: `Room ${c.room} · Sec ${c.section}`, sub: `${m12(c.start)} · ${c.course}` }));
+    p.duties.forEach(x => out.push({ kind: 'duty', room: x.room, at: base + (x.start || 540) * 60000, end: base + (x.end || ((x.start || 540) + 90)) * 60000, icon: '📝', title: `Exam duty · Room ${x.room}${x.ci ? ' (CI)' : ''}`, sub: `${x.time || ''}${x.with && x.with.length ? ' · with ' + x.with.join(', ') : ''}` }));
+    p.rems.forEach(x => out.push({ kind: 'rem', at: base + (t2m(x.time || '09:00')) * 60000, icon: '🔔', title: x.title, sub: `${x.time ? m12(t2m(x.time)) : ''}${x.note ? ' · ' + x.note : ''}` }));
   }
   return out.filter(x => (x.end || x.at + 60000) > now).sort((a, b) => a.at - b.at);
 }
@@ -3355,6 +3355,8 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 73, ver: '1.1.71', date: '22 Dec 2026', items: [
+    '🔔 Notification bar: one short line under the punch timer — "Duty ends in 19:58" counting down every second, then "Next class 302 · 1:00 PM". The punch timer part looks as before.'] },
   { id: 72, ver: '1.1.70', date: '22 Dec 2026', items: [
     '🔄 Auto update is now off for new installs. Turn it on in Settings → App update; your choice (on or off) is kept in every later version. You can always tap "Check for update" to update by hand.',
     '🔔 "Show Now / Next even when not punched in" is a new option and starts off.'] },
