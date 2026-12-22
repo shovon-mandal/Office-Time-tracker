@@ -7,10 +7,10 @@
             android:text="Punched in" android:textSize="14sp" android:textStyle="bold"
             android:textAppearance="@style/TextAppearance.Compat.Notification.Title" />
         <TextView android:id="@+id/n_sub" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="" android:textSize="12sp"
+            android:text="" android:textSize="12sp" android:ellipsize="end"
             android:textAppearance="@style/TextAppearance.Compat.Notification" />
         <TextView android:id="@+id/n_task" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="" android:textSize="12sp" android:layout_marginTop="2dp" android:maxLines="2"
+            android:text="" android:textSize="12sp" android:layout_marginTop="2dp" android:maxLines="5"
             android:visibility="gone"
             android:textAppearance="@style/TextAppearance.Compat.Notification" />
     </LinearLayout>

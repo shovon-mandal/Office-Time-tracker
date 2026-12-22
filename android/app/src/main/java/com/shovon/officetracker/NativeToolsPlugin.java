@@ -65,6 +65,11 @@ public class NativeToolsPlugin extends Plugin {
         e.putString("day", call.getString("day", ""));
         e.putBoolean("showNotif", call.getBoolean("showNotif", true));
         e.putString("tasks", call.getString("tasks", "[]"));
+        e.putBoolean("nbNow", call.getBoolean("nbNow", true));
+        e.putBoolean("nbNext", call.getBoolean("nbNext", true));
+        e.putBoolean("nbAlways", call.getBoolean("nbAlways", true));
+        e.putBoolean("nbNeed", call.getBoolean("nbNeed", true));
+        e.putString("extra", call.getString("extra", ""));
         e.apply();
         TimerStatus.refresh(c);
         call.resolve();

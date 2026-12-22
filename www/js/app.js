@@ -72,7 +72,7 @@ const DEFAULTS = {
   settings: {
     name: '', initial: '', weekend: [1], weeklyHours: 36, cycleStart: 26, cycleEnd: 25, showManFlag: true, showHelp: true, autoUpdate: true, fontSize: 'n', cz: {}, hintOpen: false, animations: true, animStyle: 'tab', animSpeed: 'normal', swipeTabs: true, scrollReveal: true, splash: true, timerNotif: true, payMode: 'month', payDays: 15, payAnchor: '', segMode: 'default', segEvery: 10, segStarts: [],
     weekStartMode: 'auto', weekStart: 2, schedule: DEFAULT_SCHEDULE, theme: 'auto', countAll: false, countWeekend: false, countLeave: false, countHoliday: false, leaveCL: 15, leaveML: 10, leaveStart: '12-26',
-    notifyClass: true, notifyMins: [5, 2], classEndOn: true, classEndMins: [3], dutyEndOn: true, dutyEndMins: [10, 5, 1], notifyPunch: true, remMins: 5, invigOn: true, invigNotify: true, classesOn: true, showPct: false, balKind: 'auto', targetFromSchedule: false, needHint: true, hintKind: 'seg', nightSummary: true, nightTime: '21:00', monthSummary: true, dayTargets: {}, progressShow: { today: true, week: true, seg: true, month: true }, contactGroup: 'NUBTK', semester: '', semesterEnd: '',
+    notifyClass: true, notifyMins: [5, 2], classEndOn: true, classEndMins: [3], tnNow: true, tnNext: true, nbNow: true, nbNext: true, nbAlways: true, nbNeed: true, nbFinish: false, nbBal: false, dutyEndOn: true, dutyEndMins: [10, 5, 1], notifyPunch: true, remMins: 5, invigOn: true, invigNotify: true, classesOn: true, showPct: false, balKind: 'auto', targetFromSchedule: false, needHint: true, hintKind: 'seg', nightSummary: true, nightTime: '21:00', monthSummary: true, dayTargets: {}, progressShow: { today: true, week: true, seg: true, month: true }, contactGroup: 'NUBTK', semester: '', semesterEnd: '',
     autoBackup: true, backupTime: '23:00',
   },
   days: {},          // 'YYYY-MM-DD' -> { status, reason, note, in, out, outs:[{at,type,when}], ins:[...] }
@@ -148,7 +148,11 @@ function syncNative() {
     const k = todayKey(), act = S.active && S.active.in ? S.active.in : 0, hk = effKind(st().hintKind || 'seg');
     const need = targetMin(k) > 0 ? Math.round(needTodayMin(hk).need) : 0;
     const lbl = { today: 'Today', week: 'Week', seg: segLabel(), month: payLabel() }[hk] + ' avg';
-    NT.setTimerState({ activeIn: act, needMin: need, doneMin: act ? 0 : Math.round(workedMin(k)), label: lbl, day: k, showNotif: st().timerNotif !== false, tasks: notifTasks() }).catch(() => { });
+    const s0 = st(), extra = [];
+    if (s0.nbFinish && act && need > 0) { const left = need - workedMin(k); extra.push(left > 0 ? `🏁 Today's need done at ${ts12(Date.now() + left * 60000)}` : '✅ Today\'s need is done'); }
+    if (s0.nbBal) { const bk = effKind(s0.balKind || 'auto'), n0 = new Date(), r = bk === 'today' ? { start: n0, end: n0 } : bk === 'week' ? weekOf(n0) : bk === 'seg' ? segOf(n0) : cycleOf(n0), q = summarize(r.start, r.end), b = q.creditToDate - q.targetToDate; extra.push(`⚖️ ${{ today: 'Today', week: 'Week', seg: segLabel(), month: payLabel() }[bk]}: ${b >= 0 ? '+' : '−'}${hm(Math.abs(b))} ${b >= 0 ? 'ahead' : 'behind'}`); }
+    NT.setTimerState({ activeIn: act, needMin: need, doneMin: act ? 0 : Math.round(workedMin(k)), label: lbl, day: k, showNotif: s0.timerNotif !== false, tasks: notifTasks(),
+      nbNow: s0.nbNow !== false, nbNext: s0.nbNext !== false, nbAlways: s0.nbAlways !== false, nbNeed: s0.nbNeed !== false, extra: extra.join('\n') }).catch(() => { });
   } catch { }
 }
 // today's and tomorrow's classes / exam duties / reminders for the notification bar ("ends 12:00 PM · Next starts 1:00 PM")
@@ -1496,12 +1500,12 @@ function periodSettingsHTML(s) {
 }
 // ---- Settings: groups, a short "what's inside" line on each card, and your own order ----
 const SET_GROUPS = [['top', '⭐ Most used'], ['phone', '📱 Phone, alerts & backup'], ['look', '🎨 Look & help'], ['more', '⚙️ More']];
-const SET_DEFAULT = { top: ['profile', 'features', 'job-settings', 'schedule-target', 'leave-per-year', 'leave-form', 'holiday-list', 'notifications'], phone: ['widget-shortcuts', 'permissions', 'backup-restore'], look: ['text-size', 'animations', 'tutorial'], more: ['manual-changes', 'share-this-app'] };
+const SET_DEFAULT = { top: ['profile', 'features', 'job-settings', 'schedule-target', 'leave-per-year', 'leave-form', 'holiday-list', 'notifications'], phone: ['widget-shortcuts', 'notification-bar-now-next', 'permissions', 'backup-restore'], look: ['text-size', 'animations', 'tutorial'], more: ['manual-changes', 'share-this-app'] };
 const SET_DESC = {
   'profile': 'Name, initial, designation, department, employee ID', 'job-settings': 'Office hours a day / week, weekend, pay month',
   'schedule-target': 'Your own office time for each weekday', 'leave-per-year': 'CL / ML quota and when the leave year starts', 'leave-form': 'NUBTK form, or upload your own Word form',
   'holiday-list': 'Add holidays one by one or paste many', 'notifications': 'Class, exam / class end, punch, night and month-end reminders',
-  'widget-shortcuts': 'Home-screen widget, timer in the notification bar', 'permissions': 'Notifications, exact alarm, battery saver',
+  'widget-shortcuts': 'Home-screen widget, timer in the notification bar', 'notification-bar-now-next': 'What the notification bar and the Now / Next boxes show', 'permissions': 'Notifications, exact alarm, battery saver',
   'backup-restore': 'Auto backup, save to file, restore on a new phone', 'text-size': 'Make all text smaller or bigger',
   'animations': 'Page animations on / off and their style', 'tutorial': 'Step-by-step tours and the ? help button',
   'features': 'Turn the Classes and Exam Duty tabs on / off', 'manual-changes': 'Show the "Added manually" / "Edited" tags',
@@ -1656,6 +1660,19 @@ function renderSettings() {
     <div class="switch"><span><b>⏱ Timer in notification bar</b><br><span class="muted small">After Punch In, a pinned timer stays in the notification bar until you punch out (with a Punch out button)</span></span><input type="checkbox" data-cnt="timerNotif" ${s.timerNotif !== false ? 'checked' : ''}></div>
     <div class="grid2" style="margin-top:8px"><button class="btn" data-act="pinWidget">➕ Add widget</button><button class="btn" data-act="pinShortcut">➕ Punch shortcut</button></div>
     <p class="muted small" style="margin:8px 0 0">Widget: timer + Punch In/Out on your home screen. Or long-press the empty home screen → Widgets → FacultyDay. Long-press the app icon for Punch, Add note and Tomorrow.</p>
+  </div>
+  <div class="card"><h3><span>📲 Notification bar & Now / Next</span></h3>
+    <div class="lbl" style="margin-top:0">On the Today page</div>
+    <div class="switch"><span><b>Now box</b><br><span class="muted small">Running class / exam duty and how long it has left</span></span><input type="checkbox" data-cnt="tnNow" ${s.tnNow !== false ? 'checked' : ''}></div>
+    <div class="switch"><span><b>Next box</b><br><span class="muted small">What comes next and how long until it starts</span></span><input type="checkbox" data-cnt="tnNext" ${s.tnNext !== false ? 'checked' : ''}></div>
+    <div class="lbl">In the notification bar</div>
+    <div class="switch"><span><b>▶ Current task ends</b><br><span class="muted small">e.g. "Exam duty · Room 106 ends 12:00 PM"</span></span><input type="checkbox" data-cnt="nbNow" ${s.nbNow !== false ? 'checked' : ''}></div>
+    <div class="switch"><span><b>⏭ Next task starts</b><br><span class="muted small">e.g. "Next: Room 405 starts 1:00 PM"</span></span><input type="checkbox" data-cnt="nbNext" ${s.nbNext !== false ? 'checked' : ''}></div>
+    <div class="switch"><span><b>Show these even when not punched in</b><br><span class="muted small">Otherwise they appear only with the punch timer</span></span><input type="checkbox" data-cnt="nbAlways" ${s.nbAlways !== false ? 'checked' : ''}></div>
+    <div class="switch"><span><b>⏱ Need today</b><br><span class="muted small">Hours needed today, with the punch timer</span></span><input type="checkbox" data-cnt="nbNeed" ${s.nbNeed !== false ? 'checked' : ''}></div>
+    <div class="switch"><span><b>🏁 Need done at</b> <span class="pill" style="font-size:10px;padding:1px 6px">new</span><br><span class="muted small">The time today's need will be complete</span></span><input type="checkbox" data-cnt="nbFinish" ${s.nbFinish ? 'checked' : ''}></div>
+    <div class="switch"><span><b>⚖️ Balance till today</b> <span class="pill" style="font-size:10px;padding:1px 6px">new</span><br><span class="muted small">Ahead / behind for the period shown in Balance till today</span></span><input type="checkbox" data-cnt="nbBal" ${s.nbBal ? 'checked' : ''}></div>
+    <p class="muted small" style="margin:6px 0 0">The punch timer itself is switched in Widget & shortcuts.</p>
   </div>
   <div class="card"><h3><span>Notifications ${ib('notifications')}</span></h3>
     <div class="switch"><span><b>🌙 Night-before summary</b><br><span class="muted small">One notification with tomorrow's office time, classes, exam duties and reminders</span></span><input type="checkbox" id="sNight" ${s.nightSummary ? 'checked' : ''}></div>
@@ -2386,10 +2403,10 @@ function taskNowTick(full) {
   const now = Date.now(), L = taskNowTick._l || [];
   const run = L.filter(x => x.end && x.at <= now && x.end > now).sort((a, b) => a.end - b.end)[0];
   const nxt = L.find(x => x.at > now && x !== run);
-  const line = (cls, lbl, x, txt) => `<div class="tn ${cls}"><span class="tn-l">${lbl}</span><span class="tn-t">${x.icon} ${esc(x.title)}</span><span class="tn-w">${txt}</span></div>`;
+  const line = (cls, lbl, x, txt) => `<div class="tn ${cls}"><span class="tn-l">${lbl}</span><span class="tn-t">${x.icon} ${esc(x.title)}</span><span class="tn-w">${txt}</span><button class="tn-x" data-act="tnHide" data-k="${cls === 'run' ? 'tnNow' : 'tnNext'}" aria-label="Hide">×</button></div>`;
   const nd = x => dkey(new Date(x.at)) === todayKey() ? '' : 'tomorrow ';
-  const h = (run ? line('run', 'Now', run, `<b>${leftTxt(run.end - now)}</b> left · ends ${ts12(run.end)}`) : '')
-    + (nxt ? line('next', 'Next', nxt, `starts in <b>${leftTxt(nxt.at - now)}</b> · ${nd(nxt)}${ts12(nxt.at)}`) : '');
+  const h = (run && st().tnNow !== false ? line('run', 'Now', run, `<b>${leftTxt(run.end - now)}</b> left · ends ${ts12(run.end)}`) : '')
+    + (nxt && st().tnNext !== false ? line('next', 'Next', nxt, `starts in <b>${leftTxt(nxt.at - now)}</b> · ${nd(nxt)}${ts12(nxt.at)}`) : '');
   if (el._h !== h) { el.innerHTML = h; el._h = h; }
 }
 function upcomingItems(days = 14) {
@@ -3338,6 +3355,10 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 71, ver: '1.1.69', date: '22 Dec 2026', items: [
+    '🔔 Notification bar: current task end time and next task start time now show clearly (also when you are not punched in), and stay readable when the notification is folded.',
+    '📲 New Settings → Notification bar & Now / Next: choose what the notification bar shows — current task, next task, need today, and new (off by default) "Need done at" and "Balance till today".',
+    '× Today: hide the Now or Next box with its ×; turn it back on in the same Settings card.'] },
   { id: 70, ver: '1.1.68', date: '22 Dec 2026', items: [
     '⏱ Today: the Now / Next boxes moved below the Punch button.'] },
   { id: 69, ver: '1.1.67', date: '22 Dec 2026', items: [
@@ -3789,6 +3810,7 @@ document.addEventListener('click', async e => {
     case 'dial': return dial(el.dataset.num);
     case 'examContacts': return examContactsModal();
     case 'idCard': return idCardModal();
+    case 'tnHide': { st()[el.dataset.k] = false; save(); taskNowTick(true); return toast('Hidden — turn it on again in Settings → Notification bar & Now / Next', 3500); }
     case 'needHelp': { const h = $('#helpCard'); if (h) { h.classList.remove('closed'); h.scrollIntoView({ behavior: 'smooth', block: 'start' }); } return; }
     case 'saveCRs': return saveContacts(myCRs().map(contactForCR), 'CR/ACR');
     case 'selMode': { const k = el.dataset.kind; selMode[k] = !selMode[k]; selected[k].clear(); return renderClasses(); }
