@@ -520,7 +520,7 @@ html[data-fs=l] #app, html[data-fs=l] #modal { zoom: 1.12; }
 .blockci .cirm { font-weight: 600; opacity: .8; margin-left: 4px; padding-left: 6px; border-left: 1px solid currentColor; }
 
 /* Now / Next under the circle */
-.tasknow { display: grid; gap: 6px; margin: 2px 0 10px; }
+.tasknow { display: grid; gap: 6px; margin: 10px 0 4px; }
 .tasknow:empty { display: none; }
 .tn { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: center; padding: 7px 10px; border-radius: 12px; background: var(--card2); border: 1px solid var(--line); text-align: left; font-size: 13px; line-height: 1.3; }
 .tn-l { grid-row: span 2; font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .4px; padding: 3px 7px; border-radius: 7px; color: #fff; background: var(--primary); }

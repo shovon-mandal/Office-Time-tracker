@@ -671,7 +671,6 @@ function renderHome() {
       <div class="ring-center"><div class="ring-pct" id="ringPct"></div><div class="clock" id="clk">00:00:00</div><div class="clock-sub" id="clkSub">today</div><div class="delta" id="dlt"></div>
         <div class="ringleft" id="dlLeftBox"><span id="dlLeftLbl"></span> <b id="dlLeft"></b></div><div class="ringnext" id="ringNext"></div></div>
     </div>
-    <div class="tasknow" id="taskNow"></div>
     <div class="muted small" id="finishAt" style="margin:-4px 0 10px"></div><div class="small" id="myTime"></div>
     <div class="twin" id="twin"></div>
 
@@ -681,6 +680,7 @@ function renderHome() {
     ${punchedOut ? '' : `<button class="btn punch-btn ${S.active ? 'bad' : 'ok'}" data-act="punch" id="punchBtn">${S.active && dkey(new Date(S.active.in)) !== k ? '✎  Fix missed punch out' : S.active ? '■  Punch Out' : '▶  Punch In'}</button>`}
     ${status !== 'work' && rec.present && !rec.in && !S.active ? '<button class="btn sm ghost" data-act="notPresent" style="margin-top:6px">Undo — not working today</button>' : ''}`}
     ${punchedOut ? `<div class="row between doneRow"><span class="ok-t">✅ Punched out</span><button class="btn sm punch-mini" data-act="punch" id="punchBtn">↻ Punch Out</button></div>` : ''}
+    <div class="tasknow" id="taskNow"></div>
     <div class="actrow">
       ${dayStatusPicker(k, status, rec, 'sel')}
       <button class="pillbtn ${rec.note ? 'on' : ''}" data-act="noteEdit">📝 Note${rec.note ? ' ✓' : ''}</button>
@@ -3338,6 +3338,8 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 70, ver: '1.1.68', date: '22 Dec 2026', items: [
+    '⏱ Today: the Now / Next boxes moved below the Punch button.'] },
   { id: 69, ver: '1.1.67', date: '22 Dec 2026', items: [
     '⏱ Today: two lines under the circle — "Now" shows how long the running class / exam duty has left, "Next" shows how long until the next one starts (e.g. starts in 47 min · 1:00 PM).',
     '🔔 Notification bar: the punch timer also shows when the running class / exam duty ends and when the next one starts.',
