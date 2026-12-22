@@ -69,11 +69,10 @@ public class TimerStatus {
         // one short line: "Duty ends in 19:58 · Next class 302 · 1:00 PM" (the countdown ticks by itself)
         String left = "", right = "";
         boolean cd = t.runEnd > 0 && Build.VERSION.SDK_INT >= 24;
-        if (t.runEnd > 0) { left = t.runTxt + (cd ? " ends in " : " ends " + t12(t.runEnd)); }
-        if (!t.next.isEmpty()) right = (t.runEnd > 0 ? " · " : "") + t.next;
-        String plain = (t.runEnd > 0 ? t.runTxt + " ends " + t12(t.runEnd) : "") + right;
-        RemoteViews small = view(c, title, sub, hasTask, cd, t.runEnd, left, right, "", punched, in, true);
-        RemoteViews big = view(c, title, sub, hasTask, cd, t.runEnd, left, right, extra, punched, in, false);
+        if (t.runEnd > 0) { left = "▶ " + t.runTxt + (cd ? " ends in " : " ends " + t12(t.runEnd)); }
+        String plain = (t.runEnd > 0 ? t.runTxt + " ends " + t12(t.runEnd) : "") + (t.runEnd > 0 && !t.next.isEmpty() ? " · " : "") + t.next;
+        RemoteViews small = view(c, title, sub, hasTask, cd, t.runEnd, left, t.next, "", punched, in, true);
+        RemoteViews big = view(c, title, sub, hasTask, cd, t.runEnd, left, t.next, extra, punched, in, false);
         NotificationCompat.Builder b = new NotificationCompat.Builder(c, CH)
             .setSmallIcon(R.drawable.ic_stat_notify)
             .setContentTitle(title).setContentText(hasTask ? plain : sub)
@@ -92,16 +91,21 @@ public class TimerStatus {
         nm.notify(NID, b.build());
     }
 
-    static RemoteViews view(Context c, String title, String sub, boolean hasTask, boolean cd, long runEnd, String left, String right, String extra, boolean punched, long in, boolean folded) {
+    static RemoteViews view(Context c, String title, String sub, boolean hasTask, boolean cd, long runEnd, String left, String next, String extra, boolean punched, long in, boolean folded) {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.notif_timer);
         v.setTextViewText(R.id.n_title, title);
         v.setTextViewText(R.id.n_sub, sub);
-        // folded: title + the short task line (or "Need today" when there is no task); opened: title, need, task line, extras
+        // two short lines: "Duty ends in 19:58" (ticking) and "Next duty 304 · tomorrow 10:30 AM".
+        // Folded there is room for two lines only, so the title and "Need today" step aside when a task is shown.
+        boolean twoTask = runEnd > 0 && !next.isEmpty();
+        v.setViewVisibility(R.id.n_title, folded && hasTask && (twoTask || punched) ? android.view.View.GONE : android.view.View.VISIBLE);
         boolean showSub = !sub.isEmpty() && (!folded || !hasTask);
         v.setViewVisibility(R.id.n_sub, showSub ? android.view.View.VISIBLE : android.view.View.GONE);
-        v.setViewVisibility(R.id.n_trow, hasTask ? android.view.View.VISIBLE : android.view.View.GONE);
+        v.setViewVisibility(R.id.n_trow, runEnd > 0 ? android.view.View.VISIBLE : android.view.View.GONE);
         v.setTextViewText(R.id.n_tl, left);
-        v.setTextViewText(R.id.n_tr, right);
+        v.setTextViewText(R.id.n_tr, "");
+        v.setTextViewText(R.id.n_next, next);
+        v.setViewVisibility(R.id.n_next, next.isEmpty() ? android.view.View.GONE : android.view.View.VISIBLE);
         if (cd && Build.VERSION.SDK_INT >= 24) {
             v.setChronometer(R.id.n_tcd, SystemClock.elapsedRealtime() + (runEnd - System.currentTimeMillis()), null, true);
             v.setChronometerCountDown(R.id.n_tcd, true);
@@ -133,7 +137,7 @@ public class TimerStatus {
                     if (wake == 0 || st < wake) wake = st;
                     boolean sameDay = today.equals(new SimpleDateFormat("yyyyMMdd", Locale.US).format(new Date(st)));
                     if (wantNext && r.next.isEmpty() && (punched || sameDay)) {
-                        String what = kindName(k).isEmpty() ? (txt.isEmpty() ? "" : txt) : kindName(k).toLowerCase(Locale.US) + (room.isEmpty() ? "" : " " + room);
+                        String what = kindName(k).isEmpty() ? "task: " + (txt.isEmpty() ? "reminder" : txt) : kindName(k).toLowerCase(Locale.US) + (room.isEmpty() ? "" : " " + room);
                         r.next = "Next " + what + " · " + (sameDay ? "" : "tomorrow ") + t12(st);
                     }
                 }

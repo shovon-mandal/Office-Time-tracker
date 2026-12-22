@@ -499,8 +499,8 @@ html[data-fs=l] #app, html[data-fs=l] #modal { zoom: 1.12; }
 
 /* date boxes always day/month/year */
 .dmywrap { position: relative; display: block; flex: 1; min-width: 0; }
-.dmywrap > input[type=date] { width: 100%; color: transparent !important; }
-.dmywrap > input[type=date]::-webkit-datetime-edit { color: transparent; }
+.dmywrap > input[type=date], .dmywrap > input[type=time] { width: 100%; color: transparent !important; }
+.dmywrap > input[type=date]::-webkit-datetime-edit, .dmywrap > input[type=time]::-webkit-datetime-edit { color: transparent; }
 .dmywrap > .dmytxt { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--text); font: inherit; font-size: 15px; white-space: nowrap; }
 .dmywrap > .dmytxt.empty { color: var(--muted); }
 

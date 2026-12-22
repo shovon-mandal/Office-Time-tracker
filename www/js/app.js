@@ -627,11 +627,13 @@ new MutationObserver(() => applyCollapse()).observe(document.getElementById('vie
 // every date box shows day / month / year (e.g. 19/12/2026), whatever the phone's language is
 const dmy = v => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ''); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; };
 function dmyInputs(root = document) {
-  root.querySelectorAll('input[type=date]:not([data-dmy])').forEach(inp => {
-    inp.dataset.dmy = '1';
+  // date boxes show dd/mm/yyyy, time boxes always show AM / PM (whatever the phone's 12/24-hour setting is)
+  root.querySelectorAll('input[type=date]:not([data-dmy]), input[type=time]:not([data-dmy])').forEach(inp => {
+    inp.dataset.dmy = '1'; const isT = inp.type === 'time';
     const w = document.createElement('span'); w.className = 'dmywrap'; inp.parentNode.insertBefore(w, inp); w.appendChild(inp);
+    if (inp.style.width) { w.style.width = inp.style.width; w.style.flex = 'none'; inp.style.width = '100%'; }
     const t = document.createElement('span'); t.className = 'dmytxt'; w.appendChild(t);
-    const upd = () => { t.textContent = dmy(inp.value) || 'dd/mm/yyyy'; t.classList.toggle('empty', !inp.value); };
+    const upd = () => { t.textContent = isT ? (/^\d{1,2}:\d{2}/.test(inp.value) ? m12(t2m(inp.value)) : '--:-- AM') : (dmy(inp.value) || 'dd/mm/yyyy'); t.classList.toggle('empty', !inp.value); };
     inp.addEventListener('input', upd); inp.addEventListener('change', upd); inp.addEventListener('blur', upd); upd();
     const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
     Object.defineProperty(inp, 'value', { configurable: true, get() { return desc.get.call(this); }, set(v) { desc.set.call(this, v); upd(); } });
@@ -757,6 +759,7 @@ function tick(full) {
   if (tick._day && tick._day !== k) { tick._day = k; return renderHome(); }
   tick._day = k;
   taskNowTick(full);
+  $$('[data-wl]').forEach(e => { const [a, b] = e.dataset.wl.split('|').map(Number), v = whenLabel(a, b || undefined); if (e.textContent !== v) e.textContent = v; });
   const hk = effKind(st().hintKind || 'seg');
   if (!tick._n || tick._nk !== hk + k || Date.now() - tick._nt > 30000) { tick._n = needTodayMin(hk); tick._nk = hk + k; tick._nt = Date.now();
     const n0 = new Date(), r0 = hk === 'week' ? weekOf(n0) : hk === 'seg' ? segOf(n0) : hk === 'month' ? cycleOf(n0) : null;
@@ -1562,7 +1565,7 @@ function renderSettings() {
   view.innerHTML = `
   <div class="card updcard"><div class="row between" style="align-items:center"><b>🆕 App update</b><span class="muted small" id="verTxt">Version …</span></div>
     <button class="btn primary block" data-act="checkUpdate" style="margin-top:8px">🔄 Check for update</button>
-    ${S.meta.updateInfo ? `<div class="muted small" style="margin-top:6px">Last check ${new Date(S.meta.updateInfo.at).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}: ${S.meta.updateInfo.err ? `<span style="color:var(--bad)">failed — ${esc(S.meta.updateInfo.err)}</span>` : `latest is <b>${esc(S.meta.updateInfo.latest || '?')}</b>${S.meta.update ? ' — <b>update available</b>' : ' — you are up to date ✓'}`}</div>` : ''}
+    ${S.meta.updateInfo ? `<div class="muted small" style="margin-top:6px">Last check ${new Date(S.meta.updateInfo.at).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true })}: ${S.meta.updateInfo.err ? `<span style="color:var(--bad)">failed — ${esc(S.meta.updateInfo.err)}</span>` : `latest is <b>${esc(S.meta.updateInfo.latest || '?')}</b>${S.meta.update ? ' — <b>update available</b>' : ' — you are up to date ✓'}`}</div>` : ''}
     <div class="switch" style="margin-top:8px"><span><b>🔄 Auto update</b><br><span class="muted small">New versions download and install by themselves — when you open the app, and in the background every few hours. Your data stays. The first time Android may ask once; after that it is silent (Android 12+).</span></span><input type="checkbox" data-cnt="autoUpdate" ${st().autoUpdate !== false ? 'checked' : ''}></div>
     <button class="btn sm ghost" data-act="whatsNew" style="margin-top:6px">🆕 What's new</button>
   </div>
@@ -2395,7 +2398,7 @@ async function renderNextDay() {
 // "Upcoming" — the next things from now (classes, exam duties, reminders, holidays)
 let upOpen = false;
 // Two short lines under the circle: what is running now (time left) and what comes next (time until it starts)
-const leftTxt = ms => { const m = Math.ceil(ms / 60000); return m <= 1 ? 'less than 1 min' : m < 60 ? `${m} min` : hm(m); };
+const leftTxt = ms => { const t = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), sc = t % 60; return h ? `${h}h ${pad(m)}m ${pad(sc)}s` : m ? `${m}m ${pad(sc)}s` : `${sc}s`; };
 function taskNowTick(full) {
   const el = $('#taskNow'); if (!el) return;
   if (full || !taskNowTick._t || Date.now() - taskNowTick._t > 30000) { taskNowTick._t = Date.now(); try { taskNowTick._l = upcomingItems(1).filter(x => x.sub !== 'All day'); } catch { taskNowTick._l = []; }
@@ -2423,15 +2426,15 @@ function upcomingItems(days = 14) {
 function whenLabel(at, end) {
   const d = new Date(at), k = dkey(d), t = todayKey(), tm = dkey(addDays(new Date(), 1));
   const left = at - Date.now();
-  if (left <= 0) return end ? `● Running · ends in ${hm(Math.max(0, end - Date.now()) / 60000)}` : '● Now';
-  if (k === t) return left < 3600000 ? `In ${Math.round(left / 60000)} min` : `Today, in ${hm(left / 60000)}`;
+  if (left <= 0) return end ? `● Running · ends in ${leftTxt(end - Date.now())}` : '● Now';
+  if (k === t) return left < 3600000 ? `In ${leftTxt(left)}` : `Today, in ${leftTxt(left)}`;
   if (k === tm) return 'Tomorrow';
   return `${DOW[d.getDay()]}, ${fmtD(d)}`;
 }
 function upcomingCard() {
   if (st().invigOn && S.invig && !window.Parser) { loadInvigParser().then(() => { if (tab === 'home' && homeView === 'today') renderHome(); }); }
   const items = upcomingItems();
-  const row = (x, big) => `<div class="li" style="${big ? 'padding:4px 0 8px' : ''}"><div class="avatar" style="${big ? 'width:46px;height:46px;font-size:22px' : 'font-size:18px'}">${x.icon}</div><div class="grow"><b style="${big ? 'font-size:16px' : ''}">${esc(x.title)}</b><span>${esc(x.sub)}</span></div><span class="pill ${x.at - Date.now() < 3600000 ? 'ok' : ''}" style="white-space:nowrap">${whenLabel(x.at, x.end)}</span></div>`;
+  const row = (x, big) => `<div class="li" style="${big ? 'padding:4px 0 8px' : ''}"><div class="avatar" style="${big ? 'width:46px;height:46px;font-size:22px' : 'font-size:18px'}">${x.icon}</div><div class="grow"><b style="${big ? 'font-size:16px' : ''}">${esc(x.title)}</b><span>${esc(x.sub)}</span></div><span class="pill ${x.at - Date.now() < 3600000 ? 'ok' : ''}" style="white-space:nowrap" data-wl="${x.at}|${x.end || 0}">${whenLabel(x.at, x.end)}</span></div>`;
   if (!items.length) return `<div class="card"><h3><span>⏭ Upcoming</span></h3><div class="empty">Nothing coming up in the next 2 weeks 🎉</div></div>`;
   const more = items.slice(1, 11);
   return `<div class="card"><h3><span>⏭ Upcoming</span><span class="sub">${items.length > 10 ? '10+' : items.length} item${items.length > 1 ? 's' : ''}</span></h3>
@@ -2569,7 +2572,7 @@ let homeOpen = { today: false };
 function nextUpCard(now, todays, nextIdx, nx, k) {
   const t = todayTasksParts(now, todays, nextIdx, nx, k), items = upcomingItems(), first = items[0];
   const showCls = st().classesOn !== false;
-  const big = first ? `<div class="li nextbig"><div class="avatar">${first.icon}</div><div class="grow"><b>${esc(first.title)}</b><span>${esc(first.sub)}</span></div><span class="pill ${first.at - Date.now() < 3600000 ? 'ok' : ''}" style="white-space:nowrap">${whenLabel(first.at, first.end)}</span></div>`
+  const big = first ? `<div class="li nextbig"><div class="avatar">${first.icon}</div><div class="grow"><b>${esc(first.title)}</b><span>${esc(first.sub)}</span></div><span class="pill ${first.at - Date.now() < 3600000 ? 'ok' : ''}" style="white-space:nowrap" data-wl="${first.at}|${first.end || 0}">${whenLabel(first.at, first.end)}</span></div>`
     : `<div class="empty" style="padding:8px">Nothing coming up in the next 2 weeks 🎉</div>`;
   const cnt = [showCls && t.cls ? `${t.cls} class${t.cls === 1 ? '' : 'es'}` : '', t.duties ? `${t.duties} dut${t.duties === 1 ? 'y' : 'ies'}` : '', t.rems ? `${t.rems} reminder${t.rems === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ') || 'nothing';
   const more = items.slice(1, 11);
@@ -2578,7 +2581,7 @@ function nextUpCard(now, todays, nextIdx, nx, k) {
     ${big}
     <div class="nu-links"><button class="linkbtn" data-act="homeOpen" data-v="today">Today: ${cnt} ${homeOpen.today ? '▴' : '▾'}</button>${more.length ? `<button class="linkbtn" data-act="upToggle">Upcoming: ${more.length} more ${upOpen ? '▴' : '▾'}</button>` : ''}</div>
     ${homeOpen.today ? `<div class="nu-body">${showCls && S.classes.length ? `<div style="text-align:right;margin-bottom:4px">${routineDateHTML(true)}</div>` : ''}${t.html}</div>` : ''}
-    ${upOpen && more.length ? `<div class="nu-body"><div class="daytitle">⏭ Upcoming</div>${more.map(x => `<div class="li"><div class="avatar" style="font-size:18px">${x.icon}</div><div class="grow"><b>${esc(x.title)}</b><span>${esc(x.sub)}</span></div><span class="pill" style="white-space:nowrap">${whenLabel(x.at, x.end)}</span></div>`).join('')}</div>` : ''}
+    ${upOpen && more.length ? `<div class="nu-body"><div class="daytitle">⏭ Upcoming</div>${more.map(x => `<div class="li"><div class="avatar" style="font-size:18px">${x.icon}</div><div class="grow"><b>${esc(x.title)}</b><span>${esc(x.sub)}</span></div><span class="pill" style="white-space:nowrap" data-wl="${x.at}|${x.end || 0}">${whenLabel(x.at, x.end)}</span></div>`).join('')}</div>` : ''}
   </div>`;
 }
 function todayTasksParts(now, todays, nextIdx, nx, k) {
@@ -2891,7 +2894,7 @@ function idView(label) {
 }
 function photoView(k, id, back) {
   const p = photosOf(k).find(x => x.id === id); if (!p) return photosModal(k, back);
-  openModal(`<h2>${esc(p.kind || 'Photo')}</h2><div class="muted small">${fmtDL(pkey(k))} · added ${new Date(p.at).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</div>
+  openModal(`<h2>${esc(p.kind || 'Photo')}</h2><div class="muted small">${fmtDL(pkey(k))} · added ${new Date(p.at).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true })}</div>
     <img src="${PH[id] || ''}" style="width:100%;border-radius:12px;margin-top:10px" alt="">
     <div class="grid2" style="margin-top:10px"><button class="btn" id="pvShare">📤 Share / save</button><button class="btn bad" id="pvDel">🗑 Delete</button></div>
     <button class="btn ghost block" id="pvBack" style="margin-top:8px">← Back</button>`);
@@ -3071,7 +3074,7 @@ async function configureBackup() {
 let backupInfoCache = null;
 function backupInfoHTML() {
   const r = backupInfoCache; if (!r) return '';
-  const f = t => new Date(t).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const f = t => new Date(t).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
   return `${r.last ? `Last backup: <b>${f(r.last)}</b>` : 'No automatic backup yet'}${r.lastError ? ` · <span style="color:var(--bad)">last try failed: ${esc(r.lastError)}</span>` : ''}${r.enabled && r.next ? `<br>Next: ${f(r.next)}` : ''}`;
 }
 async function autoBackup() { return configureBackup(); }
@@ -3355,6 +3358,12 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 76, ver: '1.1.72', date: '22 Dec 2026', items: [
+    '🔔 Notification bar: two short lines — "▶ Duty ends in 19:58" (ticking) and "Next duty 304 · tomorrow 10:30 AM" (or next class / next task), so the next one is never cut off.'] },
+  { id: 75, ver: '1.1.72', date: '22 Dec 2026', items: [
+    '⏱ Every countdown now ticks with seconds — Now / Next boxes (e.g. 19m 58s left, starts in 1h 02m 06s) and Next up / Upcoming ("In 12m 04s").'] },
+  { id: 74, ver: '1.1.72', date: '22 Dec 2026', items: [
+    '🕘 All times show AM / PM — also in time boxes (office time, reminders, classes, exam duty) and "added / last check" times, even if the phone uses 24-hour time.'] },
   { id: 73, ver: '1.1.71', date: '22 Dec 2026', items: [
     '🔔 Notification bar: one short line under the punch timer — "Duty ends in 19:58" counting down every second, then "Next class 302 · 1:00 PM". The punch timer part looks as before.'] },
   { id: 72, ver: '1.1.70', date: '22 Dec 2026', items: [
