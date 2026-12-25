@@ -163,7 +163,11 @@ public class TimerStatus {
         long in = s.getLong("activeIn", 0), need = s.getLong("needMin", 0), done = s.getLong("doneMin", 0);
         String day = s.getString("day", ""), today = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
         if (!today.equals(day)) { done = 0; }
+        org.json.JSONObject off = null; // today is a holiday / leave / weekend: no punch needed
+        try { off = new org.json.JSONObject(s.getString("offDays", "{}")).optJSONObject(today); } catch (Exception ignored) {}
+        boolean isOff = in <= 0 && done <= 0 && off != null;
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_punch);
+        v.setTextColor(R.id.w_btn, isOff ? 0xFFFFFFFF : 0xFF0B1020);
         if (in > 0) {
             long base = SystemClock.elapsedRealtime() - (System.currentTimeMillis() - in);
             v.setChronometer(R.id.w_chrono, base, null, true);
@@ -172,6 +176,15 @@ public class TimerStatus {
             v.setTextViewText(R.id.w_sub, "In " + t12(in) + (need > 0 ? " · need " + hm(need) : ""));
             v.setTextViewText(R.id.w_btn, "■  Punch Out");
             v.setInt(R.id.w_btn, "setBackgroundResource", R.drawable.widget_btn_out);
+        } else if (isOff) {
+            String why = off.optString("r");
+            v.setChronometer(R.id.w_chrono, SystemClock.elapsedRealtime(), null, false);
+            v.setViewVisibility(R.id.w_chrono, android.view.View.GONE);
+            v.setViewVisibility(R.id.w_state, android.view.View.VISIBLE);
+            v.setTextViewText(R.id.w_state, off.optString("t", "Holiday"));
+            v.setTextViewText(R.id.w_sub, why.isEmpty() ? "No punch needed today" : why);
+            v.setTextViewText(R.id.w_btn, "Open app");
+            v.setInt(R.id.w_btn, "setBackgroundResource", R.drawable.widget_btn_off);
         } else {
             v.setChronometer(R.id.w_chrono, SystemClock.elapsedRealtime(), null, false);
             v.setViewVisibility(R.id.w_chrono, android.view.View.GONE);
@@ -181,9 +194,21 @@ public class TimerStatus {
             v.setTextViewText(R.id.w_btn, done > 0 ? "↻  Punch Out" : "▶  Punch In");
             v.setInt(R.id.w_btn, "setBackgroundResource", done > 0 ? R.drawable.widget_btn_out : R.drawable.widget_btn_in);
         }
-        v.setOnClickPendingIntent(R.id.w_btn, deep(c, "punch", 7821));
+        v.setOnClickPendingIntent(R.id.w_btn, isOff ? deep(c, "open", 7822) : deep(c, "punch", 7821));
         v.setOnClickPendingIntent(R.id.w_root, deep(c, "open", 7822));
         v.setOnClickPendingIntent(R.id.w_note, deep(c, "note", 7823));
         am.updateAppWidget(ids, v);
+        midnight(c, ids);
+    }
+
+    /** Re-draw the widget just after midnight, when a holiday / leave / weekend starts or ends. */
+    static void midnight(Context c, int[] ids) {
+        android.app.AlarmManager al = (android.app.AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        if (al == null) return;
+        java.util.Calendar d = java.util.Calendar.getInstance();
+        d.add(java.util.Calendar.DAY_OF_MONTH, 1);
+        d.set(java.util.Calendar.HOUR_OF_DAY, 0); d.set(java.util.Calendar.MINUTE, 0); d.set(java.util.Calendar.SECOND, 5);
+        Intent i = new Intent(c, PunchWidget.class).setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE).putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids);
+        al.set(android.app.AlarmManager.RTC, d.getTimeInMillis(), PendingIntent.getBroadcast(c, 7824, i, PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0)));
     }
 }

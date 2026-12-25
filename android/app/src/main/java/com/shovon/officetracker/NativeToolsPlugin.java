@@ -63,6 +63,7 @@ public class NativeToolsPlugin extends Plugin {
         e.putLong("doneMin", call.getInt("doneMin", 0));
         e.putString("label", call.getString("label", ""));
         e.putString("day", call.getString("day", ""));
+        e.putString("offDays", call.getString("offDays", "{}"));
         e.putBoolean("showNotif", call.getBoolean("showNotif", true));
         e.putString("tasks", call.getString("tasks", "[]"));
         e.putBoolean("nbNow", call.getBoolean("nbNow", true));

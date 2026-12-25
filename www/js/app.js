@@ -151,9 +151,18 @@ function syncNative() {
     const s0 = st(), extra = [];
     if (s0.nbFinish && act && need > 0) { const left = need - workedMin(k); extra.push(left > 0 ? `🏁 Today's need done at ${ts12(Date.now() + left * 60000)}` : '✅ Today\'s need is done'); }
     if (s0.nbBal) { const bk = effKind(s0.balKind || 'auto'), n0 = new Date(), r = bk === 'today' ? { start: n0, end: n0 } : bk === 'week' ? weekOf(n0) : bk === 'seg' ? segOf(n0) : cycleOf(n0), q = summarize(r.start, r.end), b = q.creditToDate - q.targetToDate; extra.push(`⚖️ ${{ today: 'Today', week: 'Week', seg: segLabel(), month: payLabel() }[bk]}: ${b >= 0 ? '+' : '−'}${hm(Math.abs(b))} ${b >= 0 ? 'ahead' : 'behind'}`); }
-    NT.setTimerState({ activeIn: act, needMin: need, doneMin: act ? 0 : Math.round(workedMin(k)), label: lbl, day: k, showNotif: s0.timerNotif !== false, tasks: notifTasks(),
+    NT.setTimerState({ activeIn: act, needMin: need, doneMin: act ? 0 : Math.round(workedMin(k)), label: lbl, day: k, offDays: offDaysJson(), showNotif: s0.timerNotif !== false, tasks: notifTasks(),
       nbNow: s0.nbNow !== false, nbNext: s0.nbNext !== false, nbAlways: !!s0.nbAlways, nbNeed: s0.nbNeed !== false, extra: extra.join('\n') }).catch(() => { });
   } catch { }
+}
+// off days (weekend / leave / holiday, no punch needed) for the next 60 days, so the widget is right even if the app is not opened
+function offDaysJson() {
+  const o = {};
+  for (let i = 0; i < 60; i++) {
+    const k = dkey(addDays(new Date(), i)), t = dayType(k), r = S.days[k] || {};
+    if (t !== 'work' && !r.present && !r.in) o[k] = { t: `${DAY_EMO[t] ? DAY_EMO[t] + ' ' : ''}${TYPE_LABEL[t]}`, r: reasonOf(k) };
+  }
+  return JSON.stringify(o);
 }
 // today's and tomorrow's classes / exam duties / reminders for the notification bar ("ends 12:00 PM · Next starts 1:00 PM")
 function notifTasks() {
@@ -3358,6 +3367,8 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 77, ver: '1.1.73', date: '25 Dec 2026', items: [
+    '📱 Widget: on a holiday, leave or weekend it shows the day (e.g. 🔐 Holiday) instead of Punch In. Tap it to open the app.'] },
   { id: 76, ver: '1.1.72', date: '22 Dec 2026', items: [
     '🔔 Notification bar: two short lines — "▶ Duty ends in 19:58" (ticking) and "Next duty 304 · tomorrow 10:30 AM" (or next class / next task), so the next one is never cut off.'] },
   { id: 75, ver: '1.1.72', date: '22 Dec 2026', items: [
