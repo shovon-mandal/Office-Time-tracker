@@ -3385,6 +3385,8 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 80, ver: '1.1.76', date: '26 Dec 2026', items: [
+    '⏱ Timer ring: the seconds should keep moving by themselves, without scrolling or touching the screen.'] },
   { id: 79, ver: '1.1.75', date: '26 Dec 2026', items: [
     '⏭ The small "Next" class / duty / task is back inside the timer ring. It shows when the timer is not running (before punch in, after punch out and on off days).'] },
   { id: 78, ver: '1.1.74', date: '25 Dec 2026', items: [
