@@ -807,8 +807,8 @@ function tick(full) {
   if (full || !tick._p || Date.now() - tick._p > 30000) {
     tick._p = Date.now();
     const tw = $('#twin'); if (tw) tw.innerHTML = twinHTML();
-    const rn = $('#ringNext'); if (rn) { const nx0 = null;
-      rn.innerHTML = nx0 ? `<span class="rn-l">Next</span> ${nx0.icon} <b>${esc(nx0.title)}</b><br><span class="rn-w">${esc(whenLabel(nx0.at, nx0.end))}${/AM|PM/.test(whenLabel(nx0.at, nx0.end)) || nx0.allDay ? '' : ' · ' + ts12(nx0.at)}</span>` : ''; }
+    const rn = $('#ringNext'); if (rn) { const nx0 = S.active ? null : upcomingItems().find(x => x.sub !== 'All day'), wl = nx0 ? whenLabel(nx0.at, nx0.end) : ''; // small next class / duty / reminder while the timer is not running
+      rn.innerHTML = nx0 ? `<span class="rn-l">${nx0.at <= Date.now() ? 'Now' : 'Next'}</span> ${nx0.icon} <b>${esc(nx0.title.replace('Exam duty', 'Duty'))}</b><br><span class="rn-w">${esc(wl)}${nx0.at <= Date.now() ? '' : ' · ' + ts12(nx0.at)}</span>` : ''; }
     const wk = weekOf(now), cy = cycleOf(now), sg = segOf(now);
     const sw = summarize(wk.start, wk.end), sc = summarize(cy.start, cy.end), ssg = summarize(sg.start, sg.end);
     const todayNeed = Math.max(0, tgt - w);
@@ -3385,6 +3385,8 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 79, ver: '1.1.75', date: '26 Dec 2026', items: [
+    '⏭ The small "Next" class / duty / task is back inside the timer ring. It shows when the timer is not running (before punch in, after punch out and on off days).'] },
   { id: 78, ver: '1.1.74', date: '25 Dec 2026', items: [
     '🪪 ID card: on Today it now only shows your card. To add, change or delete pictures tap ⚙️ Settings there (or Settings → Profile). No picture yet? It opens the add page directly.'] },
   { id: 77, ver: '1.1.73', date: '25 Dec 2026', items: [

@@ -432,10 +432,10 @@ html[data-fs=l] #app, html[data-fs=l] #modal { zoom: 1.12; }
 .tw-s { font-size: 11.5px; color: var(--muted); }
 .tw-b { font-size: 12px; font-weight: 700; margin-top: 4px; }
 .tw-b.plus { color: var(--ok); } .tw-b.minus { color: var(--bad, #ef4444); }
-.ringnext { font-size: 12.5px; margin-top: 8px; max-width: 210px; text-align: center; line-height: 1.35; color: var(--text); }
+.ringnext { font-size: 11.5px; margin-top: 8px; max-width: 176px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; line-height: 1.35; color: var(--text); }
 .ringnext:empty { display: none; }
-.ringnext .rn-l { font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .4px; color: var(--primary); }
-.ringnext .rn-w { color: var(--muted); font-size: 12px; }
+.ringnext .rn-l { font-size: 9.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .4px; color: var(--primary); }
+.ringnext .rn-w { color: var(--muted); font-size: 11px; }
 .tw { position: relative; }
 .tw-x { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; border-radius: 50%; border: 0; background: transparent; color: var(--muted); font-size: 12px; line-height: 24px; padding: 0; opacity: .7; }
 .tw-x:active { background: var(--line); }
