@@ -1512,14 +1512,14 @@ function periodSettingsHTML(s) {
 }
 // ---- Settings: groups, a short "what's inside" line on each card, and your own order ----
 const SET_GROUPS = [['top', '⭐ Most used'], ['phone', '📱 Phone, alerts & backup'], ['look', '🎨 Look & help'], ['more', '⚙️ More']];
-const SET_DEFAULT = { top: ['profile', 'features', 'job-settings', 'schedule-target', 'leave-per-year', 'leave-form', 'holiday-list', 'notifications'], phone: ['widget-shortcuts', 'notification-bar-now-next', 'permissions', 'backup-restore'], look: ['text-size', 'animations', 'tutorial'], more: ['manual-changes', 'share-this-app'] };
+const SET_DEFAULT = { top: ['profile', 'features', 'job-settings', 'schedule-target', 'leave-per-year', 'leave-form', 'holiday-list', 'notifications'], phone: ['widget-shortcuts', 'notification-bar-now-next', 'permissions', 'backup-restore'], look: ['user-guide', 'text-size', 'animations', 'tutorial'], more: ['manual-changes', 'share-this-app'] };
 const SET_DESC = {
   'profile': 'Name, initial, designation, department, employee ID', 'job-settings': 'Office hours a day / week, weekend, pay month',
   'schedule-target': 'Your own office time for each weekday', 'leave-per-year': 'CL / ML quota and when the leave year starts', 'leave-form': 'NUBTK form, or upload your own Word form',
   'holiday-list': 'Add holidays one by one or paste many', 'notifications': 'Class, exam / class end, punch, night and month-end reminders',
   'widget-shortcuts': 'Home-screen widget, timer in the notification bar', 'notification-bar-now-next': 'What the notification bar and the Now / Next boxes show', 'permissions': 'Notifications, exact alarm, battery saver',
   'backup-restore': 'Auto backup, save to file, restore on a new phone', 'text-size': 'Make all text smaller or bigger',
-  'animations': 'Page animations on / off and their style', 'tutorial': 'Step-by-step tours and the ? help button',
+  'animations': 'Page animations on / off and their style', 'tutorial': 'Step-by-step tours and the ? help button', 'user-guide': 'The full guide as a PDF, in Bangla and English',
   'features': 'Turn the Classes and Exam Duty tabs on / off', 'manual-changes': 'Show the "Added manually" / "Edited" tags',
   'share-this-app': 'Send the download link to colleagues' };
 let setReorder = false;
@@ -1626,6 +1626,10 @@ function renderSettings() {
   <div class="card"><h3><span>❓ Tutorial</span></h3>
     <div class="switch"><span><b>Show the ? Help button</b><br><span class="muted small">Top-right corner. Tap it on any tab to see step by step how that tab works.</span></span><input type="checkbox" data-cnt="showHelp" ${s.showHelp !== false ? 'checked' : ''}></div>
     <button class="btn block" data-act="tutorials" style="margin-top:8px">▶ Open tutorials</button>
+  </div>
+  <div class="card"><h3><span>📖 User guide</span></h3>
+    <p class="muted small" style="margin-top:0">Every job step by step, with pictures. Opens here; you can also download or share the PDF.</p>
+    ${GUIDE_BTNS}
   </div>
   <div class="card"><h3><span>✏️ Manual changes</span></h3>
     <div class="switch"><span><b>Show "Added manually" / "Edited" tag</b><br><span class="muted small">On classes, exam duties, teachers and CR/ACR. Everything can be added or changed by hand — Classes → ✏️ Edit manually, Exam Duty → ✏️ Edit manually.</span></span><input type="checkbox" data-cnt="showManFlag" ${s.showManFlag !== false ? 'checked' : ''}></div>
@@ -3035,10 +3039,13 @@ function savedBox(r, name, b64, mime) {
   $('#svDl').onclick = async () => { try { await NT.openDownloads(); } catch { toast('Open your Files app → Download → FacultyDay'); } };
 }
 // show the PDF inside the app first; a big "Download now" saves it
-async function pdfViewer(b64, base, title) {
+// opts.zoom: − / ＋ buttons (long documents) · opts.webUrl: "Open on GitHub" button
+async function pdfViewer(b64, base, title, opts = {}) {
   openModal(`<div class="row between" style="align-items:center"><h2 style="margin:0">📄 ${esc(title)}</h2><button class="btn sm ghost" id="pvX">✕</button></div>
     <button class="btn primary block dlnow" id="pvDl">⬇ Download now</button>
+    ${opts.zoom ? '<div class="row between" style="margin-top:8px"><span class="muted small">Tap a line in the index to jump there</span><span class="row" style="gap:6px"><button class="btn sm" id="pvOut" aria-label="Smaller">−</button><button class="btn sm" id="pvIn" aria-label="Bigger">＋</button></span></div>' : ''}
     <div id="pvPages" class="pdfview"><div class="muted small" style="padding:20px;text-align:center">Loading preview…</div></div>
+    ${opts.webUrl ? '<button class="btn block ghost" id="pvWeb" style="margin-top:8px">🌐 Open on GitHub</button>' : ''}
     <div class="grid2" style="margin-top:10px"><button class="btn" id="pvSh">📤 Share</button><button class="btn" id="pvClose">Close</button></div>`);
   $('#pvX').onclick = $('#pvClose').onclick = closeModal;
   const nameNow = () => `${base}-${dlStamp()}.pdf`;
@@ -3050,16 +3057,77 @@ async function pdfViewer(b64, base, title) {
     shareBinary(name, b64, 'application/pdf');
   };
   $('#pvSh').onclick = () => shareBinary(nameNow(), b64, 'application/pdf');
+  if (opts.webUrl) $('#pvWeb').onclick = () => openExternal(opts.webUrl);
   try {
     const pj = await loadPdfJs(), bin = atob(b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-    const pdf = await pj.getDocument({ data: u8 }).promise, box = $('#pvPages'); if (!box) return; box.innerHTML = '';
-    for (let n = 1; n <= pdf.numPages; n++) {
-      const pg = await pdf.getPage(n), vp0 = pg.getViewport({ scale: 1 }), w = Math.max(320, box.clientWidth || 360), sc = (w / vp0.width) * Math.min(2.5, window.devicePixelRatio || 2), vp = pg.getViewport({ scale: sc });
-      const cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height; box.appendChild(cv);
-      await pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
-    }
+    const pdf = await pj.getDocument({ data: u8 }).promise, box = $('#pvPages'); if (!box) return;
+    await pdfPages(pdf, box);
   } catch (e) { const box = $('#pvPages'); if (box) box.innerHTML = `<div class="muted small" style="padding:16px">Preview not available — tap Download now.</div>`; }
 }
+// Pages keep their size from the start and are drawn only when near the screen, so a long PDF opens fast and links can jump to any page.
+async function pdfPages(pdf, box) {
+  box.innerHTML = ''; let zoom = 1;
+  const wraps = [], dpr = Math.min(2.5, window.devicePixelRatio || 2);
+  const jump = i => { const w = wraps[i]; if (w) box.scrollTop = w.offsetTop - 6; };
+  const goDest = async dest => { const d = typeof dest === 'string' ? await pdf.getDestination(dest) : dest; if (!d) return; jump(typeof d[0] === 'object' ? await pdf.getPageIndex(d[0]) : d[0]); };
+  const draw = async w => {
+    if (w._z === zoom) return; w._z = zoom;
+    const z = zoom, vp = w._pg.getViewport({ scale: Math.max(320, w.clientWidth || 360) / w._vp.width * dpr }), cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height;
+    await w._pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+    if (w._z !== z) return;
+    const old = w.querySelector('canvas'); if (old) old.remove(); w.prepend(cv);
+  };
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    const w = e.target; w._near = e.isIntersecting;
+    if (w._near) draw(w).catch(() => { w._z = 0; }); else { w._z = 0; const c = w.querySelector('canvas'); if (c) c.remove(); }
+  }), { root: box, rootMargin: '800px 0px' });
+  for (let n = 1; n <= pdf.numPages; n++) {
+    const pg = await pdf.getPage(n), vp = pg.getViewport({ scale: 1 }), w = document.createElement('div');
+    if (!box.isConnected) return io.disconnect();
+    w.className = 'pvpage'; w.style.aspectRatio = `${vp.width} / ${vp.height}`; w._pg = pg; w._vp = vp; wraps.push(w); box.appendChild(w);
+    for (const l of await pg.getAnnotations()) {
+      if (l.subtype !== 'Link' || !(l.dest || l.url)) continue;
+      const [x1, y1, x2, y2] = vp.convertToViewportRectangle(l.rect), a = document.createElement('a');
+      a.style.cssText = `left:${Math.min(x1, x2) / vp.width * 100}%;top:${Math.min(y1, y2) / vp.height * 100}%;width:${Math.abs(x2 - x1) / vp.width * 100}%;height:${Math.abs(y2 - y1) / vp.height * 100}%`;
+      a.href = l.url || '#'; a.onclick = e => { e.preventDefault(); if (l.dest) goDest(l.dest); else openExternal(l.url); };
+      w.appendChild(a);
+    }
+    io.observe(w);
+  }
+  const setZoom = z => {
+    z = Math.min(2.5, Math.max(1, z)); if (z === zoom) return;
+    const top = box.scrollTop / zoom; zoom = z; wraps.forEach(w => { w.style.width = z * 100 + '%'; });
+    box.scrollTop = top * z; wraps.filter(w => w._near).forEach(w => draw(w).catch(() => {}));
+  };
+  if ($('#pvIn')) { $('#pvIn').onclick = () => setZoom(zoom + 0.5); $('#pvOut').onclick = () => setZoom(zoom - 0.5); }
+}
+
+// ---------------- User guide (PDF) ----------------
+// The PDFs live in the repo (docs/), so the app always opens the newest one. A copy is kept for reading offline.
+const GUIDES = { bn: { file: 'FacultyDay-User-Guide-Bangla.pdf', name: 'User guide (বাংলা)' }, en: { file: 'FacultyDay-User-Guide-English.pdf', name: 'User guide (English)' } };
+async function fetchGuide(g) {
+  const url = `https://raw.githubusercontent.com/${REPO}/main/docs/${g.file}`, store = await safe(() => caches.open('user-guide'));
+  try {
+    const r = await fetch(url, { cache: 'no-cache' }); if (!r.ok) throw new Error('HTTP ' + r.status);
+    if (store) await safe(() => store.put(url, r.clone()));
+    return await r.blob();
+  } catch (e) { const c = store && await store.match(url); if (!c) throw e; toast('No internet — showing the copy saved earlier'); return c.blob(); }
+}
+async function openGuide(lang) {
+  const g = GUIDES[lang] || GUIDES.bn, webUrl = `https://github.com/${REPO}/blob/main/docs/${g.file}`;
+  openModal(`<h2>📖 ${g.name}</h2><div class="muted small" id="guideLoad" style="padding:20px 0;text-align:center">Opening the guide… (about 5 MB)</div><button class="btn block" id="guideX">Close</button>`);
+  $('#guideX').onclick = closeModal; const mark = $('#guideLoad');
+  try {
+    const blob = await fetchGuide(g);
+    const b64 = await new Promise((res, rej) => { const f = new FileReader(); f.onload = () => res(f.result.split(',')[1]); f.onerror = rej; f.readAsDataURL(blob); });
+    if (mark.isConnected) await pdfViewer(b64, g.file.replace('.pdf', ''), g.name, { zoom: true, webUrl });
+  } catch (e) {
+    if (!mark.isConnected) return;
+    mark.innerHTML = `Could not open the guide. Check the internet and try again.<br><button class="btn sm" id="guideRe" style="margin-top:10px">↻ Try again</button> <button class="btn sm" id="guideWeb" style="margin-top:10px">🌐 Open on GitHub</button>`;
+    $('#guideRe').onclick = () => openGuide(lang); $('#guideWeb').onclick = () => openExternal(webUrl);
+  }
+}
+const GUIDE_BTNS = `<div class="grid2"><button class="btn primary" data-act="guide" data-lang="bn">📖 বাংলা</button><button class="btn" data-act="guide" data-lang="en">📖 English</button></div>`;
 async function shareBinary(name, b64, mime) {
   if (isNative && FS && ShareP) {
     try {
@@ -3368,7 +3436,7 @@ async function permissionsScreen(first) {
     ${PERMS.map(([k, t, lvl, why]) => `<div class="li"><div class="grow"><b>${t} <span class="pill ${lvl === 'Needed' ? 'cl' : lvl === 'Recommended' ? 'holiday' : ''}" style="padding:2px 7px;font-size:10px">${lvl}</span></b><span>${why}</span></div>
       ${s[k] ? '<span class="pill ok">✓</span>' : `<button class="btn sm primary" data-perm="${k}">Allow</button>`}</div>`).join('')}
     ${miui ? `<div class="banner" style="margin-top:10px">Your phone (${esc(s.maker)}) may also need <b>Autostart</b> ON for this app so reminders work after restart. <button class="btn sm" data-perm="appsettings" style="margin-top:6px">Open app settings</button></div>` : ''}
-    <p class="muted small">Not needed: location, camera, storage, background "always on". No internet is needed except for update checks.</p>
+    <p class="muted small">Not needed: location, camera, storage, background "always on". No internet is needed except for update checks and opening the user guide.</p>
     <button class="btn ${allNeeded ? 'primary' : ''} block" id="permDone" style="margin-top:8px">${allNeeded ? 'Done' : 'Later'}</button>`);
   $$('#sheet [data-perm]').forEach(b => b.onclick = async () => {
     const k = b.dataset.perm;
@@ -3385,6 +3453,8 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 82, ver: '1.1.78', date: '26 Dec 2026', items: [
+    '📖 User guide: read the full guide with pictures inside the app, in Bangla or English — Settings → User guide, or ? → All tabs. Tap a line in the index to jump to that page, and "Index" to come back. You can download or share the PDF.'] },
   { id: 81, ver: '1.1.77', date: '26 Dec 2026', items: [
     '⏭ Timer ring: Next now shows only what it is and when (e.g. Duty · Room 202, Today · 4:00 PM). The countdown there, which looked stuck, is removed; the Next box below still counts down.'] },
   { id: 80, ver: '1.1.76', date: '26 Dec 2026', items: [
@@ -3741,6 +3811,7 @@ document.addEventListener('click', async e => {
   const a = el.dataset.act;
   switch (a) {
     case 'tutorials': return tutorialMenu();
+    case 'guide': return openGuide(el.dataset.lang);
     case 'dutySwap': return dutySwap(el.dataset.id);
     case 'dutyUnswap': return dutyUnswap(el.dataset.id);
     case 'repFold': { const F = st().repFold || (st().repFold = {}); F[el.dataset.k] = !F[el.dataset.k]; save(); return renderReport(); }
@@ -4059,6 +4130,7 @@ const TOURS = [
 function tutorialMenu() {
   openModal(`<h2>❓ How to use FacultyDay</h2><p class="muted small" style="margin-top:0">Pick a topic — the app shows you where to tap, step by step.</p>
     <div class="list">${TOURS.filter(t => t.id !== 'duty' || st().invigOn).map(t => `<button class="li" data-tour="${t.id}" style="width:100%;text-align:left;background:none;border:0;color:inherit;font:inherit;cursor:pointer"><div class="avatar">${t.icon}</div><div class="grow"><b>${t.title}</b><div class="muted small">${t.steps.length} steps</div></div><span class="muted">›</span></button>`).join('')}</div>
+    <div class="muted small" style="margin:12px 0 6px">Full guide with pictures (PDF)</div>${GUIDE_BTNS}
     <button class="btn block" id="tmClose" style="margin-top:10px">Close</button>`);
   $('#tmClose').onclick = closeModal;
   $$('#sheet [data-tour]').forEach(b => b.onclick = () => { const t = TOURS.find(x => x.id === b.dataset.tour); closeModal(); if (tab !== t.id) { if (t.id === 'home') homeView = 'today'; go(t.id); } setTimeout(() => runTour(t), 300); });

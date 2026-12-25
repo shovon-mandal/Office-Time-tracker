@@ -1,0 +1,234 @@
+<page id="cover" title="FacultyDay">
+<h1>FacultyDay</h1>
+<p class="sub">শিক্ষকদের প্রতিদিনের অফিস, class আর exam duty এক জায়গায়</p>
+<div class="side" style="--w:66mm"><div>
+<p><b>FacultyDay</b> একটা Android app, NUBTK-র শিক্ষকদের জন্য বানানো। অফিসে এসে একটা বাটন চাপলেই সময় গোনা শুরু হয়। কত ঘণ্টা হলো, কত বাকি, পরের class কোন room-এ, সব এক পাতায় দেখা যায়।</p>
+<ul><li>Punch In / Out আর মাসের ঘণ্টার হিসাব</li><li>Routine PDF থেকে নিজের class, আগে থেকে reminder</li><li>Invigilator list থেকে নিজের exam duty</li><li>CL / ML-এর হিসাব আর তৈরি leave form</li><li>ID card, widget আর backup</li></ul>
+<p>Login লাগে না, offline চলে, আর সব data আপনার ফোনেই থাকে।</p>
+</div><shot img="today" cap=""></div>
+<div class="get">{qr}<div><h2>অ্যাপটা নামিয়ে নিন</h2>
+<p>ফোনের camera দিয়ে QR code স্ক্যান করুন, অথবা নিচের বাটনে চাপুন। এই link থেকে সবসময় সবচেয়ে নতুন version নামে।</p>
+<a class="btn" href="{apk}">Download APK</a><br><a href="{apk}">{apk}</a></div></div>
+</page>
+
+<page id="index" title="কোন কাজ কোন পাতায়">
+<h2>এখন কী করতে চান? (চাপলে ওই পাতায় যাবে)</h2>
+<div class="tiles">
+<a href="#punch"><b>অফিসে এলাম</b><small>পাতা {p:punch}</small></a><a href="#fix"><b>Punch Out ভুলে গেছি</b><small>পাতা {p:fix}</small></a><a href="#leave-today"><b>আজ ছুটি নিলাম</b><small>পাতা {p:leave-today}</small></a>
+<a href="#leave-form"><b>Leave form লাগবে</b><small>পাতা {p:leave-form}</small></a><a href="#routine"><b>Routine upload করব</b><small>পাতা {p:routine}</small></a><a href="#duty"><b>আমার exam duty কবে</b><small>পাতা {p:duty}</small></a>
+<a href="#swap"><b>Duty বদলাব</b><small>পাতা {p:swap}</small></a><a href="#report"><b>মাসের report লাগবে</b><small>পাতা {p:report}</small></a><a href="#backup"><b>নতুন ফোন নিয়েছি</b><small>পাতা {p:backup}</small></a>
+</div>
+<h2>সূচিপত্র</h2>
+<div class="toc">
+<toc title="শুরু" ids="install,setup,permissions"><toc title="প্রতিদিনের কাজ" ids="punch,ring,fix,leave-today">
+<toc title="ছুটি আর report" ids="leaves,leave-form,holidays,report"><toc title="Class আর exam" ids="routine,people,duty,swap">
+<toc title="ফোন আর data" ids="notifications,widget,id-card,backup"><toc title="আরও" ids="customise,help">
+</div>
+<h2>গাইডটা কীভাবে পড়বেন</h2>
+<p>সূচিপত্রের যেকোনো লাইনে চাপলে সেই পাতায় যাবে। প্রতি পাতার উপরে <b>☰ সূচিপত্র</b> বা নিচে <b>← সূচিপত্র</b> চাপলে আবার এখানে ফিরবেন।</p>
+<p>ছবিতে লাল বক্সের পাশে যে নম্বর, লেখার ভেতরেও সেই নম্বর। যেমন {1} মানে ছবির 1 নম্বর জায়গায় চাপুন। <b>কোথায়</b> লেখা অংশে বলা আছে কোন পাতা খুলতে হবে।</p>
+<p>অ্যাপের একদম নিচে ৬টা ট্যাব আছে: <b>Today, Days, Classes, Exam Duty, Remind, Settings</b>। সব কাজ এখান থেকেই শুরু।</p>
+<div class="tip">গাইডটা FacultyDay v{ver}-এর। ছবির নাম, ID আর নম্বর সব নমুনা। পরের version-এ কোনো বাটনের জায়গা একটু বদলাতে পারে।</div>
+</page>
+
+<page id="install" title="ইনস্টল আর আপডেট">
+<h2>প্রথমবার ইনস্টল</h2>
+<ol><li><a href="#cover">প্রথম পাতার</a> <b>QR code</b> স্ক্যান করুন, অথবা <a href="{apk}">Download APK</a> link-এ চাপুন। ফোনে FacultyDay.apk ফাইল নামবে।</li><li>Notification থেকে বা <b>Files → Downloads</b> থেকে ফাইলটা খুলুন।</li><li>ফোন যদি বলে এই source থেকে install করা যাবে না, তাহলে <b>Settings</b> চেপে <b>Allow from this source</b> চালু করে ফিরে আসুন। অ্যাপটা Play Store-এ নেই, তাই ফোন এটা জিজ্ঞেস করে।</li><li><b>Install</b> চাপুন, তারপর <b>Open</b>।</li></ol>
+<div class="warn">Play Protect কোনো সতর্কতা দেখাতে পারে, কারণ APK-টা Play Store থেকে আসছে না। শুধু এই গাইডের link বা QR থেকেই APK নামান, অন্য কারও পাঠানো ফাইল থেকে নয়।</div>
+<div class="side"><div>
+<h2>নতুন version-এ আপডেট</h2><p class="where">কোথায়: Settings → App update</p>
+<ol><li>নিচে <b>Settings</b> ট্যাবে যান।</li><li>{1} <b>Check for update</b> চাপুন।</li><li>নতুন version থাকলে download করে install দিন। আগের সব data থেকে যাবে।</li></ol>
+<h2>নিজে নিজে আপডেট হোক</h2>
+<ol><li>একই জায়গায় <b>Auto update</b> switch চালু করুন।</li><li>প্রথমবার Android একবার permission চাইতে পারে।</li></ol>
+<div class="warn"><b>Uninstall করবেন না।</b> Uninstall করলে ফোনের data মুছে যায়। আপডেট সবসময় পুরোনোটার উপরেই install করুন।</div>
+</div><shot img="settings-update" cap="Settings-এর একদম উপরে App update"></div>
+</page>
+
+<page id="setup" title="প্রথমবার সেটআপ (৩ ধাপ)">
+<p>অ্যাপ প্রথমবার খুললে নিজে থেকেই এই ৩টা পাতা আসে। কোনো login বা account লাগে না।</p>
+<div class="row"><shot img="setup-1" cap="ধাপ ১: নাম আর initial"><shot img="setup-2" cap="ধাপ ২: অফিসের নিয়ম"><shot img="setup-3" cap="ধাপ ৩: ছুটি আর সময়"></div>
+<h2>ধাপ ১: নিজের পরিচয়</h2>
+<ol><li>{1} নিজের নাম লিখুন।</li><li>{2} <b>Initial</b> লিখুন, ঠিক যেভাবে class routine আর invigilator list-এ আছে (যেমন DT)। এটা দিয়েই অ্যাপ আপনার class আর duty খুঁজে বের করে।</li><li>{3} <b>Next</b> চাপুন।</li></ol>
+<h2>ধাপ ২: অফিসের নিয়ম</h2>
+<ol><li>{1} সপ্তাহে কত ঘণ্টা অফিস, সেটা দিন (default 36)।</li><li>{2} Weekend কোন দিন, সেটায় চাপুন। 36 ঘণ্টা আর ১ দিন weekend হলে দিনে 6 ঘণ্টা।</li><li>{3} <b>Next</b> চাপুন।</li></ol>
+<h2>ধাপ ৩: ছুটি আর অফিসের সময়</h2>
+<ol><li>{1} বছরে কত <b>Casual Leave (CL)</b> আর <b>Medical Leave (ML)</b>, সেটা দিন।</li><li>{2} Leave year কবে শুরু হয়, সেই তারিখ দিন।</li><li>{3} সাধারণত কখন অফিসে আসেন আর যান, সেটা দিন। শুধু reminder-এর জন্য।</li><li>{4} <b>Start</b> চাপুন।</li></ol>
+<div class="tip">আগের ফোনের backup থাকলে ধাপ ১-এই <b>I have a backup file</b> চাপুন। তাহলে আর কিছু লিখতে হবে না।</div>
+</page>
+
+<page id="permissions" title="Permission আর শুরুর ৩টা কাজ">
+<div class="side"><div>
+<h2>Permission দিন</h2><p class="where">কোথায়: Settings → Permissions</p>
+<ol><li>সেটআপ শেষ হলে এই পাতা নিজেই আসে। পরে খুলতে <b>Settings → Permissions → Check app permissions</b>।</li><li>যেটার পাশে ✓ নেই, সেটার {1} <b>Allow</b> চাপুন।</li></ol>
+<table><tr><th>Permission</th><th>কেন লাগে</th></tr><tr><td>Notifications</td><td>সব reminder আর alert। <b>লাগবেই।</b></td></tr><tr><td>Alarms &amp; reminders</td><td>ঠিক সময়ে reminder আসার জন্য। <b>লাগবেই।</b></td></tr><tr><td>Battery: Unrestricted</td><td>ফোন যেন reminder বন্ধ না করে। দিলে ভালো।</td></tr><tr><td>Calendar</td><td>Class বা duty ফোনের Calendar-এ তুলতে। ইচ্ছা হলে।</td></tr><tr><td>Contacts</td><td>Teacher আর CR/ACR-এর নম্বর save করতে। ইচ্ছা হলে।</td></tr></table>
+<div class="warn">Xiaomi, Redmi, Oppo, Realme, Vivo, Infinix, Tecno-র মতো ফোনে <b>Autostart</b>-ও চালু করুন। না করলে ফোন restart-এর পর reminder নাও আসতে পারে।</div>
+</div><shot img="permissions" cap="Permission-এর তালিকা"></div>
+<h2>এরপর এই ৩টা কাজ করে নিন</h2>
+<ol><li><b>Class routine PDF</b> upload করুন। দেখুন: <a href="#routine">Class routine</a>।</li><li><b>Invigilator list</b> (PDF বা Excel) upload করুন। দেখুন: <a href="#duty">Exam duty</a>।</li><li><b>Holiday list</b> যোগ করুন। দেখুন: <a href="#holidays">Holiday list</a>।</li></ol>
+<div class="tip">এই ৩টা একবার করলেই Today পাতায় class, duty, ছুটি সব নিজে থেকে আসবে।</div>
+</page>
+
+<page id="punch" title="Punch In আর Punch Out">
+<div class="row"><shot img="punch-in" cap="<b>ক.</b> অফিসে এসে"><shot img="punch-out" cap="<b>খ.</b> Timer চলছে"><shot img="punch-confirm" cap="<b>গ.</b> বের হওয়ার সময়"></div>
+<div class="cols"><div><h2>অফিসে এসে: Punch In</h2><p class="where">কোথায়: Today</p><ol><li><b>Today</b> ট্যাব খুলুন।</li><li>ছবি ক: {1} সবুজ <b>Punch In</b> চাপুন। ব্যস, timer চালু।</li></ol></div>
+<div><h2>বের হওয়ার সময়: Punch Out</h2><p class="where">কোথায়: Today</p><ol><li>ছবি খ: {2} লাল <b>Punch Out</b> চাপুন।</li><li>কত ঘণ্টা হলো আর কত বাকি, সেটা দেখাবে। ছবি গ: {1} <b>Yes, punch out</b> চাপুন।</li></ol></div></div>
+<div class="tip">অ্যাপ বন্ধ করলে বা ফোন restart দিলেও সময়ের হিসাব ঠিক থাকে। কারণ অ্যাপ শুধু punch in-এর সময়টা মনে রাখে, সেখান থেকেই হিসাব করে।</div>
+<p>Punch In চাপার পর notification bar-এও timer থাকে, সেখান থেকেও Punch out করা যায়। Home screen-এর widget থেকেও করা যায়, দেখুন <a href="#widget">Widget</a>।</p>
+</page>
+
+<page id="ring" title="গোল রিং আর হিসাব বোঝা">
+<div class="side"><div><h2>রিং-এর ভেতরে কী দেখায়</h2>
+<table><tr><th>লেখা</th><th>মানে</th></tr><tr><td>49% OF TODAY</td><td>আজকের দরকারি সময়ের কত ভাগ হলো</td></tr><tr><td>02:52:10</td><td>আজ অফিসে মোট কতক্ষণ</td></tr><tr><td>02:55:49 left</td><td>আজ আর কত বাকি। বেশি হলে <b>extra</b> লেখা আসে</td></tr><tr><td>NEXT / NOW</td><td>পরের বা চলতি class, duty, reminder। Timer বন্ধ থাকলে দেখায়</td></tr><tr><td>complete at 2:16 PM</td><td>কয়টায় আজকের কাজের সময় পূরণ হবে (রিং-এর নিচে)</td></tr></table>
+<h2>Surplus আর Deficit</h2>
+<p>অফিস দিনে গড়ে <b>6 ঘণ্টা</b> ধরে (Settings-এ বদলানো যায়)। বেশি করলে <b>Surplus</b>, কম করলে <b>Deficit</b>।</p>
+<p><b>5h 47m/day</b> মানে মাসের বাকি প্রতিটা working day-তে গড়ে এতটুকু করলেই মাসের হিসাব মিলে যাবে।</p>
+</div><shot img="ring" cap="Timer চলার সময়"></div>
+<div class="side"><div><h2>মাসের মোট হিসাব দেখা</h2><p class="where">কোথায়: Today → Balance till today</p>
+<ol><li>Today পাতায় নিচে নামুন, <b>Balance till today</b> card।</li><li><b>Today, Week, 10 days, Month</b> থেকে যেটা দেখতে চান চাপুন।</li><li>সব একসাথে দেখতে <b>Compare all periods</b> চাপুন।</li></ol>
+<div class="tip"><b>উদাহরণ:</b> ছবিতে মাসে 22 working day, মানে 22 × 6 = 132 ঘণ্টা দরকার। হয়েছে 117h 29m। <b>+0h 37m ahead</b> মানে আজ পর্যন্ত যতটুকু লাগত, তার চেয়ে 37 মিনিট বেশি হয়েছে।</div>
+<p><b>Highest (auto)</b> থাকলে 10 days আর month-এর মধ্যে যেটায় বেশি সময় দরকার, অ্যাপ সেটা ধরে।</p>
+</div><shot img="balance" cap="Balance till today"></div>
+</page>
+
+<page id="fix" title="ভুল হলে ঠিক করা">
+<div class="row"><shot img="undo" cap="<b>ক.</b> সাথে সাথে Undo"><shot img="punch-again" cap="<b>খ.</b> আবার Punch Out"><shot img="forgot" cap="<b>গ.</b> গতকাল ভুলে গেলে"></div>
+<h2>ভুলে Punch চেপে ফেলেছি</h2><ol><li>চাপার পর ৬ সেকেন্ড নিচে একটা কালো bar থাকে। ছবি ক: {1} <b>Undo</b> চাপুন।</li></ol>
+<h2>Punch Out করার পর আবার কাজ করেছি</h2><ol><li>সত্যি বের হওয়ার সময় ছবি খ: {1} ছোট <b>Punch Out</b> চাপুন, তারপর <b>Replace</b>।</li><li>শেষ punch out-টাই হিসাবে ধরা হয়।</li></ol>
+<h2>আগের দিন Punch Out করতে ভুলে গেছি</h2><ol><li>পরের দিন Today-তে <b>Fix missed punch out</b> বাটন আসবে, চাপুন।</li><li>ছবি গ: {1} সেদিন কখন বের হয়েছিলেন সেটা দিন, {2} <b>Save</b> চাপুন।</li></ol>
+<div class="side" style="--w:56mm"><div><h2>যেকোনো দিনের সময় ঠিক করা</h2><p class="where">কোথায়: Days → Calendar</p>
+<ol><li><b>Days</b> ট্যাবে যান, calendar-এ ওই দিনটায় চাপুন।</li><li>{1} Status, {2} Punch in, {3} Punch out, {4} Note, যেটা দরকার বদলান।</li><li>{5} <b>Save</b> চাপুন, তারপর <b>Yes, save</b>।</li></ol>
+<p>আজকের সময় বদলাতে Today পাতায় <b>✎ In 8:28 AM</b> লেখা বাটনটা চাপলেও একই পাতা আসে।</p></div><shot img="edit-day" cap="Calendar-এর দিনে চাপলে এই পাতা"></div>
+</page>
+
+<page id="leave-today" title="আজ ছুটি, holiday বা note">
+<div class="side" style="--w:74mm"><div><h2>আজকে ছুটি নিলাম</h2><p class="where">কোথায়: Today → Working</p>
+<ol><li>Today পাতায় {1} <b>Working</b> লেখা বাটন চেপে <b>Casual Leave, Medical Leave</b> বা <b>Other Leave</b> বাছুন। কতটা ছুটি বাকি, পাশেই লেখা থাকে।</li><li>{2} কারণটা লিখুন।</li><li>চাইলে leave form-এর ছবি রাখুন: <b>Take photo</b> বা <b>From gallery</b>।</li><li>{4} <b>Submit</b> চাপুন। Submit না চাপলে save হয় না।</li><li>{3} <b>Leave application form</b> চাপলে form-ও বানিয়ে নিতে পারবেন।</li></ol>
+<h2>আজ হঠাৎ holiday</h2><ol><li>একই জায়গা থেকে <b>Holiday</b> বাছুন, নাম লিখে <b>Submit</b> চাপুন।</li></ol>
+<h2>আজকের জন্য note</h2><ol><li><b>Note</b> বাটন চাপুন, লিখুন, <b>Save note</b> চাপুন।</li></ol>
+</div><shot img="leave-today" cap="Casual Leave বাছার পর"></div>
+<div class="side" style="--w:80mm"><div><h2>ছুটির দিনে অফিস করলাম</h2><ol><li>{1} <b>Present / office today anyway</b> চাপুন।</li><li>এরপর Punch In বাটন আসবে, সাধারণ দিনের মতো ব্যবহার করুন।</li></ol></div><shot img="holiday-today" cap="ছুটির দিনের Today পাতা"></div>
+<div class="tip">Holiday, leave আর weekend-এ punch লাগে না। Class reminder-ও আসে না। Widget-এও তখন Punch In-এর বদলে ওই দিনের নাম দেখায়।</div>
+</page>
+
+<page id="leaves" title="ছুটির হিসাব আর অনেক দিনের ছুটি">
+<div class="side" style="--w:76mm"><div><h2>এক বা অনেক দিনের ছুটি যোগ</h2><p class="where">কোথায়: Days → Leave Management</p>
+<ol><li><b>Days</b> ট্যাবে নিচে নেমে <b>Leave Management</b> চাপুন।</li><li>{1} <b>CL, ML</b> বা <b>Other</b> বাছুন।</li><li>{2} <b>From</b> তারিখ দিন। একের বেশি দিন হলে <b>To</b>-ও দিন।</li><li>{3} Note লিখুন (যেমন Family program)।</li><li>{4} <b>Add leave</b> চাপুন।</li></ol>
+<div class="tip"><b>Skip weekends and holidays</b> চালু থাকলে মাঝের weekend আর holiday ছুটি থেকে কাটা যায় না।</div>
+<h2>একবারে অনেকগুলো ছুটি</h2><ol><li>{5} বক্সে প্রতি line-এ একটা করে লিখুন, যেমন:<br><code>CL 10 Jan 2027 Family program</code><br><code>ML 15-01-2027 to 17-01-2027 Fever</code></li><li><b>Add all lines</b> চাপুন।</li></ol>
+<h2>ছুটি বদলানো বা বাদ দেওয়া</h2><ol><li>নিচের তালিকায় ওই ছুটির পাশে ✏️ চাপলে বদলানো যায়, ✕ চাপলে বাদ যায়।</li><li>📄 চাপলে ওই ছুটির leave form খোলে।</li></ol>
+<h2>বছরে কত ছুটি, সেটা বদলানো</h2><ol><li><b>Settings → Leave per year</b>-এ CL, ML আর leave year শুরুর তারিখ দিন।</li></ol>
+</div><shot img="leave-mgmt" cap="Leave Management"></div>
+</page>
+
+<page id="leave-form" title="Leave form বানানো (PDF / Word)">
+<p>NUBTK-র official leave application form অ্যাপ নিজে পূরণ করে দেয়। শুধু print করে sign করলেই হয়।</p>
+<div class="cols"><div><h2>Form বানানো</h2><p class="where">কোথায়: Leave Management → Leave form</p><ol><li><b>Days → Leave Management → Leave form</b> চাপুন।</li><li>ছবি ক: {1} ছুটির ধরন বাছুন, তারিখ দিন।</li><li>{2} <b>Reason</b> লিখুন। নাম, ID, designation ঠিক আছে কি না দেখুন।</li><li>{3} <b>PDF</b> অথবা {4} <b>Word</b> চাপুন।</li></ol></div>
+<div><h2>Save বা share</h2><ol><li>PDF-এর preview আসবে। ছবি খ: {1} <b>Download now</b> চাপলে ফোনে save হয়।</li><li>ফাইল থাকে <b>Download → FacultyDay</b> folder-এ।</li><li>{2} <b>Share</b> চাপলে WhatsApp বা email-এ পাঠানো যায়।</li></ol></div></div>
+<div class="row" style="--w:62mm"><shot img="leave-form" cap="<b>ক.</b> Form-এর তথ্য"><shot img="leave-preview" cap="<b>খ.</b> তৈরি form"></div>
+<div class="cols"><div class="tip" style="margin:0">আলাদা আলাদা দিনের ছুটি হলে <b>Add another day</b> চাপুন। হাতে লিখতে চাইলে <b>Blank PDF</b> বা <b>Blank Word</b> নিন।</div><div class="tip" style="margin:0">অন্য অফিসের form হলে <b>Settings → Leave form → Use my own Word form</b> দিয়ে নিজের .docx ব্যবহার করা যায়। নমুনা ফাইল ওখানেই আছে।</div></div>
+</page>
+
+<page id="holidays" title="Holiday list আর Next day">
+<div class="side" style="--w:54mm"><div><h2>একটা holiday যোগ</h2><p class="where">কোথায়: Days → Manage holiday list</p>
+<ol><li><b>Days</b> ট্যাবে <b>Manage holiday list</b> চাপুন।</li><li>{1} <b>From</b> তারিখ দিন। কয়েক দিনের ছুটি হলে <b>To</b>-ও দিন।</li><li>{2} নাম লিখুন, {3} <b>Add holiday</b> চাপুন।</li></ol>
+<h2>পুরো academic calendar একবারে</h2><ol><li>{4} বক্সে প্রতি line-এ একটা করে paste করুন:<br><code>16 Dec 2026 Govt holiday</code><br><code>10 Jan 2027 to 15 Jan 2027 Semester break</code></li><li><b>Add all lines</b> চাপুন।</li></ol>
+<div class="tip">একবার দিলে ওই দিনগুলো নিজে থেকেই holiday হয়ে যায়। Punch লাগে না, class reminder আসে না।</div></div><shot img="holidays" cap="Holiday list"></div>
+<div class="side" style="--w:58mm"><div><h2>কালকে কী আছে দেখা</h2><p class="where">কোথায়: Today → Next day</p>
+<ol><li>Today পাতার উপরে {1} <b>Next day</b> চাপুন।</li><li>কালকের office time, class, exam duty আর reminder একসাথে দেখাবে।</li><li>ফিরতে <b>Today</b> চাপুন।</li></ol>
+<div class="tip">রোজ রাত ৯টায় কালকের সবকিছু নিয়ে একটা notification-ও আসে। সময় বদলাতে: <b>Settings → Notifications → Summary time</b>।</div></div><shot img="next-day" cap="কালকের plan"></div>
+</page>
+
+<page id="report" title="Days, Report আর download">
+<div class="row" style="--w:52mm"><shot img="calendar" cap="<b>ক.</b> মাসের calendar"><shot img="report" cap="<b>খ.</b> Report"><shot img="download-data" cap="<b>গ.</b> Download"></div>
+<h2>মাসের calendar দেখা</h2><p class="where">কোথায়: Days → Calendar</p><ol><li><b>Days</b> ট্যাব খুলুন। প্রতিদিন কত ঘণ্টা হয়েছে, দিনের ঘরে লেখা থাকে।</li><li>ছবি ক: আগের মাস দেখতে {1} <b>Prev</b>। কোনো দিন বদলাতে {2} ওই দিনে চাপুন।</li></ol>
+<h2>সপ্তাহ, মাস বা নিজের বাছা তারিখের report</h2><p class="where">কোথায়: Days → Report</p><ol><li>ছবি খ: {1} <b>Weekly</b>, <b>Monthly</b>, 10 days block, অথবা {2} <b>Manual dates</b> বাছুন।</li><li>নিচে মোট ঘণ্টা, কত দরকার ছিল আর কত বাকি দেখাবে। আরও নিচে <b>Day by day</b> তালিকা।</li></ol>
+<h2>Punch data PDF বা Excel-এ নামানো</h2><ol><li>ছবি খ: {3} <b>Download punch in / out data</b> চাপুন।</li><li>ছবি গ: {1} কোন দিনগুলো, {2} <b>PDF</b> না <b>Excel / CSV</b>, সেটা বাছুন।</li><li>{3} <b>Make PDF</b> চাপুন (CSV হলে <b>Download</b>)। ফাইল থাকবে <b>Download → FacultyDay</b> folder-এ।</li></ol>
+<div class="tip">সবুজ ঘণ্টা মানে ওই দিনের দরকারি সময় পূরণ হয়েছে, কমলা মানে কম হয়েছে।</div>
+</page>
+
+<page id="routine" title="Class routine">
+<div class="row" style="--w:52mm"><shot img="routine-empty" cap="<b>ক.</b> প্রথমবার"><shot img="routine" cap="<b>খ.</b> Upload করার পর"><shot img="add-class" cap="<b>গ.</b> হাতে যোগ করা"></div>
+<h2>Routine PDF upload</h2><p class="where">কোথায়: Classes</p><ol><li>ছবি ক: {1} <b>Upload routine PDF</b> চেপে official routine-এর PDF বাছুন।</li><li>অ্যাপ class, teacher list আর CR/ACR list খুঁজে দেখাবে। নিজের initial ঠিক আছে কি না দেখুন।</li><li><b>Update</b> চাপুন। আপনার class-গুলো দিন অনুযায়ী চলে আসবে।</li></ol>
+<h2>নতুন routine এলে</h2><ol><li>ছবি খ: {1} <b>Upload PDF</b> চেপে নতুন PDF দিন। আগেরটা বদলে যাবে।</li></ol>
+<h2>হাতে class যোগ, বদল বা মোছা</h2><ol><li><b>Edit manually</b> চাপুন, তারপর <b>Add class</b>।</li><li>ছবি গ: {1} দিন, {2} সময়, {3} room আর section দিয়ে {4} <b>Save</b> চাপুন।</li><li>বদলাতে বা মুছতে class-এর পাশের ✎ চাপুন। শেষে <b>Done editing</b>।</li></ol>
+<div class="warn">অ্যাপ PDF নিজে পড়ে, তাই ভুল হতে পারে। Upload-এর পর <b>official routine-এর সাথে অবশ্যই মিলিয়ে নিন।</b></div>
+</page>
+
+<page id="people" title="CR/ACR, Calendar আর routine PDF">
+<div class="side"><div><h2>CR/ACR বা teacher-কে call</h2><p class="where">কোথায়: Classes → CR / ACR</p><ol><li>Classes ট্যাবে নিচে নামুন, <b>CR / ACR</b> বা <b>Teachers</b> card।</li><li>{2} নামের পাশে 📞 চাপুন। Class card-এর নিচেও CR-এর call বাটন থাকে।</li></ol>
+<h2>নম্বর ফোনের Contacts-এ save</h2><ol><li>সবগুলো একসাথে: {1} <b>Save all to Contacts</b>।</li><li>কয়েকজন হলে <b>Select</b> চেপে বেছে নিন। একজন হলে নামের পাশে ＋👤।</li><li>সবাই <b>NUBTK</b> নামের group-এ save হয়, যেমন "Rahim Uddin (RU) NUBTK"।</li></ol>
+<h2>CR বা teacher হাতে যোগ</h2><ol><li><b>Add CR/ACR</b> বা <b>Add teacher</b> চাপুন, তথ্য দিয়ে <b>Save</b>।</li></ol></div><shot img="people" cap="CR/ACR আর Teachers"></div>
+<div class="side"><div><h2>সব class ফোনের Calendar-এ</h2><p class="where">কোথায়: Classes</p><ol><li>{2} <b>Add all to Calendar</b> চাপুন।</li><li>Semester কবে শেষ, সেই তারিখ দিয়ে <b>Add</b> চাপুন। প্রতি সপ্তাহে নিজে থেকেই আসবে।</li></ol>
+<h2>নিজের routine PDF করা</h2><ol><li>{3} <b>Download PDF</b> চাপুন।</li><li><b>My class routine</b>, <b>My exam duties</b> বা দুইটাই বাছুন।</li><li>Preview দেখে <b>Download now</b> বা <b>Share</b> চাপুন।</li></ol></div><shot img="class-buttons" cap="Classes-এর উপরের বাটন"></div>
+</page>
+
+<page id="duty" title="Exam duty">
+<div class="row" style="--w:50mm"><shot img="duty-empty" cap="<b>ক.</b> প্রথমবার"><shot img="my-duties" cap="<b>খ.</b> আমার duty"><shot img="duty-by-date" cap="<b>গ.</b> By date"></div>
+<h2>Invigilator list upload</h2><p class="where">কোথায়: Exam Duty</p><ol><li>ছবি ক: {1} <b>Upload invigilator list</b> চেপে official PDF বা Excel বাছুন।</li><li>আপনার initial দিয়ে অ্যাপ duty বের করে। ছবি খ-এর মতো তারিখ, সময়, room, সাথে কে আর CI কে, সব দেখাবে।</li></ol>
+<table><tr><th>বাটন</th><th>কী দেখায়</th></tr><tr><td>My duties</td><td>শুধু আপনার duty</td></tr><tr><td>By date</td><td>একদিনের সব room আর সবাই</td></tr><tr><td>Search</td><td>Initial, নাম বা room নম্বর দিয়ে খোঁজা</td></tr><tr><td>⭐ CI</td><td>কোন দিন কে Chief Invigilator</td></tr><tr><td>Teachers</td><td>কার কয়টা duty, call করার বাটনসহ</td></tr></table>
+<h2>Calendar বা PDF</h2><ol><li>ছবি খ: {2} <b>Add my duties to Calendar</b> অথবা {3} <b>Download PDF</b>।</li></ol>
+<h2>হাতে duty যোগ বা ঠিক করা</h2><ol><li><b>Edit manually</b> চাপুন। নতুন হলে <b>Add duty</b>, পুরোনো হলে <b>✎ Edit</b>।</li></ol>
+<div class="warn">Duty-র আগে অবশ্যই <b>official invigilator list-এর সাথে মিলিয়ে নিন।</b> অ্যাপ ফাইল পড়তে ভুল করতে পারে।</div>
+</page>
+
+<page id="swap" title="Duty বদল আর Reminder">
+<div class="side"><div><h2>কারও সাথে duty বদল</h2><p class="where">কোথায়: Exam Duty → My duties</p><ol><li>My duties-এ ওই duty-র নিচে <b>Swap</b> চাপুন।</li><li>{1} যিনি duty-টা নেবেন, তাঁর initial দিন।</li><li>বদলে তাঁর কোনো duty আপনি নিলে সেটা বাছুন, না নিলে <b>No - only give mine</b>।</li><li>{2} <b>Save swap</b> চাপুন। Reminder-ও বদলে যাবে।</li><li>ভুল হলে <b>Undo swap</b> চাপুন।</li></ol>
+<div class="warn">Swap শুধু <b>আপনার ফোনের হিসাব</b> বদলায়। আসল duty বদলাতে Coordinator-কে জানাতে হবে। নতুন list upload করলে swap মুছে যায়।</div></div><shot img="swap" cap="Swap this duty"></div>
+<h2>সাহায্য লাগলে</h2><ol><li><b>Need help</b> চাপুন। Head আর Coordinator-এর নম্বর teacher list থেকে আসে, সেখান থেকেই call করা যায়।</li></ol>
+<div class="cols"><div><h2>নতুন reminder</h2><p class="where">কোথায়: Remind</p><ol><li>Remind ট্যাবে ছবি ক: {1} <b>New reminder</b> চাপুন।</li><li>ছবি খ: {1} কী কাজ, {2} তারিখ, {3} সময় দিন।</li><li>{4} <b>Save</b> চাপুন।</li></ol></div>
+<div><h2>শেষ করা, বদলানো, মোছা</h2><ol><li>কাজ শেষ হলে ছবি ক: {2} ✓ চাপুন।</li><li>বদলাতে বা মুছতে reminder-এর নামে চাপুন।</li><li>Notification আসে <b>১ দিন আগে</b> আর <b>৫ মিনিট আগে</b>।</li></ol></div></div>
+<div class="row" style="--w:64mm"><shot img="reminders" cap="<b>ক.</b> Reminder তালিকা"><shot img="new-reminder" cap="<b>খ.</b> নতুন reminder"></div>
+</page>
+
+<page id="notifications" title="কখন কোন notification আসে">
+<table><tr><th>Notification</th><th>কখন আসে</th></tr><tr><td>Class শুরু</td><td>৫ মিনিট আর ২ মিনিট আগে (Room, Section, Time, Course)</td></tr><tr><td>Class শেষ</td><td>৩ মিনিট আগে</td></tr><tr><td>Exam duty শুরু</td><td>আগের রাত ৯টায়, তারপর ১ ঘণ্টা, ১৫ মিনিট আর ১ মিনিট আগে</td></tr><tr><td>Exam duty শেষ</td><td>১০, ৫ আর ১ মিনিট আগে</td></tr><tr><td>Office time</td><td>আপনার office start-এর সময়</td></tr><tr><td>Punch in ভুলে গেছেন?</td><td>Office start-এর ৩০ মিনিট পরেও punch না করলে</td></tr><tr><td>আজকের সময় পূরণ</td><td>আজকের দরকারি ঘণ্টা শেষ হলে</td></tr><tr><td>কালকের summary</td><td>রোজ রাত ৯টায়</td></tr><tr><td>সপ্তাহ আর মাসের summary</td><td>সপ্তাহ বা মাস শেষের পরদিন সকাল ৯টায়</td></tr><tr><td>নিজের reminder</td><td>১ দিন আর ৫ মিনিট আগে</td></tr><tr><td>Backup-এর কথা মনে করানো</td><td>৩০ দিন পর পর</td></tr></table>
+<div class="side"><div><h2>সময় বদলানো বা বন্ধ করা</h2><p class="where">কোথায়: Settings → Notifications</p><ol><li><b>Settings → Notifications</b> খুলুন।</li><li>যেটা দরকার নেই, সেটার switch বন্ধ করুন।</li><li>মিনিট বদলাতে comma দিয়ে লিখুন, যেমন <code>10, 5, 2</code>।</li></ol>
+<h2>Notification আসছে না?</h2><ol><li><b>Settings → Permissions</b>-এ Notifications আর Alarms-এ ✓ আছে কি না দেখুন।</li><li>Battery <b>Unrestricted</b> করুন, দরকার হলে Autostart চালু করুন।</li><li><b>Settings → Notifications → Test notification</b> চেপে দেখুন।</li></ol>
+<div class="tip">Leave, holiday আর weekend-এ class আর punch-এর reminder আসে না।</div></div><shot img="notifications" cap="Notification settings"></div>
+</page>
+
+<page id="widget" title="Widget, shortcut আর notification bar">
+<div class="side"><div><h2>Home screen-এ widget বসানো</h2><p class="where">কোথায়: Settings → Widget &amp; shortcuts</p><ol><li><b>Settings → Widget &amp; shortcuts</b> খুলুন।</li><li>{1} <b>Add widget</b> চাপুন, তারপর ফোনের <b>Add</b> চাপুন।</li><li>কাজ না হলে home screen-এর ফাঁকা জায়গা চেপে ধরুন, <b>Widgets → FacultyDay</b> বেছে টেনে বসান।</li></ol>
+<h2>Punch shortcut</h2><ol><li>{2} <b>Punch shortcut</b> চাপলে home screen-এ আলাদা একটা icon বসে।</li><li>অ্যাপের icon চেপে ধরলেও <b>Punch, Add note</b> আর <b>Tomorrow</b> আসে।</li></ol></div><shot img="widget" cap="Widget &amp; shortcuts"></div>
+<h2>Widget-এ কখন কী দেখায়</h2><p class="where">আঁকা নমুনা, ফোনে একটু আলাদা লাগতে পারে</p>
+<div class="tiles" style="margin-bottom:1mm"><figure style="background:none;padding:0"><div class="wid"><div><span>FacultyDay</span><span>📝 Note</span></div><b>Not punched in</b><small>Tap to start your day</small><em class="in">▶ Punch In</em></div><figcaption>Punch-এর আগে</figcaption></figure><figure style="background:none;padding:0"><div class="wid"><div><span>FacultyDay</span><span>📝 Note</span></div><b>2:52:10</b><small>In 8:28 AM · need 5h 48m</small><em class="out">■ Punch Out</em></div><figcaption>Timer চলছে</figcaption></figure><figure style="background:none;padding:0"><div class="wid"><div><span>FacultyDay</span><span>📝 Note</span></div><b>🔐 Holiday</b><small>Victory Day</small><em>Open app</em></div><figcaption>ছুটির দিন</figcaption></figure></div>
+<p><b>Punch In</b> চাপলে অ্যাপ খুলে punch হয়ে যায়। <b>Punch Out</b> চাপলে আগে জিজ্ঞেস করে। ছুটির দিনে widget চাপলে শুধু অ্যাপ খোলে।</p>
+<h2>Notification bar-এ timer</h2><ol><li><b>Settings → Widget &amp; shortcuts</b>-এ <b>Timer in notification bar</b> চালু রাখুন।</li><li>Punch In-এর পর উপরে timer থাকবে, <b>Punch out</b> বাটনসহ।</li><li>আর কী কী দেখাবে (চলতি কাজ, পরের কাজ, Need today), সেটা <b>Settings → Notification bar &amp; Now / Next</b> থেকে ঠিক করুন।</li></ol>
+<div class="tip">Today পাতার <b>Now</b> বা <b>Next</b> বক্স × চেপে লুকিয়ে ফেললে, একই জায়গা থেকে আবার চালু করা যায়।</div>
+</page>
+
+<page id="id-card" title="ID card রাখা আর দেখানো">
+<div class="row" style="--w:50mm"><shot img="id-today" cap="<b>ক.</b> Today-তে ID card"><shot img="id-add" cap="<b>খ.</b> ছবি যোগ করা"><shot img="id-view" cap="<b>গ.</b> শুধু দেখা"></div>
+<h2>প্রথমবার ID card যোগ</h2><p class="where">কোথায়: Today → ID card</p><ol><li>Today পাতায় ছবি ক: {1} <b>ID card</b> চাপুন। ছবি না থাকলে সরাসরি যোগ করার পাতা খুলবে।</li><li>ছবি খ: Front-এর নিচে {1} <b>Add</b> চাপুন, তারপর <b>Take photo</b> বা <b>From gallery</b>।</li><li>একইভাবে <b>Back</b>-এর ছবি দিন।</li></ol>
+<h2>কাউকে ID card দেখানো</h2><ol><li>Today → <b>ID card</b> চাপুন। ছবি গ-এর মতো কার্ড বড় করে দেখাবে। এখানে ভুলে কিছু মুছে যাওয়ার ভয় নেই।</li></ol>
+<div class="side" style="--w:48mm"><div><h2>ছবি বদলানো বা মোছা</h2><ol><li>ছবি গ: {1} <b>Settings</b> চাপুন।</li><li>ছবি ঘ: {1} <b>Change</b> দিয়ে বদলান, {2} 🗑 দিয়ে মুছুন, {3} <b>Add extra page</b> দিয়ে আরও পাতা যোগ করুন।</li></ol>
+<h2>ID card share করা</h2><ol><li>ছবি ঘ-এর পাতায় কার্ডের ছবিতে চাপুন, তারপর <b>Share / save</b>।</li></ol>
+<div class="warn">ID card-এর ছবি শুধু আপনার ফোনে থাকে, তবে <b>backup ফাইলের ভেতরেও থাকে।</b> তাই backup ফাইল অন্য কাউকে পাঠাবেন না।</div>
+<p>Today-তে ID card বাটন না দেখলে আগে <b>Settings → Profile</b>-এ নিজের নাম বা Employee ID দিন।</p></div><shot img="id-edit" cap="<b>ঘ.</b> বদলানো বা মোছা"></div>
+</page>
+
+<page id="backup" title="Backup আর নতুন ফোনে নেওয়া">
+<div class="side" style="--w:72mm"><div><h2>Backup নেওয়া</h2><p class="where">কোথায়: Settings → Backup &amp; restore</p><ol><li><b>Settings → Backup &amp; restore</b> খুলুন।</li><li>{1} <b>Backup now</b> চাপুন।</li><li>Share পাতা এলে নিজের <b>Google Drive</b> বা নিজের WhatsApp-এ রাখুন।</li></ol>
+<h2>নতুন ফোনে সব ফেরত আনা</h2><ol><li>নতুন ফোনে FacultyDay install করুন।</li><li>Backup ফাইলটা (<b>FacultyDay-backup.json</b>) নতুন ফোনে নামান।</li><li>প্রথম পাতায় <b>I have a backup file</b> চাপুন, অথবা Settings-এ {2} <b>Restore</b>।</li><li>ফাইল বেছে <b>Restore</b> চাপুন। Punch, ছুটি, class, ছবি সব ফিরে আসবে।</li></ol>
+<div class="warn">Restore করলে ওই ফোনের এখনকার data <b>মুছে গিয়ে</b> backup-এর data বসে।</div>
+<h2>রোজ নিজে নিজে backup</h2><ol><li><b>Daily auto-backup</b> চালু রাখুন। {3} সময় বদলানো যায় (default রাত ১১টা)।</li><li>ফাইল থাকে <b>Documents/FacultyDay/<wbr>FacultyDay-backup.json</b>-এ।</li></ol></div><shot img="backup" cap="Backup &amp; restore"></div>
+<div class="warn">Auto-backup <b>ফোনের ভেতরেই থাকে।</b> ফোন হারালে বা নষ্ট হলে ওটাও যাবে। তাই মাসে অন্তত একবার <b>Backup now</b> দিয়ে Drive-এ রাখুন।</div>
+<h2>অন্য অ্যাপের পুরোনো data আনা</h2><ol><li><b>Import from another app</b> চাপুন।</li><li>Work Log-এর মতো অ্যাপের <b>.db, CSV, Excel</b> বা <b>JSON</b> ফাইল বাছুন।</li><li>কোন column কোনটা, সেটা মিলিয়ে তারিখ বেছে import দিন।</li></ol>
+</page>
+
+<page id="customise" title="নিজের মতো সাজানো">
+<div class="row" style="--w:49mm"><shot img="job-settings" cap="<b>ক.</b> Job settings"><shot img="schedule" cap="<b>খ.</b> Schedule &amp; target"><shot img="dark" cap="<b>গ.</b> Dark theme"></div>
+<div class="cols"><div><h2>অফিসের ঘণ্টা আর মাস</h2><ol><li><b>Settings → Job settings</b> খুলুন।</li><li>ছবি ক: {1} সপ্তাহে কত ঘণ্টা আর weekend কোন দিন, সেটা দিন।</li><li>{2} মাস কবে থেকে কবে (default 26 → 25), সেটা বাছুন।</li></ol></div><div><h2>প্রতিদিনের অফিস সময়</h2><ol><li><b>Settings → Schedule &amp; target</b> খুলুন।</li><li>ছবি খ: {1} প্রতিদিনের শুরু আর শেষ দিন। এটা শুধু reminder আর তথ্যের জন্য, হিসাব হয় অফিসের গড় দিয়ে।</li></ol></div></div>
+<table><tr><th>কী বদলাতে চান</th><th>কোথায়</th></tr><tr><td>Light, dark বা auto theme</td><td>উপরে ডান কোণার 🌗 / ☀️ / 🌙 বাটন</td></tr><tr><td>লেখা বড় বা ছোট</td><td>Settings → Text size</td></tr><tr><td>Animation কমানো বা বন্ধ</td><td>Settings → Animations</td></tr><tr><td>Classes বা Exam Duty ট্যাব বন্ধ</td><td>Settings → Features</td></tr><tr><td>নাম, initial, designation, Employee ID</td><td>Settings → Profile</td></tr><tr><td>Weekend, leave বা holiday-ও ঘণ্টায় ধরা</td><td>Settings → Job settings → Count these days</td></tr><tr><td>Settings-এর ক্রম বদলানো</td><td>Settings → Reorder</td></tr><tr><td>Colleague-কে অ্যাপ পাঠানো</td><td>Settings → Share this app → Copy &amp; share app link</td></tr></table>
+</page>
+
+<page id="help" title="সমস্যা হলে আর এক নজরে সব">
+<table><tr><th>সমস্যা</th><th>সমাধান</th></tr><tr><td>আমার class বা duty আসছে না</td><td>Settings → Profile-এ initial ঠিক list-এর মতো কি না দেখুন। তারপর PDF আবার upload করুন।</td></tr><tr><td>PDF পড়তে পারছে না</td><td>Official PDF দিন, scan করা ছবি বা screenshot নয়। না হলে Edit manually দিয়ে হাতে যোগ করুন।</td></tr><tr><td>Reminder দেরিতে আসে</td><td>Alarms permission আর Battery: Unrestricted চালু করুন।</td></tr><tr><td>Widget পুরোনো তথ্য দেখায়</td><td>অ্যাপটা একবার খুলুন।</td></tr><tr><td>ID card বা Need help বাটন নেই</td><td>Settings → Profile পূরণ করুন, invigilator list upload করুন।</td></tr><tr><td>ঘণ্টার হিসাব মিলছে না</td><td>Days-এর Day by day তালিকায় ভুল দিনটা খুঁজে ঠিক করুন।</td></tr></table>
+<div class="side"><div><h2>অ্যাপের ভেতরেই এই গাইড</h2><p class="where">কোথায়: Settings → User guide</p><ol><li>{1} <b>বাংলা</b> বা {2} <b>English</b> চাপুন। গাইড অ্যাপের ভেতরেই খুলবে।</li><li>সূচিপত্রের লাইনে চাপলে সেই পাতায় যাবে। লেখা ছোট লাগলে <b>＋</b> চাপুন।</li><li>ফোনে রাখতে <b>Download now</b>, কাউকে পাঠাতে <b>Share</b>।</li></ol>
+<p>একবার খুললে পরে internet ছাড়াও পড়া যায়। Internet থাকলে সবসময় নতুনটাই আসে।</p>
+<h2>অ্যাপ নিজেই দেখিয়ে দেবে</h2><ol><li>উপরে হলুদ <b>?</b> বাটন চাপুন। কোথায় চাপতে হবে, এক এক করে দেখাবে।</li></ol></div><shot img="guide" cap="Settings → User guide"></div>
+<h2>এক নজরে: কোন কাজ কোথায়</h2>
+<div class="tiles" style="margin-bottom:2mm"><div><b>Today</b>Punch In / Out, আজকের ছুটি, note, balance, Next day, ID card</div><div><b>Days</b>Calendar, আগের দিন ঠিক করা, holiday, Leave Management, report</div><div><b>Classes</b>Routine upload, CR/ACR আর teacher-এর নম্বর, Calendar, routine PDF</div><div><b>Exam Duty</b>Invigilator list, নিজের duty, search, CI, swap</div><div><b>Remind</b>Meeting, class test, deadline-এর reminder</div><div><b>Settings</b>Update, profile, notification, widget, backup, theme, গাইড</div></div>
+<h2>Privacy</h2><p>অ্যাপে login নেই, কোনো server-এও data যায় না। সব data আপনার ফোনেই থাকে। Internet লাগে শুধু অ্যাপের আপডেট আর এই গাইড নামাতে।</p>
+<div class="mini">{qr}<div><b>Colleague-কে দিতে চাইলে এই QR দেখান</b><br><a href="{apk}">Download FacultyDay.apk</a><br>Developed by Shovon Mandal, Lecturer, Department of CSE,<br>Northern University of Business and Technology Khulna · <a href="https://shovon-mandal.github.io/">shovon-mandal.github.io</a></div></div>
+</page>
