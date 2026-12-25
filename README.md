@@ -4,6 +4,9 @@ _Formerly "Office Time Tracker"._
 
 **Download (always the latest APK):** https://github.com/shovon-mandal/Office-Time-tracker/releases/latest/download/FacultyDay.apk
 
+**User guide (PDF, with pictures):** [বাংলা](docs/FacultyDay-User-Guide-Bangla.pdf) · [English](docs/FacultyDay-User-Guide-English.pdf)
+— also inside the app: Settings → User guide.
+
 Punch in / punch out office time tracker + class routine assistant for NUBTK teachers.
 No login, no server — **all data stays on the phone**.
 
@@ -45,6 +48,7 @@ cd android && ./gradlew assembleRelease
 ## Project layout
 - `www/` – the app (plain HTML/CSS/JS, no build step). `www/js/parser.js` = routine PDF parser.
 - `android/` – Capacitor Android project; `NativeToolsPlugin.java` = calendar, contacts group, dialer.
+- `docs/` – the user guide PDFs; the app opens them from here. Source and build: `docs/guide-src/` (see `CLAUDE.md`).
 - `.github/workflows/build-apk.yml` – CI build + release.
 
 No routine or other data is bundled: a fresh install asks your name and initial, then you upload the officially shared routine PDF and invigilator list (or add things manually). Personal data is never stored in the repo.

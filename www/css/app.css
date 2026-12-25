@@ -326,7 +326,11 @@ html[data-fs=l] #app, html[data-fs=l] #modal { zoom: 1.12; }
 
 .pdfview { margin-top: 10px; background: var(--line); border-radius: 10px; padding: 6px; max-height: 62vh; overflow: auto; }
 .pdfview canvas { width: 100%; height: auto; display: block; background: #fff; border-radius: 4px; box-shadow: 0 1px 4px rgba(0,0,0,.2); }
-.pdfview canvas + canvas { margin-top: 6px; }
+.pdfview { position: relative; }
+.pvpage { position: relative; background: #fff; border-radius: 4px; }
+.pvpage + .pvpage { margin-top: 6px; }
+.pvpage a { position: absolute; border-radius: 4px; }
+.pvpage a:active { background: rgba(37,99,235,.18); }
 .dlnow { margin-top: 10px; padding: 14px; font-size: 17px; }
 
 /* ---- Today: calmer layout (v1.1.12) ---- */

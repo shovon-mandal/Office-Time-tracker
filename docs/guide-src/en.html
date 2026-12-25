@@ -1,0 +1,234 @@
+<page id="cover" title="FacultyDay">
+<h1>FacultyDay</h1>
+<p class="sub">A teacher's office hours, classes and exam duties in one place</p>
+<div class="side" style="--w:66mm"><div>
+<p><b>FacultyDay</b> is an Android app made for the teachers of NUBTK. Tap one button when you reach the office and it starts counting your time. Hours done, hours left and the room of your next class are all on one page.</p>
+<ul><li>Punch In / Out and your monthly hours</li><li>Your classes from the routine PDF, with reminders</li><li>Your exam duties from the invigilator list</li><li>CL / ML balance and a ready-made leave form</li><li>ID card, widget and backup</li></ul>
+<p>No login. It works offline, and all your data stays on your phone.</p>
+</div><shot img="today" cap=""></div>
+<div class="get">{qr}<div><h2>Get the app</h2>
+<p>Scan the QR code with your phone camera, or tap the button below. This link always downloads the newest version.</p>
+<a class="btn" href="{apk}">Download APK</a><br><a href="{apk}">{apk}</a></div></div>
+</page>
+
+<page id="index" title="Find what you need">
+<h2>What do you want to do? (tap to go to the page)</h2>
+<div class="tiles">
+<a href="#punch"><b>I reached the office</b><small>Page {p:punch}</small></a><a href="#fix"><b>I forgot to punch out</b><small>Page {p:fix}</small></a><a href="#leave-today"><b>I am on leave today</b><small>Page {p:leave-today}</small></a>
+<a href="#leave-form"><b>I need a leave form</b><small>Page {p:leave-form}</small></a><a href="#routine"><b>Upload my routine</b><small>Page {p:routine}</small></a><a href="#duty"><b>When is my exam duty?</b><small>Page {p:duty}</small></a>
+<a href="#swap"><b>Swap a duty</b><small>Page {p:swap}</small></a><a href="#report"><b>I need a monthly report</b><small>Page {p:report}</small></a><a href="#backup"><b>I have a new phone</b><small>Page {p:backup}</small></a>
+</div>
+<h2>Index</h2>
+<div class="toc">
+<toc title="Getting started" ids="install,setup,permissions"><toc title="Every day" ids="punch,ring,fix,leave-today">
+<toc title="Leave and reports" ids="leaves,leave-form,holidays,report"><toc title="Classes and exams" ids="routine,people,duty,swap">
+<toc title="Phone and data" ids="notifications,widget,id-card,backup"><toc title="More" ids="customise,help">
+</div>
+<h2>How to read this guide</h2>
+<p>Tap any line in the index to go to that page. Tap <b>☰ Index</b> at the top of a page, or <b>← Index</b> at the bottom, to come back here.</p>
+<p>The number beside a red box in a picture is the same number used in the text. For example, {1} means tap the place marked 1 in the picture. <b>Where</b> tells you which page of the app to open.</p>
+<p>There are 6 tabs at the bottom of the app: <b>Today, Days, Classes, Exam Duty, Remind, Settings</b>. Everything starts from these.</p>
+<div class="tip">This guide is for FacultyDay v{ver}. All names, IDs and phone numbers in the pictures are samples. A button may move a little in a later version.</div>
+</page>
+
+<page id="install" title="Install and update">
+<h2>Install for the first time</h2>
+<ol><li>Scan the <b>QR code</b> on the <a href="#cover">first page</a>, or tap <a href="{apk}">Download APK</a>. The file FacultyDay.apk is saved to your phone.</li><li>Open the file from the notification, or from <b>Files → Downloads</b>.</li><li>If the phone says it cannot install from this source, tap <b>Settings</b>, turn on <b>Allow from this source</b> and go back. The phone asks because the app is not on the Play Store.</li><li>Tap <b>Install</b>, then <b>Open</b>.</li></ol>
+<div class="warn">Play Protect may show a warning, because the APK does not come from the Play Store. Download the APK only from the link or QR code in this guide, not from a file someone sends you.</div>
+<div class="side"><div>
+<h2>Update to a new version</h2><p class="where">Where: Settings → App update</p>
+<ol><li>Go to the <b>Settings</b> tab.</li><li>Tap {1} <b>Check for update</b>.</li><li>If there is a new version, download and install it. All your data stays.</li></ol>
+<h2>Update automatically</h2>
+<ol><li>In the same place, turn on the <b>Auto update</b> switch.</li><li>Android may ask for permission once, the first time.</li></ol>
+<div class="warn"><b>Do not uninstall.</b> Uninstalling deletes the data on the phone. Always install the update over the old version.</div>
+</div><shot img="settings-update" cap="App update, at the top of Settings"></div>
+</page>
+
+<page id="setup" title="First setup (3 steps)">
+<p>These 3 pages open by themselves the first time you start the app. No login or account is needed.</p>
+<div class="row"><shot img="setup-1" cap="Step 1: name and initial"><shot img="setup-2" cap="Step 2: office rule"><shot img="setup-3" cap="Step 3: leave and time"></div>
+<h2>Step 1: About you</h2>
+<ol><li>{1} Type your name.</li><li>{2} Type your <b>initial</b> exactly as it is in the class routine and the invigilator list (for example DT). The app uses it to find your classes and duties.</li><li>{3} Tap <b>Next</b>.</li></ol>
+<h2>Step 2: Office rule</h2>
+<ol><li>{1} Enter your office hours per week (default 36).</li><li>{2} Tap your weekend day. 36 hours with a 1-day weekend means 6 hours a day.</li><li>{3} Tap <b>Next</b>.</li></ol>
+<h2>Step 3: Leave and office time</h2>
+<ol><li>{1} Enter how many days of <b>Casual Leave (CL)</b> and <b>Medical Leave (ML)</b> you get in a year.</li><li>{2} Enter the date your leave year starts.</li><li>{3} Enter when you usually come and go. This is used only for reminders.</li><li>{4} Tap <b>Start</b>.</li></ol>
+<div class="tip">If you have a backup from your old phone, tap <b>I have a backup file</b> in step 1. Then you do not need to type anything.</div>
+</page>
+
+<page id="permissions" title="Permissions and 3 first jobs">
+<div class="side"><div>
+<h2>Give permissions</h2><p class="where">Where: Settings → Permissions</p>
+<ol><li>This page opens by itself after setup. To open it later: <b>Settings → Permissions → Check app permissions</b>.</li><li>Tap {1} <b>Allow</b> beside anything that has no ✓.</li></ol>
+<table><tr><th>Permission</th><th>Why</th></tr><tr><td>Notifications</td><td>All reminders and alerts. <b>Required.</b></td></tr><tr><td>Alarms &amp; reminders</td><td>So reminders come on time. <b>Required.</b></td></tr><tr><td>Battery: Unrestricted</td><td>So the phone does not stop reminders. Recommended.</td></tr><tr><td>Calendar</td><td>To add classes or duties to the phone's Calendar. Optional.</td></tr><tr><td>Contacts</td><td>To save numbers of teachers and CR/ACR. Optional.</td></tr></table>
+<div class="warn">On phones such as Xiaomi, Redmi, Oppo, Realme, Vivo, Infinix and Tecno, also turn on <b>Autostart</b>. Without it, reminders may not come after the phone restarts.</div>
+</div><shot img="permissions" cap="List of permissions"></div>
+<h2>Then do these 3 jobs</h2>
+<ol><li>Upload the <b>class routine PDF</b>. See <a href="#routine">Class routine</a>.</li><li>Upload the <b>invigilator list</b> (PDF or Excel). See <a href="#duty">Exam duty</a>.</li><li>Add the <b>holiday list</b>. See <a href="#holidays">Holiday list</a>.</li></ol>
+<div class="tip">Do these once, and your classes, duties and holidays appear on the Today page by themselves.</div>
+</page>
+
+<page id="punch" title="Punch In and Punch Out">
+<div class="row"><shot img="punch-in" cap="<b>A.</b> When you arrive"><shot img="punch-out" cap="<b>B.</b> Timer running"><shot img="punch-confirm" cap="<b>C.</b> When you leave"></div>
+<div class="cols"><div><h2>When you arrive: Punch In</h2><p class="where">Where: Today</p><ol><li>Open the <b>Today</b> tab.</li><li>Picture A: tap the green {1} <b>Punch In</b>. The timer starts.</li></ol></div>
+<div><h2>When you leave: Punch Out</h2><p class="where">Where: Today</p><ol><li>Picture B: tap the red {2} <b>Punch Out</b>.</li><li>It shows the hours done and the hours left. Picture C: tap {1} <b>Yes, punch out</b>.</li></ol></div></div>
+<div class="tip">Your time stays correct even if you close the app or restart the phone. The app only remembers when you punched in and counts from there.</div>
+<p>After you punch in, the timer is also in the notification bar, and you can punch out from there. You can do it from the home screen widget too: see <a href="#widget">Widget</a>.</p>
+</page>
+
+<page id="ring" title="The timer ring and your balance">
+<div class="side"><div><h2>What the ring shows</h2>
+<table><tr><th>Text</th><th>Meaning</th></tr><tr><td>49% OF TODAY</td><td>How much of today's needed time is done</td></tr><tr><td>02:52:10</td><td>Total time in office today</td></tr><tr><td>02:55:49 left</td><td>Time still needed today. It says <b>extra</b> when you pass it</td></tr><tr><td>NEXT / NOW</td><td>Your next or current class, duty or reminder. Shown when the timer is off</td></tr><tr><td>complete at 2:16 PM</td><td>When today's time will be complete (below the ring)</td></tr></table>
+<h2>Surplus and Deficit</h2>
+<p>The office counts an average of <b>6 hours</b> a day (you can change it in Settings). More than that is a <b>Surplus</b>, less is a <b>Deficit</b>.</p>
+<p><b>5h 47m/day</b> means: do this much on average on each working day left in the month, and the month will balance.</p>
+</div><shot img="ring" cap="While the timer runs"></div>
+<div class="side"><div><h2>See the total for the month</h2><p class="where">Where: Today → Balance till today</p>
+<ol><li>Scroll down on Today to the <b>Balance till today</b> card.</li><li>Tap <b>Today, Week, 10 days</b> or <b>Month</b>.</li><li>Tap <b>Compare all periods</b> to see them all together.</li></ol>
+<div class="tip"><b>Example:</b> the month in the picture has 22 working days, so 22 × 6 = 132 hours are needed. 117h 29m are done. <b>+0h 37m ahead</b> means 37 minutes more than was needed up to today.</div>
+<p>With <b>Highest (auto)</b>, the app uses whichever of 10 days and month needs more time.</p>
+</div><shot img="balance" cap="Balance till today"></div>
+</page>
+
+<page id="fix" title="Fix a mistake">
+<div class="row"><shot img="undo" cap="<b>A.</b> Undo right away"><shot img="punch-again" cap="<b>B.</b> Punch out again"><shot img="forgot" cap="<b>C.</b> Forgot yesterday"></div>
+<h2>I tapped Punch by mistake</h2><ol><li>A black bar stays at the bottom for 6 seconds. Picture A: tap {1} <b>Undo</b>.</li></ol>
+<h2>I worked again after punching out</h2><ol><li>When you really leave, picture B: tap the small {1} <b>Punch Out</b>, then <b>Replace</b>.</li><li>Only the last punch out is counted.</li></ol>
+<h2>I forgot to punch out on an earlier day</h2><ol><li>The next day, Today shows a <b>Fix missed punch out</b> button. Tap it.</li><li>Picture C: {1} enter when you left that day, then tap {2} <b>Save</b>.</li></ol>
+<div class="side" style="--w:56mm"><div><h2>Correct the time of any day</h2><p class="where">Where: Days → Calendar</p>
+<ol><li>Go to the <b>Days</b> tab and tap the day in the calendar.</li><li>Change what you need: {1} Status, {2} Punch in, {3} Punch out, {4} Note.</li><li>Tap {5} <b>Save</b>, then <b>Yes, save</b>.</li></ol>
+<p>To change today's time, you can also tap the <b>✎ In 8:28 AM</b> button on Today. The same page opens.</p></div><shot img="edit-day" cap="Opens when you tap a day"></div>
+</page>
+
+<page id="leave-today" title="Leave, holiday or note for today">
+<div class="side" style="--w:74mm"><div><h2>I am on leave today</h2><p class="where">Where: Today → Working</p>
+<ol><li>On Today, tap the {1} <b>Working</b> button and choose <b>Casual Leave, Medical Leave</b> or <b>Other Leave</b>. The days you have left are written beside it.</li><li>{2} Type the reason.</li><li>If you like, keep a photo of the leave form: <b>Take photo</b> or <b>From gallery</b>.</li><li>Tap {4} <b>Submit</b>. Nothing is saved until you do.</li><li>Tap {3} <b>Leave application form</b> to make the form as well.</li></ol>
+<h2>Today is a sudden holiday</h2><ol><li>Choose <b>Holiday</b> in the same place, type its name and tap <b>Submit</b>.</li></ol>
+<h2>A note for today</h2><ol><li>Tap <b>Note</b>, write it, and tap <b>Save note</b>.</li></ol>
+</div><shot img="leave-today" cap="After choosing Casual Leave"></div>
+<div class="side" style="--w:80mm"><div><h2>I worked on a day off</h2><ol><li>Tap {1} <b>Present / office today anyway</b>.</li><li>The Punch In button appears. Use it as on a normal day.</li></ol></div><shot img="holiday-today" cap="Today on a holiday"></div>
+<div class="tip">You do not need to punch on a holiday, leave or weekend, and no class reminders come. The widget shows the name of the day instead of Punch In.</div>
+</page>
+
+<page id="leaves" title="Leave balance and longer leave">
+<div class="side" style="--w:76mm"><div><h2>Add leave for one or more days</h2><p class="where">Where: Days → Leave Management</p>
+<ol><li>In the <b>Days</b> tab, scroll down and tap <b>Leave Management</b>.</li><li>{1} Choose <b>CL, ML</b> or <b>Other</b>.</li><li>{2} Enter the <b>From</b> date. For more than one day, enter <b>To</b> as well.</li><li>{3} Write a note (for example Family program).</li><li>Tap {4} <b>Add leave</b>.</li></ol>
+<div class="tip">With <b>Skip weekends and holidays</b> on, weekends and holidays in between are not taken from your leave.</div>
+<h2>Many leaves at once</h2><ol><li>In box {5}, write one per line, for example:<br><code>CL 10 Jan 2027 Family program</code><br><code>ML 15-01-2027 to 17-01-2027 Fever</code></li><li>Tap <b>Add all lines</b>.</li></ol>
+<h2>Change or remove a leave</h2><ol><li>In the list below, tap ✏️ beside the leave to change it, or ✕ to remove it.</li><li>Tap 📄 to open the leave form for that leave.</li></ol>
+<h2>Change your yearly leave</h2><ol><li>In <b>Settings → Leave per year</b>, enter CL, ML and the start date of the leave year.</li></ol>
+</div><shot img="leave-mgmt" cap="Leave Management"></div>
+</page>
+
+<page id="leave-form" title="Make a leave form (PDF / Word)">
+<p>The app fills in NUBTK's official leave application form for you. You only print and sign it.</p>
+<div class="cols"><div><h2>Make the form</h2><p class="where">Where: Leave Management → Leave form</p><ol><li>Tap <b>Days → Leave Management → Leave form</b>.</li><li>Picture A: {1} choose the type of leave and enter the dates.</li><li>{2} Type the <b>reason</b>. Check your name, ID and designation.</li><li>Tap {3} <b>PDF</b> or {4} <b>Word</b>.</li></ol></div>
+<div><h2>Save or share it</h2><ol><li>A preview of the PDF opens. Picture B: tap {1} <b>Download now</b> to save it on the phone.</li><li>The file is in the <b>Download → FacultyDay</b> folder.</li><li>Tap {2} <b>Share</b> to send it by WhatsApp or email.</li></ol></div></div>
+<div class="row" style="--w:62mm"><shot img="leave-form" cap="<b>A.</b> Details of the form"><shot img="leave-preview" cap="<b>B.</b> The finished form"></div>
+<div class="cols"><div class="tip" style="margin:0">If the leave days are not together, tap <b>Add another day</b>. To fill it in by hand, take <b>Blank PDF</b> or <b>Blank Word</b>.</div><div class="tip" style="margin:0">For another office's form, use your own .docx with <b>Settings → Leave form → Use my own Word form</b>. A sample file is there too.</div></div>
+</page>
+
+<page id="holidays" title="Holiday list and Next day">
+<div class="side" style="--w:54mm"><div><h2>Add one holiday</h2><p class="where">Where: Days → Manage holiday list</p>
+<ol><li>In the <b>Days</b> tab, tap <b>Manage holiday list</b>.</li><li>{1} Enter the <b>From</b> date. For several days, enter <b>To</b> as well.</li><li>{2} Type the name and tap {3} <b>Add holiday</b>.</li></ol>
+<h2>The whole academic calendar at once</h2><ol><li>In box {4}, paste one per line:<br><code>16 Dec 2026 Govt holiday</code><br><code>10 Jan 2027 to 15 Jan 2027 Semester break</code></li><li>Tap <b>Add all lines</b>.</li></ol>
+<div class="tip">These days then become holidays by themselves. You do not need to punch, and no class reminders come.</div></div><shot img="holidays" cap="Holiday list"></div>
+<div class="side" style="--w:58mm"><div><h2>See what is on tomorrow</h2><p class="where">Where: Today → Next day</p>
+<ol><li>Tap {1} <b>Next day</b> at the top of Today.</li><li>It shows tomorrow's office time, classes, exam duties and reminders together.</li><li>Tap <b>Today</b> to go back.</li></ol>
+<div class="tip">A notification with everything for tomorrow also comes at 9 PM every day. To change the time: <b>Settings → Notifications → Summary time</b>.</div></div><shot img="next-day" cap="Tomorrow's plan"></div>
+</page>
+
+<page id="report" title="Days, reports and downloads">
+<div class="row" style="--w:52mm"><shot img="calendar" cap="<b>A.</b> Calendar of the month"><shot img="report" cap="<b>B.</b> Report"><shot img="download-data" cap="<b>C.</b> Download"></div>
+<h2>See the month in a calendar</h2><p class="where">Where: Days → Calendar</p><ol><li>Open the <b>Days</b> tab. Each day shows the hours you worked.</li><li>Picture A: tap {1} <b>Prev</b> for the month before. Tap a day {2} to change it.</li></ol>
+<h2>Report for a week, a month or your own dates</h2><p class="where">Where: Days → Report</p><ol><li>Picture B: choose {1} <b>Weekly</b>, <b>Monthly</b>, a 10-day block, or {2} <b>Manual dates</b>.</li><li>Below it you see the total hours, the hours needed and the hours left. Further down is the <b>Day by day</b> list.</li></ol>
+<h2>Download punch data as PDF or Excel</h2><ol><li>Picture B: tap {3} <b>Download punch in / out data</b>.</li><li>Picture C: choose {1} which days, and {2} <b>PDF</b> or <b>Excel / CSV</b>.</li><li>Tap {3} <b>Make PDF</b> (<b>Download</b> for CSV). The file goes to the <b>Download → FacultyDay</b> folder.</li></ol>
+<div class="tip">Green hours mean you completed the time needed that day. Orange means it was less.</div>
+</page>
+
+<page id="routine" title="Class routine">
+<div class="row" style="--w:52mm"><shot img="routine-empty" cap="<b>A.</b> The first time"><shot img="routine" cap="<b>B.</b> After the upload"><shot img="add-class" cap="<b>C.</b> Add by hand"></div>
+<h2>Upload the routine PDF</h2><p class="where">Where: Classes</p><ol><li>Picture A: tap {1} <b>Upload routine PDF</b> and choose the official routine PDF.</li><li>The app shows the classes, teacher list and CR/ACR list it found. Check that your initial is right.</li><li>Tap <b>Update</b>. Your classes appear day by day.</li></ol>
+<h2>When a new routine comes</h2><ol><li>Picture B: tap {1} <b>Upload PDF</b> and choose the new PDF. It replaces the old one.</li></ol>
+<h2>Add, change or delete a class by hand</h2><ol><li>Tap <b>Edit manually</b>, then <b>Add class</b>.</li><li>Picture C: enter {1} the day, {2} the time, {3} the room and section, then tap {4} <b>Save</b>.</li><li>To change or delete a class, tap ✎ beside it. Tap <b>Done editing</b> at the end.</li></ol>
+<div class="warn">The app reads the PDF by itself, so mistakes are possible. After the upload, <b>always check it against the official routine.</b></div>
+</page>
+
+<page id="people" title="CR/ACR, Calendar and routine PDF">
+<div class="side"><div><h2>Call a CR/ACR or a teacher</h2><p class="where">Where: Classes → CR / ACR</p><ol><li>In Classes, scroll down to the <b>CR / ACR</b> or <b>Teachers</b> card.</li><li>Tap 📞 {2} beside the name. Each class card also has a button to call the CR.</li></ol>
+<h2>Save numbers to your Contacts</h2><ol><li>All together: {1} <b>Save all to Contacts</b>.</li><li>For a few people, tap <b>Select</b> and choose them. For one person, tap ＋👤 beside the name.</li><li>Everyone is saved in a group called <b>NUBTK</b>, for example "Rahim Uddin (RU) NUBTK".</li></ol>
+<h2>Add a CR or teacher by hand</h2><ol><li>Tap <b>Add CR/ACR</b> or <b>Add teacher</b>, fill it in and tap <b>Save</b>.</li></ol></div><shot img="people" cap="CR/ACR and Teachers"></div>
+<div class="side"><div><h2>Add all classes to the Calendar</h2><p class="where">Where: Classes</p><ol><li>Tap {2} <b>Add all to Calendar</b>.</li><li>Enter the date the semester ends and tap <b>Add</b>. The classes repeat every week.</li></ol>
+<h2>Make a PDF of your routine</h2><ol><li>Tap {3} <b>Download PDF</b>.</li><li>Choose <b>My class routine</b>, <b>My exam duties</b> or both.</li><li>Look at the preview, then tap <b>Download now</b> or <b>Share</b>.</li></ol></div><shot img="class-buttons" cap="Buttons at the top of Classes"></div>
+</page>
+
+<page id="duty" title="Exam duty">
+<div class="row" style="--w:50mm"><shot img="duty-empty" cap="<b>A.</b> The first time"><shot img="my-duties" cap="<b>B.</b> My duties"><shot img="duty-by-date" cap="<b>C.</b> By date"></div>
+<h2>Upload the invigilator list</h2><p class="where">Where: Exam Duty</p><ol><li>Picture A: tap {1} <b>Upload invigilator list</b> and choose the official PDF or Excel file.</li><li>The app finds your duties by your initial. As in picture B, it shows the date, time, room, who is with you and who the CI is.</li></ol>
+<table><tr><th>Button</th><th>What it shows</th></tr><tr><td>My duties</td><td>Only your duties</td></tr><tr><td>By date</td><td>Every room and everyone on one day</td></tr><tr><td>Search</td><td>Find by initial, name or room number</td></tr><tr><td>⭐ CI</td><td>Who is Chief Invigilator on which day</td></tr><tr><td>Teachers</td><td>How many duties each teacher has, with a call button</td></tr></table>
+<h2>Calendar or PDF</h2><ol><li>Picture B: {2} <b>Add my duties to Calendar</b> or {3} <b>Download PDF</b>.</li></ol>
+<h2>Add or correct a duty by hand</h2><ol><li>Tap <b>Edit manually</b>. Use <b>Add duty</b> for a new one, or <b>✎ Edit</b> for one in the list.</li></ol>
+<div class="warn">Before the duty, <b>always check it against the official invigilator list.</b> The app can make mistakes when it reads the file.</div>
+</page>
+
+<page id="swap" title="Swap a duty, and reminders">
+<div class="side"><div><h2>Swap a duty with someone</h2><p class="where">Where: Exam Duty → My duties</p><ol><li>In My duties, tap <b>Swap</b> under the duty.</li><li>{1} Enter the initial of the teacher who takes it.</li><li>If you take one of their duties in return, choose it. If not, choose <b>No - only give mine</b>.</li><li>Tap {2} <b>Save swap</b>. Your reminders change too.</li><li>If it was a mistake, tap <b>Undo swap</b>.</li></ol>
+<div class="warn">A swap changes only <b>the list on your phone</b>. Tell the Coordinator to change the real duty. Uploading a new list removes the swap.</div></div><shot img="swap" cap="Swap this duty"></div>
+<h2>If you need help</h2><ol><li>Tap <b>Need help</b>. The numbers of the Head and the Coordinators come from the teacher list, and you can call from there.</li></ol>
+<div class="cols"><div><h2>New reminder</h2><p class="where">Where: Remind</p><ol><li>In Remind, picture A: tap {1} <b>New reminder</b>.</li><li>Picture B: enter {1} what it is, {2} the date and {3} the time.</li><li>Tap {4} <b>Save</b>.</li></ol></div>
+<div><h2>Finish, change or delete</h2><ol><li>When it is done, picture A: tap {2} ✓.</li><li>To change or delete it, tap its name.</li><li>Notifications come <b>1 day before</b> and <b>5 minutes before</b>.</li></ol></div></div>
+<div class="row" style="--w:64mm"><shot img="reminders" cap="<b>A.</b> List of reminders"><shot img="new-reminder" cap="<b>B.</b> New reminder"></div>
+</page>
+
+<page id="notifications" title="When each notification comes">
+<table><tr><th>Notification</th><th>When</th></tr><tr><td>Class starts</td><td>5 minutes and 2 minutes before (Room, Section, Time, Course)</td></tr><tr><td>Class ends</td><td>3 minutes before</td></tr><tr><td>Exam duty starts</td><td>9 PM the night before, then 1 hour, 15 minutes and 1 minute before</td></tr><tr><td>Exam duty ends</td><td>10, 5 and 1 minute before</td></tr><tr><td>Office time</td><td>At your office start time</td></tr><tr><td>Forgot to punch in?</td><td>If you have not punched in 30 minutes after office start</td></tr><tr><td>Today's time complete</td><td>When the hours needed today are done</td></tr><tr><td>Tomorrow's summary</td><td>9 PM every day</td></tr><tr><td>Week and month summary</td><td>9 AM on the day after the week or month ends</td></tr><tr><td>Your own reminders</td><td>1 day and 5 minutes before</td></tr><tr><td>Reminder to back up</td><td>Every 30 days</td></tr></table>
+<div class="side"><div><h2>Change the times or turn them off</h2><p class="where">Where: Settings → Notifications</p><ol><li>Open <b>Settings → Notifications</b>.</li><li>Turn off the switch of anything you do not need.</li><li>To change the minutes, write them with commas, for example <code>10, 5, 2</code>.</li></ol>
+<h2>No notifications?</h2><ol><li>In <b>Settings → Permissions</b>, check that Notifications and Alarms have a ✓.</li><li>Set Battery to <b>Unrestricted</b>, and turn on Autostart if your phone has it.</li><li>Tap <b>Settings → Notifications → Test notification</b>.</li></ol>
+<div class="tip">Class and punch reminders do not come on leave, holidays and weekends.</div></div><shot img="notifications" cap="Notification settings"></div>
+</page>
+
+<page id="widget" title="Widget, shortcut and notification bar">
+<div class="side"><div><h2>Put the widget on your home screen</h2><p class="where">Where: Settings → Widget &amp; shortcuts</p><ol><li>Open <b>Settings → Widget &amp; shortcuts</b>.</li><li>Tap {1} <b>Add widget</b>, then <b>Add</b> on the phone's own message.</li><li>If that does not work, press and hold an empty part of the home screen, choose <b>Widgets → FacultyDay</b> and drag it into place.</li></ol>
+<h2>Punch shortcut</h2><ol><li>Tap {2} <b>Punch shortcut</b> to put a separate icon on the home screen.</li><li>Press and hold the app icon to get <b>Punch, Add note</b> and <b>Tomorrow</b>.</li></ol></div><shot img="widget" cap="Widget &amp; shortcuts"></div>
+<h2>What the widget shows</h2><p class="where">Drawn samples; it may look a little different on your phone</p>
+<div class="tiles" style="margin-bottom:1mm"><figure style="background:none;padding:0"><div class="wid"><div><span>FacultyDay</span><span>📝 Note</span></div><b>Not punched in</b><small>Tap to start your day</small><em class="in">▶ Punch In</em></div><figcaption>Before you punch in</figcaption></figure><figure style="background:none;padding:0"><div class="wid"><div><span>FacultyDay</span><span>📝 Note</span></div><b>2:52:10</b><small>In 8:28 AM · need 5h 48m</small><em class="out">■ Punch Out</em></div><figcaption>Timer running</figcaption></figure><figure style="background:none;padding:0"><div class="wid"><div><span>FacultyDay</span><span>📝 Note</span></div><b>🔐 Holiday</b><small>Victory Day</small><em>Open app</em></div><figcaption>Day off</figcaption></figure></div>
+<p><b>Punch In</b> opens the app and punches you in. <b>Punch Out</b> asks you first. On a day off, tapping the widget only opens the app.</p>
+<h2>Timer in the notification bar</h2><ol><li>Keep <b>Timer in notification bar</b> on in <b>Settings → Widget &amp; shortcuts</b>.</li><li>After you punch in, the timer stays at the top with a <b>Punch out</b> button.</li><li>Choose what else it shows (current task, next task, need today) in <b>Settings → Notification bar &amp; Now / Next</b>.</li></ol>
+<div class="tip">If you hide the <b>Now</b> or <b>Next</b> box on Today with ×, you can turn it back on in the same place.</div>
+</page>
+
+<page id="id-card" title="Keep and show your ID card">
+<div class="row" style="--w:50mm"><shot img="id-today" cap="<b>A.</b> ID card on Today"><shot img="id-add" cap="<b>B.</b> Add pictures"><shot img="id-view" cap="<b>C.</b> View only"></div>
+<h2>Add your ID card the first time</h2><p class="where">Where: Today → ID card</p><ol><li>On Today, picture A: tap {1} <b>ID card</b>. If there is no picture yet, the page to add one opens directly.</li><li>Picture B: tap {1} <b>Add</b> under Front, then <b>Take photo</b> or <b>From gallery</b>.</li><li>Add the <b>Back</b> in the same way.</li></ol>
+<h2>Show your ID card to someone</h2><ol><li>Tap Today → <b>ID card</b>. The card opens large, as in picture C. Nothing can be deleted here by mistake.</li></ol>
+<div class="side" style="--w:48mm"><div><h2>Change or delete a picture</h2><ol><li>Picture C: tap {1} <b>Settings</b>.</li><li>Picture D: {1} <b>Change</b> replaces it, {2} 🗑 deletes it, and {3} <b>Add extra page</b> adds more pages.</li></ol>
+<h2>Share your ID card</h2><ol><li>On the page in picture D, tap the picture of the card, then <b>Share / save</b>.</li></ol>
+<div class="warn">Your ID card pictures stay on your phone, but they are <b>also inside the backup file.</b> So do not send the backup file to anyone else.</div>
+<p>If there is no ID card button on Today, first enter your name or Employee ID in <b>Settings → Profile</b>.</p></div><shot img="id-edit" cap="<b>D.</b> Change or delete"></div>
+</page>
+
+<page id="backup" title="Backup and moving to a new phone">
+<div class="side" style="--w:72mm"><div><h2>Make a backup</h2><p class="where">Where: Settings → Backup &amp; restore</p><ol><li>Open <b>Settings → Backup &amp; restore</b>.</li><li>Tap {1} <b>Backup now</b>.</li><li>When the share page opens, save it to your own <b>Google Drive</b> or your own WhatsApp.</li></ol>
+<h2>Get everything back on a new phone</h2><ol><li>Install FacultyDay on the new phone.</li><li>Download the backup file (<b>FacultyDay-backup.json</b>) to the new phone.</li><li>Tap <b>I have a backup file</b> on the first page, or {2} <b>Restore</b> in Settings.</li><li>Choose the file and tap <b>Restore</b>. Punches, leave, classes and pictures all come back.</li></ol>
+<div class="warn">Restore <b>deletes</b> the data now on that phone and puts the backup in its place.</div>
+<h2>Automatic daily backup</h2><ol><li>Keep <b>Daily auto-backup</b> on. You can change the time {3} (default 11 PM).</li><li>The file is <b>Documents/FacultyDay/<wbr>FacultyDay-backup.json</b>.</li></ol></div><shot img="backup" cap="Backup &amp; restore"></div>
+<div class="warn">The auto-backup <b>stays on the phone.</b> If the phone is lost or broken, it is gone too. So use <b>Backup now</b> and save to Drive at least once a month.</div>
+<h2>Bring old data from another app</h2><ol><li>Tap <b>Import from another app</b>.</li><li>Choose a <b>.db, CSV, Excel</b> or <b>JSON</b> file from an app such as Work Log.</li><li>Match the columns, choose the dates and import.</li></ol>
+</page>
+
+<page id="customise" title="Make it your own">
+<div class="row" style="--w:49mm"><shot img="job-settings" cap="<b>A.</b> Job settings"><shot img="schedule" cap="<b>B.</b> Schedule &amp; target"><shot img="dark" cap="<b>C.</b> Dark theme"></div>
+<div class="cols"><div><h2>Office hours and month</h2><ol><li>Open <b>Settings → Job settings</b>.</li><li>Picture A: {1} enter the hours per week and choose the weekend.</li><li>{2} Choose when your month starts and ends (default 26 → 25).</li></ol></div><div><h2>Office time for each day</h2><ol><li>Open <b>Settings → Schedule &amp; target</b>.</li><li>Picture B: {1} enter the start and end of each day. This is only for reminders and information. The balance uses the office average.</li></ol></div></div>
+<table><tr><th>What to change</th><th>Where</th></tr><tr><td>Light, dark or auto theme</td><td>The 🌗 / ☀️ / 🌙 button at the top right</td></tr><tr><td>Bigger or smaller text</td><td>Settings → Text size</td></tr><tr><td>Fewer or no animations</td><td>Settings → Animations</td></tr><tr><td>Hide the Classes or Exam Duty tab</td><td>Settings → Features</td></tr><tr><td>Name, initial, designation, Employee ID</td><td>Settings → Profile</td></tr><tr><td>Count weekends, leave or holidays as hours</td><td>Settings → Job settings → Count these days</td></tr><tr><td>Order of the settings</td><td>Settings → Reorder</td></tr><tr><td>Send the app to a colleague</td><td>Settings → Share this app → Copy &amp; share app link</td></tr></table>
+</page>
+
+<page id="help" title="Problems, and everything at a glance">
+<table><tr><th>Problem</th><th>What to do</th></tr><tr><td>My classes or duties do not appear</td><td>Check your initial in Settings → Profile, then upload the PDF again.</td></tr><tr><td>It cannot read the PDF</td><td>Use the official PDF, not a scan. Or add them with Edit manually.</td></tr><tr><td>Reminders come late</td><td>Allow the Alarms permission and set Battery to Unrestricted.</td></tr><tr><td>The widget shows old information</td><td>Open the app once.</td></tr><tr><td>No ID card or Need help button</td><td>Fill in Settings → Profile, and upload the invigilator list.</td></tr><tr><td>The hours do not match</td><td>Find the wrong day in Days → Day by day and correct it.</td></tr></table>
+<div class="side"><div><h2>This guide inside the app</h2><p class="where">Where: Settings → User guide</p><ol><li>Tap {1} <b>বাংলা</b> or {2} <b>English</b>. The guide opens inside the app.</li><li>Tap a line in the index to go to that page. If the text looks small, tap <b>＋</b>.</li><li>Tap <b>Download now</b> to keep it on the phone, or <b>Share</b> to send it.</li></ol>
+<p>After you open it once, it also works offline. With internet, you always get the newest one.</p>
+<h2>Let the app show you</h2><ol><li>Tap the yellow <b>?</b> button at the top. It shows you where to tap, step by step.</li></ol></div><shot img="guide" cap="Settings → User guide"></div>
+<h2>At a glance: what is where</h2>
+<div class="tiles" style="margin-bottom:2mm"><div><b>Today</b>Punch In / Out, today's leave, note, balance, Next day, ID card</div><div><b>Days</b>Calendar, correct a day, holidays, Leave Management, report</div><div><b>Classes</b>Routine upload, CR/ACR and teacher numbers, Calendar, routine PDF</div><div><b>Exam Duty</b>Invigilator list, your duties, search, CI, swap</div><div><b>Remind</b>Reminders for meetings, class tests and deadlines</div><div><b>Settings</b>Update, profile, notifications, widget, backup, theme, guide</div></div>
+<h2>Privacy</h2><p>There is no login, and no data goes to any server. All your data stays on your phone. The internet is used only to update the app and to download this guide.</p>
+<div class="mini">{qr}<div><b>Show this QR code to a colleague</b><br><a href="{apk}">Download FacultyDay.apk</a><br>Developed by Shovon Mandal, Lecturer, Department of CSE,<br>Northern University of Business and Technology Khulna · <a href="https://shovon-mandal.github.io/">shovon-mandal.github.io</a></div></div>
+</page>
