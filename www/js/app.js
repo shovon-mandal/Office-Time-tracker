@@ -1512,14 +1512,14 @@ function periodSettingsHTML(s) {
 }
 // ---- Settings: groups, a short "what's inside" line on each card, and your own order ----
 const SET_GROUPS = [['top', '⭐ Most used'], ['phone', '📱 Phone, alerts & backup'], ['look', '🎨 Look & help'], ['more', '⚙️ More']];
-const SET_DEFAULT = { top: ['profile', 'features', 'job-settings', 'schedule-target', 'leave-per-year', 'leave-form', 'holiday-list', 'notifications'], phone: ['widget-shortcuts', 'notification-bar-now-next', 'permissions', 'backup-restore'], look: ['user-guide', 'text-size', 'animations', 'tutorial'], more: ['manual-changes', 'share-this-app'] };
+const SET_DEFAULT = { top: ['profile', 'features', 'job-settings', 'schedule-target', 'leave-per-year', 'leave-form', 'holiday-list', 'notifications'], phone: ['widget-shortcuts', 'notification-bar-now-next', 'permissions', 'backup-restore'], look: ['text-size', 'animations', 'tutorial'], more: ['manual-changes', 'share-this-app'] };
 const SET_DESC = {
   'profile': 'Name, initial, designation, department, employee ID', 'job-settings': 'Office hours a day / week, weekend, pay month',
   'schedule-target': 'Your own office time for each weekday', 'leave-per-year': 'CL / ML quota and when the leave year starts', 'leave-form': 'NUBTK form, or upload your own Word form',
   'holiday-list': 'Add holidays one by one or paste many', 'notifications': 'Class, exam / class end, punch, night and month-end reminders',
   'widget-shortcuts': 'Home-screen widget, timer in the notification bar', 'notification-bar-now-next': 'What the notification bar and the Now / Next boxes show', 'permissions': 'Notifications, exact alarm, battery saver',
   'backup-restore': 'Auto backup, save to file, restore on a new phone', 'text-size': 'Make all text smaller or bigger',
-  'animations': 'Page animations on / off and their style', 'tutorial': 'Step-by-step tours and the ? help button', 'user-guide': 'The full guide as a PDF, in Bangla and English',
+  'animations': 'Page animations on / off and their style', 'tutorial': 'Step-by-step tours and the ? help button',
   'features': 'Turn the Classes and Exam Duty tabs on / off', 'manual-changes': 'Show the "Added manually" / "Edited" tags',
   'share-this-app': 'Send the download link to colleagues' };
 let setReorder = false;
@@ -1572,6 +1572,10 @@ function renderSettings() {
   const s = st();
   header('Settings', 'Job, schedule, backup');
   view.innerHTML = `
+  <div class="card updcard" id="guideCard"><b>📖 User guide</b>
+    <p class="muted small" style="margin:4px 0 8px">Every job step by step, with pictures. You can also download or share the PDF.</p>
+    ${GUIDE_BTNS}
+  </div>
   <div class="card updcard"><div class="row between" style="align-items:center"><b>🆕 App update</b><span class="muted small" id="verTxt">Version …</span></div>
     <button class="btn primary block" data-act="checkUpdate" style="margin-top:8px">🔄 Check for update</button>
     ${S.meta.updateInfo ? `<div class="muted small" style="margin-top:6px">Last check ${new Date(S.meta.updateInfo.at).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true })}: ${S.meta.updateInfo.err ? `<span style="color:var(--bad)">failed — ${esc(S.meta.updateInfo.err)}</span>` : `latest is <b>${esc(S.meta.updateInfo.latest || '?')}</b>${S.meta.update ? ' — <b>update available</b>' : ' — you are up to date ✓'}`}</div>` : ''}
@@ -1626,10 +1630,6 @@ function renderSettings() {
   <div class="card"><h3><span>❓ Tutorial</span></h3>
     <div class="switch"><span><b>Show the ? Help button</b><br><span class="muted small">Top-right corner. Tap it on any tab to see step by step how that tab works.</span></span><input type="checkbox" data-cnt="showHelp" ${s.showHelp !== false ? 'checked' : ''}></div>
     <button class="btn block" data-act="tutorials" style="margin-top:8px">▶ Open tutorials</button>
-  </div>
-  <div class="card"><h3><span>📖 User guide</span></h3>
-    <p class="muted small" style="margin-top:0">Every job step by step, with pictures. Opens here; you can also download or share the PDF.</p>
-    ${GUIDE_BTNS}
   </div>
   <div class="card"><h3><span>✏️ Manual changes</span></h3>
     <div class="switch"><span><b>Show "Added manually" / "Edited" tag</b><br><span class="muted small">On classes, exam duties, teachers and CR/ACR. Everything can be added or changed by hand — Classes → ✏️ Edit manually, Exam Duty → ✏️ Edit manually.</span></span><input type="checkbox" data-cnt="showManFlag" ${s.showManFlag !== false ? 'checked' : ''}></div>
@@ -3105,25 +3105,39 @@ async function pdfPages(pdf, box) {
 // ---------------- User guide (PDF) ----------------
 // The PDFs live in the repo (docs/), so the app always opens the newest one. A copy is kept for reading offline.
 const GUIDES = { bn: { file: 'FacultyDay-User-Guide-Bangla.pdf', name: 'User guide (বাংলা)' }, en: { file: 'FacultyDay-User-Guide-English.pdf', name: 'User guide (English)' } };
-async function fetchGuide(g) {
+async function fetchGuide(g, onProgress) {
   const url = `https://raw.githubusercontent.com/${REPO}/main/docs/${g.file}`, store = await safe(() => caches.open('user-guide'));
   try {
     const r = await fetch(url, { cache: 'no-cache' }); if (!r.ok) throw new Error('HTTP ' + r.status);
-    if (store) await safe(() => store.put(url, r.clone()));
-    return await r.blob();
+    // read piece by piece so the % can be shown (a compressed answer has no usable total size)
+    const total = r.headers.get('content-encoding') ? 0 : +r.headers.get('content-length') || 0, parts = []; let got = 0;
+    for (const rd = r.body.getReader(); ;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; onProgress(got, total); }
+    const blob = new Blob(parts, { type: 'application/pdf' });
+    if (store) await safe(() => store.put(url, new Response(blob)));
+    return blob;
   } catch (e) { const c = store && await store.match(url); if (!c) throw e; toast('No internet — showing the copy saved earlier'); return c.blob(); }
 }
 async function openGuide(lang) {
   const g = GUIDES[lang] || GUIDES.bn, webUrl = `https://github.com/${REPO}/blob/main/docs/${g.file}`;
-  openModal(`<h2>📖 ${g.name}</h2><div class="muted small" id="guideLoad" style="padding:20px 0;text-align:center">Opening the guide… (about 5 MB)</div><button class="btn block" id="guideX">Close</button>`);
+  openModal(`<h2>📖 ${g.name}</h2><div id="guideLoad" style="padding:18px 0;text-align:center">
+      <div id="guidePct" style="font-size:34px;font-weight:800;color:var(--primary);line-height:1.2">0%</div>
+      <div class="bar" style="margin:10px 0"><i id="guideBar" style="width:0;transition:none"></i></div>
+      <div class="muted small" id="guideTxt">Loading the guide, please wait…</div></div><button class="btn block" id="guideX">Close</button>`);
   $('#guideX').onclick = closeModal; const mark = $('#guideLoad');
+  const mb = n => (n / 1048576).toFixed(1);
+  const show = (got, total) => {
+    if (!mark.isConnected) return;
+    const p = total ? Math.min(100, Math.floor(got / total * 100)) : 0;
+    $('#guidePct').textContent = total ? p + '%' : mb(got) + ' MB'; $('#guideBar').style.width = p + '%';
+    $('#guideTxt').textContent = p === 100 ? 'Opening the guide…' : 'Loading the guide, please wait…' + (total ? ` ${mb(got)} of ${mb(total)} MB` : '');
+  };
   try {
-    const blob = await fetchGuide(g);
+    const blob = await fetchGuide(g, show);
     const b64 = await new Promise((res, rej) => { const f = new FileReader(); f.onload = () => res(f.result.split(',')[1]); f.onerror = rej; f.readAsDataURL(blob); });
     if (mark.isConnected) await pdfViewer(b64, g.file.replace('.pdf', ''), g.name, { zoom: true, webUrl });
   } catch (e) {
     if (!mark.isConnected) return;
-    mark.innerHTML = `Could not open the guide. Check the internet and try again.<br><button class="btn sm" id="guideRe" style="margin-top:10px">↻ Try again</button> <button class="btn sm" id="guideWeb" style="margin-top:10px">🌐 Open on GitHub</button>`;
+    mark.className = 'muted small'; mark.innerHTML = `Could not open the guide. Check the internet and try again.<br><button class="btn sm" id="guideRe" style="margin-top:10px">↻ Try again</button> <button class="btn sm" id="guideWeb" style="margin-top:10px">🌐 Open on GitHub</button>`;
     $('#guideRe').onclick = () => openGuide(lang); $('#guideWeb').onclick = () => openExternal(webUrl);
   }
 }
@@ -3453,6 +3467,8 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 83, ver: '1.1.79', date: '26 Dec 2026', items: [
+    '📖 User guide is now at the very top of Settings, and shows how much is loaded (%) while it opens.'] },
   { id: 82, ver: '1.1.78', date: '26 Dec 2026', items: [
     '📖 User guide: read the full guide with pictures inside the app, in Bangla or English — Settings → User guide, or ? → All tabs. Tap a line in the index to jump to that page, and "Index" to come back. You can download or share the PDF.'] },
   { id: 81, ver: '1.1.77', date: '26 Dec 2026', items: [
