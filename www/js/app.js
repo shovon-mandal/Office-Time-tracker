@@ -807,8 +807,8 @@ function tick(full) {
   if (full || !tick._p || Date.now() - tick._p > 30000) {
     tick._p = Date.now();
     const tw = $('#twin'); if (tw) tw.innerHTML = twinHTML();
-    const rn = $('#ringNext'); if (rn) { const nx0 = S.active ? null : upcomingItems().find(x => x.sub !== 'All day'), wl = nx0 ? whenLabel(nx0.at, nx0.end) : ''; // small next class / duty / reminder while the timer is not running
-      rn.innerHTML = nx0 ? `<span class="rn-l">${nx0.at <= Date.now() ? 'Now' : 'Next'}</span> ${nx0.icon} <b>${esc(nx0.title.replace('Exam duty', 'Duty'))}</b><br><span class="rn-w">${esc(wl)}${nx0.at <= Date.now() ? '' : ' · ' + ts12(nx0.at)}</span>` : ''; }
+    const rn = $('#ringNext'); if (rn) { const nx0 = S.active ? null : upcomingItems().find(x => x.sub !== 'All day'), nk = nx0 ? dkey(new Date(nx0.at)) : '', wl = !nx0 ? '' : nx0.at <= Date.now() ? (nx0.end ? `Ends ${ts12(nx0.end)}` : ts12(nx0.at)) : `${nk === k ? 'Today' : nk === dkey(addDays(now, 1)) ? 'Tomorrow' : `${DOW[new Date(nx0.at).getDay()]}, ${fmtD(new Date(nx0.at))}`} · ${ts12(nx0.at)}`; // small next class / duty / reminder while the timer is not running
+      rn.innerHTML = nx0 ? `<span class="rn-l">${nx0.at <= Date.now() ? 'Now' : 'Next'}</span> ${nx0.icon} <b>${esc(nx0.title.replace('Exam duty', 'Duty'))}</b><br><span class="rn-w">${esc(wl)}</span>` : ''; }
     const wk = weekOf(now), cy = cycleOf(now), sg = segOf(now);
     const sw = summarize(wk.start, wk.end), sc = summarize(cy.start, cy.end), ssg = summarize(sg.start, sg.end);
     const todayNeed = Math.max(0, tgt - w);
@@ -3385,6 +3385,8 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 81, ver: '1.1.77', date: '26 Dec 2026', items: [
+    '⏭ Timer ring: Next now shows only what it is and when (e.g. Duty · Room 202, Today · 4:00 PM). The countdown there, which looked stuck, is removed; the Next box below still counts down.'] },
   { id: 80, ver: '1.1.76', date: '26 Dec 2026', items: [
     '⏱ Timer ring: the seconds should keep moving by themselves, without scrolling or touching the screen.'] },
   { id: 79, ver: '1.1.75', date: '26 Dec 2026', items: [
