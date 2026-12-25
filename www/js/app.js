@@ -1579,7 +1579,7 @@ function renderSettings() {
     <button class="btn sm ghost" data-act="whatsNew" style="margin-top:6px">🆕 What's new</button>
   </div>
   <div class="card"><h3><span>Profile ${ib('profile')}</span></h3>
-    <button class="btn block" data-act="idCard" style="margin-bottom:10px">🪪 ID card pictures${idPages().length ? ` (${idPages().length})` : ' — add front / back'}</button>
+    <button class="btn block" data-act="idCardEdit" style="margin-bottom:10px">🪪 ID card pictures${idPages().length ? ` (${idPages().length})` : ' — add front / back'}</button>
     <label class="lbl">Your name</label><input id="sName" value="${esc(s.name)}" placeholder="Shovon Mandal">
     ${S.routine && S.routine.faculty && S.routine.faculty.length ? `<label class="lbl">Select teacher from routine</label>
     <select id="sTeacher"><option value="">— choose —</option>${S.routine.faculty.filter(f => f.initial).sort((a, b) => a.name.localeCompare(b.name)).map(f => `<option value="${esc(f.initial)}" ${f.initial === s.initial ? 'selected' : ''}>${esc(f.name)} (${esc(f.initial)})</option>`).join('')}</select>` : ''}
@@ -2858,19 +2858,40 @@ async function photosModal(k, back) {
 const idCard = () => S.meta.idCard || (S.meta.idCard = { orient: 'portrait', pages: [] });
 const idPages = () => (S.meta && S.meta.idCard && S.meta.idCard.pages) || [];
 const ID_SLOTS = ['Front', 'Back'];
+// Today → ID card: only look at it. Changes are made in Settings; with no picture yet it goes straight to adding.
+async function idCardShow() {
+  await phLoad();
+  const pics = [...idPages()].filter(p => PH[p.id]).sort((a, b) => idOrder(a) - idOrder(b));
+  if (!pics.length) return idCardModal();
+  openModal(`<div class="row between" style="align-items:center"><h2 style="margin:0">🪪 ID card</h2><button class="btn sm" id="idSet">⚙️ Settings</button></div>
+    ${pics.map(p => `<div class="idshow"><img src="${PH[p.id]}" alt="${esc(p.label)}"><div class="idlbl">${esc(p.label)}</div></div>`).join('')}
+    <button class="btn ghost block" id="idClose" style="margin-top:10px">Close</button>`);
+  $('#idSet').onclick = () => { closeModal(); go('settings'); idCardModal(); };
+  $('#idClose').onclick = () => closeModal();
+}
+const idOrder = p => { const i = ID_SLOTS.indexOf(p.label); return i < 0 ? ID_SLOTS.length : i; };
+async function idDelete(label) {
+  const c = idCard(), p = c.pages.find(x => x.label === label); if (!p) return idCardModal();
+  if (!(await confirmBox('Delete picture?', `The ${esc(p.label)} picture will be removed.`, 'Delete', true))) return idCardModal();
+  c.pages = c.pages.filter(x => x !== p); delete PH[p.id]; await phSave(); save(); toast('Deleted'); idCardModal();
+}
+// add / change / delete
 async function idCardModal() {
   await phLoad();
   const c = idCard(), land = c.orient === 'landscape';
   const slots = [...ID_SLOTS.map(l => c.pages.find(p => p.label === l) || { label: l }), ...c.pages.filter(p => !ID_SLOTS.includes(p.label))];
-  openModal(`<h2>🪪 ID card</h2><div class="muted small">Keep a picture of your ID card. Tap a side to view it full size.</div>
+  openModal(`<h2>🪪 ID card</h2><div class="muted small">Add, change or delete the pictures of your ID card. Tap a picture to view or share it.</div>
     <div class="chips" style="justify-content:flex-start;margin:10px 0 6px"><button class="chip sm ${!land ? 'on' : ''}" id="idPor">▯ Portrait</button><button class="chip sm ${land ? 'on' : ''}" id="idLan">▭ Landscape</button></div>
-    <div class="idgrid ${land ? 'land' : ''}">${slots.map((p, i) => `<div class="idslot"><button class="idpic" data-i="${i}">${p.id && PH[p.id] ? `<img src="${PH[p.id]}" alt="">` : '<span class="idadd">＋<br><small>Add</small></span>'}</button><div class="idlbl">${esc(p.label)}</div></div>`).join('')}</div>
+    <div class="idgrid ${land ? 'land' : ''}">${slots.map((p, i) => `<div class="idslot"><button class="idpic" data-i="${i}">${p.id && PH[p.id] ? `<img src="${PH[p.id]}" alt="">` : '<span class="idadd">＋<br><small>Add</small></span>'}</button><div class="idlbl">${esc(p.label)}</div>
+      ${p.id ? `<div class="idacts"><button class="btn sm" data-idrep="${i}">🔄 Change</button><button class="btn sm bad" data-iddel="${i}" aria-label="Delete ${esc(p.label)}">🗑</button></div>` : `<div class="idacts"><button class="btn sm" data-idrep="${i}">＋ Add</button></div>`}</div>`).join('')}</div>
     <button class="btn block" id="idMore" style="margin-top:10px">＋ Add extra page</button>
     <button class="btn ghost block" id="idClose" style="margin-top:8px">Close</button>`);
   $('#idPor').onclick = () => { c.orient = 'portrait'; save(); idCardModal(); };
   $('#idLan').onclick = () => { c.orient = 'landscape'; save(); idCardModal(); };
   $('#idClose').onclick = () => { closeModal(); render(); };
-  $('#idMore').onclick = () => idAddPage(`Page ${slots.length + 1}`);
+  $('#idMore').onclick = () => { let n = 3; while (c.pages.some(p => p.label === `Page ${n}`)) n++; idAddPage(`Page ${n}`); };
+  $$('#sheet [data-idrep]').forEach(b => b.onclick = () => idAddPage(slots[+b.dataset.idrep].label));
+  $$('#sheet [data-iddel]').forEach(b => b.onclick = () => idDelete(slots[+b.dataset.iddel].label));
   $$('#sheet .idpic').forEach(b => b.onclick = () => { const p = slots[+b.dataset.i]; p.id && PH[p.id] ? idView(p.label) : idAddPage(p.label); });
 }
 function idSource() {
@@ -2896,10 +2917,7 @@ function idView(label) {
   $('#ivBack').onclick = idCardModal;
   $('#ivRep').onclick = () => idAddPage(p.label);
   $('#ivShare').onclick = () => shareBinary(`ID-card-${p.label.replace(/\s+/g, '-')}.jpg`, (PH[p.id] || '').split(',')[1] || '', 'image/jpeg');
-  $('#ivDel').onclick = async () => {
-    if (!(await confirmBox('Delete picture?', `The ${p.label} picture will be removed.`, 'Delete', true))) return idView(label);
-    c.pages = c.pages.filter(x => x !== p); delete PH[p.id]; await phSave(); save(); toast('Deleted'); idCardModal();
-  };
+  $('#ivDel').onclick = () => idDelete(label);
 }
 function photoView(k, id, back) {
   const p = photosOf(k).find(x => x.id === id); if (!p) return photosModal(k, back);
@@ -3367,6 +3385,8 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 78, ver: '1.1.74', date: '25 Dec 2026', items: [
+    '🪪 ID card: on Today it now only shows your card. To add, change or delete pictures tap ⚙️ Settings there (or Settings → Profile). No picture yet? It opens the add page directly.'] },
   { id: 77, ver: '1.1.73', date: '25 Dec 2026', items: [
     '📱 Widget: on a holiday, leave or weekend it shows the day (e.g. 🔐 Holiday) instead of Punch In. Tap it to open the app.'] },
   { id: 76, ver: '1.1.72', date: '22 Dec 2026', items: [
@@ -3834,7 +3854,8 @@ document.addEventListener('click', async e => {
     case 'calRemove': return calRemove();
     case 'dial': return dial(el.dataset.num);
     case 'examContacts': return examContactsModal();
-    case 'idCard': return idCardModal();
+    case 'idCard': return idCardShow();
+    case 'idCardEdit': return idCardModal();
     case 'tnHide': { st()[el.dataset.k] = false; save(); taskNowTick(true); return toast('Hidden — turn it on again in Settings → Notification bar & Now / Next', 3500); }
     case 'needHelp': { const h = $('#helpCard'); if (h) { h.classList.remove('closed'); h.scrollIntoView({ behavior: 'smooth', block: 'start' }); } return; }
     case 'saveCRs': return saveContacts(myCRs().map(contactForCR), 'CR/ACR');
