@@ -572,6 +572,7 @@ function render() {
   $('#tabs [data-tab=classes]').classList.toggle('hidden', st().classesOn === false);
   if ((tab === 'duty' && !st().invigOn) || (tab === 'classes' && st().classesOn === false)) tab = 'home';
   if (tab === 'report') tab = 'history';
+  if (tab !== 'settings') { setQ = ''; view.classList.remove('searching'); }
   ({ home: renderHome, history: renderHistory, report: renderHistory, classes: renderClasses, reminders: renderReminders, settings: renderSettings, duty: renderDuty })[tab]();
 }
 // ---- collapsible cards: tap a card's title to fold it; the choice is remembered. Settings start folded.
@@ -1569,6 +1570,67 @@ function setStar(k) {
   else L.top.push(k);
   st().setLayout = L; save();
 }
+// ---- Settings search: finds a setting by its title, by what is written in it, or by these other words for it (English / Bangla) ----
+const SET_WORDS = {
+  'user-guide': 'manual help pdf how to tutorial bangla english গাইড সাহায্য নিয়ম', 'app-update': 'new version upgrade download install latest আপডেট নতুন ভার্সন',
+  'profile': 'teacher photo picture id card নাম প্রোফাইল পদবি আইডি কার্ড ছবি', 'job-settings': 'salary pay period month cycle block week percent off day friday অফিস সময় ঘণ্টা মাস সাপ্তাহিক ছুটি বেতন',
+  'schedule-target': 'office time start end hours weekday routine অফিস সময় শুরু শেষ', 'leave-per-year': 'casual medical sick vacation quota ছুটি বছর', 'leave-form': 'application docx word template ছুটি আবেদন ফর্ম',
+  'holiday-list': 'vacation off day calendar festival ছুটি বন্ধ', 'notifications': 'alert alarm reminder sound summary minutes contact group নোটিফিকেশন এলার্ম রিমাইন্ডার',
+  'widget-shortcuts': 'home screen icon timer punch উইজেট টাইমার', 'notification-bar-now-next': 'timer status bar নোটিফিকেশন বার', 'permissions': 'allow alarm battery autostart পারমিশন অনুমতি ব্যাটারি',
+  'backup-restore': 'save data drive whatsapp export import reset delete new phone recover ব্যাকআপ ডাটা মুছে ফেরত', 'text-size': 'font big small large zoom letter লেখা বড় ছোট',
+  'animations': 'motion effect speed swipe opening style slide এনিমেশন', 'tutorial': 'help tour question how to use শেখা সাহায্য', 'features': 'classes exam duty tab invigilation hide show ক্লাস পরীক্ষা ডিউটি',
+  'manual-changes': 'edited added tag label', 'share-this-app': 'send link colleague invite friend শেয়ার লিংক', 'app': 'offline privacy about data'
+};
+let setQ = '';
+const setNorm = t => String(t || '').normalize('NFC').toLowerCase().replace(/[’']/g, '').replace(/[^\p{L}\p{M}\p{N}%]+/gu, ' ').trim();
+// each word typed must begin a word of the text ("holidays" also finds "holiday")
+const setHas = (hay, w) => (' ' + hay).includes(' ' + w) || (w.length > 3 && w.endsWith('s') && (' ' + hay).includes(' ' + w.slice(0, -1)));
+const setText = (el, drop) => { const c = el.cloneNode(true); c.querySelectorAll('.info-i, .pill, .sub, .ripple' + (drop || '')).forEach(x => x.remove()); return c.textContent.replace(/\s+/g, ' ').trim(); };
+function setIndex() {
+  const out = [];
+  $$('#view > .card').forEach(card => {
+    const h = card.querySelector(':scope > h3 > span') || card.querySelector('b'); if (!h) return;
+    const title = setText(h), k = czSlug(title), desc = SET_DESC[k] || '', items = [];
+    const main = { card, el: card, title, desc, hay: setNorm(`${title} ${desc} ${SET_WORDS[k] || ''}`) };
+    card.querySelectorAll('.switch, .lbl, .k, summary, button, .chips, .row > .grow.small').forEach(el => {
+      if (el.matches('.info-i, .chip, .cardsave, .call') || el.closest('.setmv') || (el.tagName !== 'BUTTON' && el.parentElement.closest('.switch'))) return;
+      if (el.matches('.chips')) { const p = el.previousElementSibling, it = p && items.find(x => x.el === p) || main; it.hay += ' ' + setNorm([...el.children].map(c => c.textContent).join(' ')); return; }
+      const b = el.matches('.switch') && el.querySelector('b'), t = b ? setText(b) : setText(el); if (!t) return;
+      items.push({ card, el, title: t, desc: title, hay: setNorm(setText(el)) });
+    });
+    out.push(main, ...items);
+  });
+  out.push({ el: $('#themeBtn'), title: '🌗 Light / dark theme', desc: 'The button at the top right', hay: setNorm('light dark night auto theme mode colour color black থিম ডার্ক রং') });
+  return out;
+}
+function setFind(q) {
+  const ws = setNorm(q).split(' ').filter(Boolean); if (!ws.length) return [];
+  const score = x => {
+    const t = setNorm(x.title), own = ws.filter(w => setHas(x.hay, w)).length; if (!own) return 0;
+    if (own < ws.length && !(x.card && x.el !== x.card && ws.every(w => setHas(x.hay + ' ' + setNorm(x.desc), w)))) return 0;
+    return (ws.every(w => setHas(t, w)) ? 4 : ws.some(w => setHas(t, w)) ? 2 : 1) + (x.el === x.card ? .5 : 0);
+  };
+  return setIndex().map(x => ({ x, n: score(x) })).filter(r => r.n).sort((a, b) => b.n - a.n).map(r => r.x);
+}
+function setSearch(q) {
+  setQ = q; const on = !!setNorm(q), box = $('#setRes'); if (!box) return;
+  view.classList.toggle('searching', on); $('#setQx').classList.toggle('hidden', !q);
+  const res = on ? setFind(q) : [];
+  box.innerHTML = !on ? '' : res.length ? res.map((r, i) => `<button class="setres" data-sr="${i}"><span class="grow"><b>${esc(r.title)}</b>${r.desc ? `<span class="muted small">${esc(r.desc)}</span>` : ''}</span><span class="muted">›</span></button>`).join('')
+    : `<div class="muted small setnone">Nothing found for "${esc(q.trim())}". Try another word, e.g. backup, leave, reminder.</div>`;
+  box.querySelectorAll('[data-sr]').forEach(b => b.onclick = () => setOpen(res[+b.dataset.sr]));
+  if (on) window.scrollTo(0, 0);
+}
+function setClear() { const i = $('#setQ'); if (i) i.value = ''; setSearch(''); }
+// open the card of a result, scroll to the setting and mark it for a moment
+function setOpen(r) {
+  if (document.activeElement) document.activeElement.blur();
+  setClear();
+  const { card, el } = r;
+  if (card && card.classList.contains('cz')) { card.classList.remove('closed'); (st().cz || (st().cz = {}))[card.dataset.cz] = true; save(); }
+  if (card) { card.classList.add('rv-in'); el.scrollIntoView({ block: el === card ? 'start' : 'center' }); }
+  el.classList.add('setfound'); setTimeout(() => el.classList.remove('setfound'), 2600);
+}
 function renderSettings() {
   const s = st();
   header('Settings', 'Job, schedule, backup');
@@ -1577,6 +1639,7 @@ function renderSettings() {
     <p class="muted small" style="margin:4px 0 8px">Every job step by step, with pictures. You can also download or share the PDF.</p>
     ${GUIDE_BTNS}
   </div>
+  <div class="setsearch" id="setSearch"><div class="setbox"><span aria-hidden="true">🔍</span><input id="setQ" placeholder="Search settings" aria-label="Search settings" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" value="${esc(setQ)}"><button id="setQx" class="hidden" aria-label="Clear search">✕</button></div><div id="setRes"></div></div>
   <div class="card updcard"><div class="row between" style="align-items:center"><b>🆕 App update</b><span class="muted small" id="verTxt">Version …</span></div>
     <button class="btn primary block" data-act="checkUpdate" style="margin-top:8px">🔄 Check for update</button>
     ${S.meta.updateInfo ? `<div class="muted small" style="margin-top:6px">Last check ${new Date(S.meta.updateInfo.at).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true })}: ${S.meta.updateInfo.err ? `<span style="color:var(--bad)">failed — ${esc(S.meta.updateInfo.err)}</span>` : `latest is <b>${esc(S.meta.updateInfo.latest || '?')}</b>${S.meta.update ? ' — <b>update available</b>' : ' — you are up to date ✓'}`}</div>` : ''}
@@ -1736,6 +1799,10 @@ function renderSettings() {
     <div style="margin-top:4px">© December 2026</div>
   </div>`;
   organizeSettings();
+  $('#setQ').oninput = e => setSearch(e.target.value);
+  $('#setQ').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
+  $('#setQx').onclick = () => { setClear(); $('#setQ').focus(); };
+  if (setQ) setSearch(setQ);
   const bind = (id, fn, ev = 'change') => { const el = $('#' + id); if (el) el.addEventListener(ev, fn); };
   const setTeacher = ini => { s.initial = ini; const n = reapplyInitial(); save(); scheduleClassNotifications(); if (S.routine) toast(`${n} classes loaded for ${ini}`); renderSettings(); };
   bind('sName', e => {
@@ -3484,6 +3551,8 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 88, ver: '1.1.84', date: '26 Dec 2026', items: [
+    '🔍 Settings: new search box, right under User guide. Type a word such as backup, leave or reminder, then tap a result to go straight to that setting. Bangla words work too.'] },
   { id: 85, ver: '1.1.81', date: '26 Dec 2026', items: [
     '👤 Tap the name of the CI or any teacher (Exam duty, Today, Classes → Teachers) to open their profile from the teacher list, and call them from there.',
     '⭐ Exam duty: the CI line now also shows the room where the CI has duty.',
@@ -4120,6 +4189,7 @@ async function boot() {
       AppP.addListener('backButton', () => {
         if ($('#tourOv')) return endTour();
         if (!$('#modal').classList.contains('hidden')) return closeModal();
+        if (tab === 'settings' && setQ) return setClear();
         if (tab !== 'home') return go('home');
         AppP.minimizeApp();
       });
@@ -4212,6 +4282,7 @@ document.addEventListener('click', e => {
   if (!(e.target.closest && e.target.closest('#helpBtn'))) return;
   if (!S.meta.helpSeen) { S.meta.helpSeen = true; save(); $('#helpBtn').classList.remove('pulse'); }
   if (tab === 'home' && homeView === 'next') homeView = 'today', renderHome();
+  if (tab === 'settings' && setQ) setClear();
   const t = TOURS.find(x => x.id === tab); t ? runTour(t) : tutorialMenu();
 });
 function updHelpBtn() { const b = $('#helpBtn'); if (!b) return; b.classList.toggle('hidden', st().showHelp === false); b.classList.toggle('pulse', !S.meta.helpSeen); }
