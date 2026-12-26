@@ -111,6 +111,11 @@ public class TimerStatus {
             v.setChronometerCountDown(R.id.n_tcd, true);
             v.setViewVisibility(R.id.n_tcd, android.view.View.VISIBLE);
         } else v.setViewVisibility(R.id.n_tcd, android.view.View.GONE);
+        // folded with three lines: a little smaller and not scaled by the phone's font size, so the last line is not cut off
+        boolean tight = folded && punched && runEnd > 0 && !next.isEmpty();
+        int unit = tight ? android.util.TypedValue.COMPLEX_UNIT_DIP : android.util.TypedValue.COMPLEX_UNIT_SP;
+        v.setTextViewTextSize(R.id.n_title, unit, tight ? 13 : 14);
+        for (int id : new int[]{R.id.n_tl, R.id.n_tcd, R.id.n_next}) v.setTextViewTextSize(id, unit, tight ? 11 : 12);
         v.setTextViewText(R.id.n_task, extra);
         v.setViewVisibility(R.id.n_task, extra.isEmpty() ? android.view.View.GONE : android.view.View.VISIBLE);
         if (punched) v.setChronometer(R.id.n_chrono, SystemClock.elapsedRealtime() - (System.currentTimeMillis() - in), null, true);
