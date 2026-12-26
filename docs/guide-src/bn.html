@@ -21,7 +21,7 @@
 <h2>সূচিপত্র</h2>
 <div class="toc">
 <toc title="শুরু" ids="install,setup,permissions"><toc title="প্রতিদিনের কাজ" ids="punch,ring,fix,leave-today">
-<toc title="ছুটি আর report" ids="leaves,leave-form,holidays,report"><toc title="Class আর exam" ids="routine,people,duty,swap">
+<toc title="ছুটি আর report" ids="leaves,leave-form,holidays,report"><toc title="Class আর exam" ids="routine,people,duty,teacher,swap">
 <toc title="ফোন আর data" ids="notifications,widget,id-card,backup"><toc title="আরও" ids="customise,help">
 </div>
 <h2>গাইডটা কীভাবে পড়বেন</h2>
@@ -149,7 +149,7 @@
 <page id="routine" title="Class routine">
 <div class="row" style="--w:52mm"><shot img="routine-empty" cap="<b>ক.</b> প্রথমবার"><shot img="routine" cap="<b>খ.</b> Upload করার পর"><shot img="add-class" cap="<b>গ.</b> হাতে যোগ করা"></div>
 <h2>Routine PDF upload</h2><p class="where">কোথায়: Classes</p><ol><li>ছবি ক: {1} <b>Upload routine PDF</b> চেপে official routine-এর PDF বাছুন।</li><li>অ্যাপ class, teacher list আর CR/ACR list খুঁজে দেখাবে। নিজের initial ঠিক আছে কি না দেখুন।</li><li><b>Update</b> চাপুন। আপনার class-গুলো দিন অনুযায়ী চলে আসবে।</li></ol>
-<h2>নতুন routine এলে</h2><ol><li>ছবি খ: {1} <b>Upload PDF</b> চেপে নতুন PDF দিন। আগেরটা বদলে যাবে।</li></ol>
+<h2>নতুন routine এলে</h2><ol><li>ছবি খ: {1} <b>Upload PDF</b> চেপে নতুন PDF দিন। আগেরটা বদলে যাবে। নতুন PDF-এ teacher list না থাকলে বা অল্প কয়েকটা নাম থাকলে আগের teacher list-ই থাকবে।</li></ol>
 <h2>হাতে class যোগ, বদল বা মোছা</h2><ol><li><b>Edit manually</b> চাপুন, তারপর <b>Add class</b>।</li><li>ছবি গ: {1} দিন, {2} সময়, {3} room আর section দিয়ে {4} <b>Save</b> চাপুন।</li><li>বদলাতে বা মুছতে class-এর পাশের ✎ চাপুন। শেষে <b>Done editing</b>।</li></ol>
 <div class="warn">অ্যাপ PDF নিজে পড়ে, তাই ভুল হতে পারে। Upload-এর পর <b>official routine-এর সাথে অবশ্যই মিলিয়ে নিন।</b></div>
 </page>
@@ -164,11 +164,19 @@
 
 <page id="duty" title="Exam duty">
 <div class="row" style="--w:50mm"><shot img="duty-empty" cap="<b>ক.</b> প্রথমবার"><shot img="my-duties" cap="<b>খ.</b> আমার duty"><shot img="duty-by-date" cap="<b>গ.</b> By date"></div>
-<h2>Invigilator list upload</h2><p class="where">কোথায়: Exam Duty</p><ol><li>ছবি ক: {1} <b>Upload invigilator list</b> চেপে official PDF বা Excel বাছুন।</li><li>আপনার initial দিয়ে অ্যাপ duty বের করে। ছবি খ-এর মতো তারিখ, সময়, room, সাথে কে আর CI কে, সব দেখাবে।</li></ol>
+<h2>Invigilator list upload</h2><p class="where">কোথায়: Exam Duty</p><ol><li>ছবি ক: {1} <b>Upload invigilator list</b> চেপে official PDF বা Excel বাছুন।</li><li>আপনার initial দিয়ে অ্যাপ duty বের করে। ছবি খ-এর মতো তারিখ, সময়, room, সাথে কে, CI কে আর {4} CI-এর duty কোন room-এ, সব দেখাবে।</li></ol>
 <table><tr><th>বাটন</th><th>কী দেখায়</th></tr><tr><td>My duties</td><td>শুধু আপনার duty</td></tr><tr><td>By date</td><td>একদিনের সব room আর সবাই</td></tr><tr><td>Search</td><td>Initial, নাম বা room নম্বর দিয়ে খোঁজা</td></tr><tr><td>⭐ CI</td><td>কোন দিন কে Chief Invigilator</td></tr><tr><td>Teachers</td><td>কার কয়টা duty, call করার বাটনসহ</td></tr></table>
 <h2>Calendar বা PDF</h2><ol><li>ছবি খ: {2} <b>Add my duties to Calendar</b> অথবা {3} <b>Download PDF</b>।</li></ol>
 <h2>হাতে duty যোগ বা ঠিক করা</h2><ol><li><b>Edit manually</b> চাপুন। নতুন হলে <b>Add duty</b>, পুরোনো হলে <b>✎ Edit</b>।</li></ol>
 <div class="warn">Duty-র আগে অবশ্যই <b>official invigilator list-এর সাথে মিলিয়ে নিন।</b> অ্যাপ ফাইল পড়তে ভুল করতে পারে।</div>
+</page>
+
+<page id="teacher" title="Teacher-এর profile, call আর teacher list">
+<div class="side"><div><h2>Teacher-এর profile দেখা আর call</h2><p class="where">কোথায়: Exam Duty, Today বা Classes → Teachers</p><ol><li>CI বা যেকোনো teacher-এর <b>নামের উপর</b> চাপুন। My duties, By date, Search, ⭐ CI, Teachers আর Today-র duty card, সব জায়গায় কাজ করে।</li><li>Profile খুলবে। Teacher list থেকে পদবি, ফোন নম্বর আর email দেখাবে।</li><li>Call করতে {1} <b>Call</b>, নম্বর ফোনে রাখতে {2} <b>Save contact</b> চাপুন।</li></ol>
+<p>নামের পাশের 📞 চাপলে আগের মতোই profile না খুলে সরাসরি call হয়।</p>
+<h2>CI কোন room-এ?</h2><ol><li>Exam Duty-তে duty-র নিচে <b>⭐ CI</b> লেখা লাইনটা দেখুন। CI-এর নামের নিচে room লেখা থাকে, যেমন <b>Duty in Room 305</b>।</li><li>একদিনের সব CI আর তাদের room দেখতে উপরের <b>⭐ CI</b> চাপুন।</li></ol></div><shot img="teacher-profile" cap="Teacher-এর profile"></div>
+<h2>নতুন ফাইলে teacher list না থাকলে</h2><ol><li>নতুন routine বা invigilator list আগের মতোই upload করুন। তাতে teacher list না থাকলে, বা আগের list-এর অর্ধেকের কম নাম থাকলে, <b>আগের teacher list-ই থাকবে</b>।</li><li>ছোট list-টাই রাখতে চাইলে routine-এর preview-তে <b>Teacher list</b> চালু করে দিন।</li><li>নিজে list বদলাতে Classes → Teachers-এ <b>Upload teacher list</b> চাপুন।</li></ol>
+<div class="tip">Profile-এ যদি লেখা থাকে teacher list-এ নাম নেই, তাহলে <b>Classes → Teachers → Add teacher</b> দিয়ে যোগ করুন।</div>
 </page>
 
 <page id="swap" title="Duty বদল আর Reminder">

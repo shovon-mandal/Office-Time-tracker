@@ -518,6 +518,8 @@ html[data-fs=l] #app, html[data-fs=l] #modal { zoom: 1.12; }
 .psum tr.on td:last-child { border-radius: 0 8px 8px 0; }
 
 .pill.cichip .cilbl { font-weight: 800; margin-right: 2px; padding-right: 6px; border-right: 1px solid currentColor; }
+.pill.cichip .cilbl { white-space: nowrap; }
+.pill.cichip .ciroom { display: block; font-weight: 600; }
 
 .cimini { font-size: 10px; font-weight: 800; color: var(--ci-on); background: var(--ci); border-radius: 4px; padding: 0 4px; margin-left: 4px; }
 .blockci { margin: 2px 0 8px; }

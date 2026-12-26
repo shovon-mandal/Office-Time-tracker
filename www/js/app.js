@@ -1306,7 +1306,7 @@ function bulkBar(kind, n) {
 function personRow(sub, name, phone, kind, id, av) {
   if (selMode[kind]) return `<label class="li" style="cursor:pointer"><input type="checkbox" data-sel="${kind}" value="${esc(id)}" ${selected[kind].has(id) ? 'checked' : ''} ${phone ? '' : 'disabled'} style="width:22px;height:22px;flex:none"><div class="grow"><b>${esc(name)}</b><span>${esc(sub)} · ${esc(phone || 'no number')}</span></div></label>`;
   const po = S.routine && [...(S.routine.faculty || []), ...(S.routine.crs || [])].find(x => x.id === id);
-  return `<div class="li"><div class="avatar">${esc((av || name || '?').slice(0, 4))}</div><div class="grow"><b>${esc(name)}</b>${manFlag(po)}<span>${esc(sub)} · ${esc(phone || 'no number')}</span></div>
+  return `<div class="li"><div class="avatar">${esc((av || name || '?').slice(0, 4))}</div><div class="grow"${kind === 'fac' ? ' ' + profAttr(av, id) : ''}><b>${esc(name)}</b>${manFlag(po)}<span>${esc(sub)} · ${esc(phone || 'no number')}</span></div>
     ${phone ? `<button class="call cr" data-act="dial" data-num="${esc(phone)}">📞</button><button class="call" data-act="saveOne" data-kind="${kind}" data-key="${esc(id)}">＋👤</button>` : ''}${editMode.classes ? `<button class="call" data-act="editPerson" data-kind="${kind}" data-key="${esc(id)}">✎</button>` : ''}</div>`;
 }
 
@@ -1355,14 +1355,15 @@ async function uploadPdf(prefer) {
   const use = { ...has };
   if (prefer && has[prefer]) { for (const k in use) use[k] = k === prefer; }
   const R0 = S.routine || {};
-  const facForPick = has.faculty ? parsed.faculty : (R0.faculty || []);
+  const facShort = has.faculty && prefer !== 'faculty' && facIncomplete(parsed.faculty.length); if (facShort) use.faculty = false;
+  const facForPick = has.faculty && !facShort ? parsed.faculty : (R0.faculty || []);
   let ini = st().initial;
   if (!ini && st().name) { const m = facForPick.find(x => x.name.toLowerCase().replace(/\W/g, '') === st().name.toLowerCase().replace(/\W/g, '')); if (m) ini = m.initial; }
   const counts = {}; parsed.classes.forEach(c => counts[c.teacher] = (counts[c.teacher] || 0) + 1);
   const opts = Object.keys(counts).filter(Boolean).map(i => ({ initial: i, name: (facForPick.find(x => x.initial === i) || {}).name || i })).sort((a, b) => a.name.localeCompare(b.name));
   const drawPrev = () => {
     const mine = parsed.classes.filter(c => c.teacher === ini);
-    const part = (k, label, n, old) => has[k] ? `<label class="switch" style="padding:6px 0"><span><b>${label}</b> <span class="muted small">${n} found${old != null ? ` · replaces ${old}` : ''}</span></span><input type="checkbox" data-use="${k}" ${use[k] ? 'checked' : ''}></label>` : `<div class="muted small" style="padding:4px 0">${label}: not in this PDF — previous one is kept</div>`;
+    const part = (k, label, n, old) => has[k] ? `<label class="switch" style="padding:6px 0"><span><b>${label}</b> <span class="muted small">${n} found${k === 'faculty' && facShort && !use[k] ? ` · looks incomplete, previous ${old} kept` : old != null ? ` · replaces ${old}` : ''}</span></span><input type="checkbox" data-use="${k}" ${use[k] ? 'checked' : ''}></label>` : `<div class="muted small" style="padding:4px 0">${label}: not in this PDF — previous one is kept</div>`;
     openModal(`<h2>PDF found ✓</h2>
       <div class="muted small">${esc(f.name)}${parsed.semester ? ' · ' + esc(parsed.semester) : ''}${parsed.effective ? ' · effective ' + esc(parsed.effective) : ''}</div>
       <div style="margin-top:8px">
@@ -2484,10 +2485,12 @@ async function pdfItemsAll(buf) {
 }
 async function sheetGrids(buf) { const X = await loadScript('vendor/xlsx.full.min.js', 'XLSX'); const wb = X.read(buf, { cellDates: true }); return wb.SheetNames.map(n => X.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: '' })); }
 const isPdfBuf = (name, buf) => /\.pdf$/i.test(name) || new Uint8Array(buf.slice(0, 4)).join() === '37,80,68,70';
-function setSharedFaculty(map, file) {
+// A routine or invigilator file often carries only a few names (Head, coordinators) and not the teacher list: then the list already in the app stays.
+const facIncomplete = n => n < ((S.routine && S.routine.faculty) || []).length / 2;
+function setSharedFaculty(map, file, listOnly) {
   const R = ensureRoutine();
   const list = Object.values(map || {}).filter(f => f && (f.name || f.initial)).map(f => ({ id: uid(), name: f.name || '', initial: (f.initial || '').toUpperCase(), designation: f.designation || '', subject: f.subject || '', phone: (f.phones || [])[0] || f.phone || '', email: f.email || '' }));
-  if (!list.length) return 0;
+  if (!list.length || (!listOnly && facIncomplete(list.length))) return 0;
   R.faculty = list; R.updated.faculty = { at: Date.now(), file }; R.bundled = false;
   return list.length;
 }
@@ -2500,7 +2503,7 @@ async function uploadDuty(kind) {
       let fac = {};
       if (isPdfBuf(f.name, buf)) fac = P.pdfItemsToFaculty(await pdfItemsAll(buf)); else (await sheetGrids(buf)).forEach(g => Object.assign(fac, P.parseFacultyGrid(g)));
       if (!Object.keys(fac).length) return toast('No faculty list found in this file', 3500);
-      const n = setSharedFaculty(fac, f.name);
+      const n = setSharedFaculty(fac, f.name, true);
       S.invig = S.invig || { duties: [], meta: {}, faculty: {} }; S.invig.faculty = {}; S.invig.facFile = f.name; save(); tab === 'duty' ? renderDuty() : render();
       return toast(`✓ ${n} teachers loaded — shared with Classes`);
     }
@@ -2510,22 +2513,36 @@ async function uploadDuty(kind) {
     if (!sched || !sched.duties.length) return toast('No duty list found in this file', 3500);
     const nFac = Object.keys(fac).length ? setSharedFaculty(fac, f.name) : 0;
     sched.duties.forEach(d => { d.id = uid(); });
-    S.invig = { duties: sched.duties, meta: sched.meta || {}, faculty: {}, file: f.name, at: Date.now(), facFile: nFac ? f.name : (S.invig && S.invig.facFile) || '' };
+    S.invig = { duties: sched.duties, meta: sched.meta || {}, faculty: nFac ? {} : (S.invig && S.invig.faculty) || {}, file: f.name, at: Date.now(), facFile: nFac ? f.name : (S.invig && S.invig.facFile) || '' };
     save(); dutyView = 'mine'; tab === 'duty' ? renderDuty() : render(); scheduleDutyNotifications();
     const mine = S.invig.duties.filter(d => d.fac === st().initial).length;
-    toast(`✓ ${sched.duties.length} duties loaded${st().initial ? ` · ${mine} for ${st().initial}` : ''}`, 3500);
+    toast(`✓ ${sched.duties.length} duties loaded${st().initial ? ` · ${mine} for ${st().initial}` : ''}${!nFac && ((S.routine && S.routine.faculty) || []).length ? ' · previous teacher list kept' : ''}`, 3500);
   } catch (e) { console.error(e); toast('Could not read: ' + (e.message || e), 4000); }
 }
 function facInfo(ini) {
   const r = ((S.routine && S.routine.faculty) || []).find(x => x.initial === ini);
-  if (r) return { name: r.name, phone: r.phone, designation: r.designation };
+  if (r) return { id: r.id, name: r.name, phone: r.phone, designation: r.designation, subject: r.subject, email: r.email };
   const f = S.invig && S.invig.faculty && S.invig.faculty[ini];
-  if (f) return { name: f.name, phone: (f.phones || [])[0] || f.phone || '', designation: f.designation || '' };
+  if (f) return { name: f.name, phone: (f.phones || [])[0] || f.phone || '', designation: f.designation || '', subject: f.subject || '', email: f.email || '' };
   return { name: '', phone: '' };
 }
-const ciChip = ini => facChip(ini).replace(/^<span class="pill"([^>]*)>/, '<span class="pill cichip"$1><b class="cilbl">⭐ CI</b>');
-const ciRow = list => `<div class="cirow">${[...new Set(list)].map(ciChip).join('')}</div>`;
-const facChip = ini => { const i = facInfo(ini); return `<span class="pill" style="margin:2px 4px 2px 0">${esc(ini)}${i.name ? ' · ' + esc(i.name) : ''}${i.phone ? ` <a data-act="dial" data-num="${esc(i.phone)}" style="text-decoration:none">📞</a>` : ''}</span>`; };
+// Profile of one teacher from the teacher list (opened by tapping a teacher's name)
+const profAttr = (ini, id) => `data-act="teacher" data-i="${esc(ini || '')}"${id ? ` data-id="${esc(id)}"` : ''}`;
+function teacherProfile(ini, id) {
+  if (S.routine) ensureIds();
+  const f = (id && ((S.routine && S.routine.faculty) || []).find(x => x.id === id)) || facInfo(ini), known = !!f.name;
+  const row = (k, v) => v ? `<div class="li"><div class="grow"><span>${k}</span><b>${esc(v)}</b></div></div>` : '';
+  openModal(`<div class="row" style="gap:12px;align-items:center"><div class="avatar" style="width:54px;height:54px;font-size:16px">${esc((ini || f.name || '?').slice(0, 4))}</div><div class="grow"><h2 style="margin:0">${esc(f.name || ini)}</h2><div class="muted small">${esc([f.designation, f.subject].filter(Boolean).join(' · '))}</div></div></div>
+    <div style="margin-top:10px">${row('Initial', ini)}${row('Phone', f.phone || (known ? 'No number in the teacher list' : ''))}${row('Email', f.email)}</div>
+    ${known ? '' : '<div class="empty">This teacher is not in the teacher list. Upload the list or add them in Classes → Teachers.</div>'}
+    ${f.phone ? `<button class="btn primary block" data-act="dial" data-num="${esc(f.phone)}" style="margin-top:14px">📞 Call</button>` : ''}
+    <div class="grid2" style="margin-top:8px">${f.phone && f.id ? `<button class="btn" data-act="saveOne" data-kind="fac" data-key="${esc(f.id)}">＋👤 Save contact</button>` : ''}<button class="btn" id="tpClose">Close</button></div>`);
+  $('#tpClose').onclick = closeModal;
+}
+const ciChip = (ini, room) => facChip(ini, room).replace(/^<span class="pill"([^>]*)>/, '<span class="pill cichip"$1><b class="cilbl">⭐ CI</b>');
+// info = [{ fac, room }]: the room where each CI of this block has duty
+const ciRow = (list, info) => `<div class="cirow">${[...new Set(list)].map(i => ciChip(i, [...new Set((info || []).filter(c => c.fac === i && c.room).map(c => c.room))].join(', '))).join('')}</div>`;
+const facChip = (ini, room) => { const i = facInfo(ini); return `<span class="pill" style="margin:2px 4px 2px 0"><span ${profAttr(ini)}>${esc(ini)}${i.name ? ' · ' + esc(i.name) : ''}${room ? `<span class="ciroom">Duty in Room ${esc(room)}</span>` : ''}</span>${i.phone ? ` <a data-act="dial" data-num="${esc(i.phone)}" style="text-decoration:none">📞</a>` : ''}</span>`; };
 const dutyDateLbl = d => { const x = pkey(d.date); return `${DOW[x.getDay()]}, ${pad(x.getDate())} ${MON[x.getMonth()]}`; };
 function myDuties() {
   if (!S.invig || !window.Parser || !st().initial) return [];
@@ -2553,8 +2570,8 @@ function dutyCard(d, opts = {}) {
     <div class="room"><b>${esc(d.room)}</b><span>Room</span></div>
     <div class="info"><div class="l1">${slotTag(d)}${dutyDateLbl(d)} · ${esc(d.time || d.shiftDisplay || '')}</div>
       <div class="l2">Invigilator${d.ci ? ' <span class="citag">⭐ CI</span>' : ''}${d.shift && d.shift !== slotInfo(d).name ? ' · ' + esc(d.shift) : ''}${past ? ' · <b class="donetag">✅ Completed</b>' : ds === 'now' ? ' · <b style="color:var(--ok);white-space:nowrap">● Running now</b>' : opts.next ? ' · <b style="color:var(--ok);white-space:nowrap">Next duty</b>' : ''}${manFlag(d)}${d.clash && d.clash.length ? ` · <span style="color:var(--bad)">clash: ${esc(d.clash.join(', '))}</span>` : ''}</div>
-      ${(() => { const w = [...new Set(d.with || [])]; return w.length ? `<div class="small" style="margin-top:6px"><span class="muted">With:</span> ${w.map(facChip).join('')}</div>` : ''; })()}
-      ${d.ciList && d.ciList.length ? ciRow(d.ciList) : ''}
+      ${(() => { const w = [...new Set(d.with || [])]; return w.length ? `<div class="small" style="margin-top:6px"><span class="muted">With:</span> ${w.map(i => facChip(i)).join('')}</div>` : ''; })()}
+      ${d.ciList && d.ciList.length ? ciRow(d.ciList, d.ciInfo) : ''}
       ${d.swapNote ? `<div class="small" style="margin-top:4px"><span class="swaptag">🔄 ${esc(d.swapNote)}</span> <button class="linkbtn" data-act="dutyUnswap" data-id="${d.id}">Undo swap</button></div>` : ''}
       ${d.id ? `<div class="acts">${editMode.duty ? `<button class="call" data-act="editDuty" data-id="${d.id}">✎ Edit</button>` : ''}${!past && opts.mine ? `<button class="call" data-act="dutySwap" data-id="${d.id}">🔄 Swap</button>` : ''}</div>` : ''}
     </div></div>`;
@@ -2563,7 +2580,7 @@ function slotCard(g, opts = {}) {
   const ci = [...new Set(g.ciList || [])], facs = [...new Set(g.facs)];
   const ed = f => editMode.duty ? (() => { const o = S.invig.duties.find(x => x.date === g.date && x.slot === g.slot && x.room === g.room && x.fac === f); return o ? `<button class="call" data-act="editDuty" data-id="${o.id}" style="padding:2px 6px">✎</button> ` : ''; })() : '';
   return `<div class="cls" style="border-left-color:${slotColor(g)}"><div class="room"><b>${esc(g.room)}</b><span>Room</span></div><div class="info">${opts.compact ? '' : `<div class="l1">${slotTag(g)}${dutyDateLbl(g)} · ${esc(g.time || g.shiftDisplay || '')}</div>`}
-    <div class="small" style="margin-top:4px">${facs.map(f => facChip(f) + ed(f)).join('')}</div>${ci.length ? ciRow(ci) : ''}</div></div>`;
+    <div class="small" style="margin-top:4px">${facs.map(f => facChip(f) + ed(f)).join('')}</div>${ci.length ? ciRow(ci, g.ciInfo) : ''}</div></div>`;
 }
 function balanceCardInner() {
   const now = new Date(), isAuto = (st().balKind || 'auto') === 'auto', kind = effKind(st().balKind || 'auto');
@@ -2695,7 +2712,7 @@ async function renderDuty() {
     if (q) {
       const facs = P.allFaculty(sched).filter(i => i === q || (facInfo(i).name || '').toUpperCase().includes(q));
       const rooms = P.allRooms(sched).filter(r => String(r).toUpperCase() === q);
-      res = facs.slice(0, 3).map(i => `<div class="daytitle">${esc(i)} ${esc(facInfo(i).name || '')}</div>` + P.facultyDuties(sched, i).sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start).map(d => dutyCard(d)).join('')).join('')
+      res = facs.slice(0, 3).map(i => `<div class="daytitle"><span ${profAttr(i)}>${esc(i)} ${esc(facInfo(i).name || '')}</span></div>` + P.facultyDuties(sched, i).sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start).map(d => dutyCard(d)).join('')).join('')
         + rooms.map(r => `<div class="daytitle">Room ${esc(r)}</div>` + P.roomDuties(sched, r).sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start).map(x => slotCard(x)).join('')).join('');
       if (!res) res = '<div class="empty">Nothing found — type a teacher initial (e.g. AG) or a room number (e.g. 306)</div>';
     }
@@ -2703,19 +2720,19 @@ async function renderDuty() {
   } else if (dutyView === 'teachers') {
     const cnt = {}; S.invig.duties.forEach(d => { cnt[d.fac] = (cnt[d.fac] || 0) + 1; });
     const shared = (S.routine && S.routine.faculty) || [];
-    const all = [...shared.map(f => ({ ini: f.initial, name: f.name, des: f.designation, phone: f.phone })), ...Object.keys(cnt).filter(i => !shared.find(f => f.initial === i)).map(i => ({ ini: i, name: '', des: '', phone: '' }))];
+    const all = [...shared.map(f => ({ id: f.id, ini: f.initial, name: f.name, des: f.designation, phone: f.phone })), ...Object.keys(cnt).filter(i => !shared.find(f => f.initial === i)).map(i => ({ ini: i, name: '', des: '', phone: '' }))];
     const q = dutyQuery.trim().toLowerCase();
     const list = all.filter(f => !q || `${f.ini} ${f.name} ${f.des}`.toLowerCase().includes(q)).sort((a, b) => (cnt[b.ini] || 0) - (cnt[a.ini] || 0) || String(a.name || a.ini).localeCompare(String(b.name || b.ini)));
     body = `<input id="dutyQ" placeholder="Search teacher name or initial" value="${esc(dutyQuery)}">
       <div class="muted small" style="margin:6px 0">${shared.length} teachers in the shared list · ${Object.keys(cnt).length} have duties</div>
-      ${list.map(f => `<div class="li"><div class="avatar">${esc((f.ini || '?').slice(0, 4))}</div><div class="grow"><b>${esc(f.name || f.ini)}</b><span>${esc(f.ini || '')}${f.des ? ' · ' + esc(f.des) : ''}${f.phone ? ' · ' + esc(f.phone) : ' · no number'}</span></div>
+      ${list.map(f => `<div class="li"><div class="avatar">${esc((f.ini || '?').slice(0, 4))}</div><div class="grow" ${profAttr(f.ini, f.id)}><b>${esc(f.name || f.ini)}</b><span>${esc(f.ini || '')}${f.des ? ' · ' + esc(f.des) : ''}${f.phone ? ' · ' + esc(f.phone) : ' · no number'}</span></div>
         ${cnt[f.ini] ? `<button class="call" data-act="dutyOf" data-i="${esc(f.ini)}">${cnt[f.ini]} dut${cnt[f.ini] === 1 ? 'y' : 'ies'}</button>` : '<span class="muted small">—</span>'}${f.phone ? `<button class="call cr" data-act="dial" data-num="${esc(f.phone)}">📞</button>` : ''}</div>`).join('') || '<div class="empty">No teachers found</div>'}
       <button class="btn sm" data-act="dutyFac" style="margin-top:8px">👥 Upload teacher list</button>`;
   } else if (dutyView === 'ci') {
     const rows = P.ciRoster(sched).filter(d => d.date === dutyDate).sort((a, b) => a.start - b.start || String(a.room).localeCompare(String(b.room), undefined, { numeric: true }));
     const groups = []; rows.forEach(d => { const k = slotKeyOf(d), last = groups[groups.length - 1]; if (last && last.k === k) last.items.push(d); else groups.push({ k, first: d, items: [d] }); });
     body = dateNav() + (groups.map(G => `<div class="slothead" style="--sc:${slotColor(G.first)}">${slotTag(G.first)}<span>${esc(G.first.time || G.first.shiftDisplay || '')}</span><span class="muted small">${G.items.length} CI</span></div>`
-      + G.items.map(d => `<div class="li"><div class="avatar" style="background:var(--ci);color:var(--ci-on)">${esc(d.fac)}</div><div class="grow"><b>⭐ CI · ${esc(facInfo(d.fac).name || d.fac)}${d.fac === st().initial ? ' <span class="cimini">You</span>' : ''}</b><span>${facInfo(d.fac).name ? esc(d.fac) + ' · ' : ''}Room ${esc(d.room)}</span></div>${facInfo(d.fac).phone ? `<button class="call cr" data-act="dial" data-num="${esc(facInfo(d.fac).phone)}">📞</button>` : ''}</div>`).join('')).join('') || '<div class="empty">No chief invigilator on this day</div>');
+      + G.items.map(d => `<div class="li"><div class="avatar" style="background:var(--ci);color:var(--ci-on)">${esc(d.fac)}</div><div class="grow" ${profAttr(d.fac)}><b>⭐ CI · ${esc(facInfo(d.fac).name || d.fac)}${d.fac === st().initial ? ' <span class="cimini">You</span>' : ''}</b><span>${facInfo(d.fac).name ? esc(d.fac) + ' · ' : ''}Room ${esc(d.room)}</span></div>${facInfo(d.fac).phone ? `<button class="call cr" data-act="dial" data-num="${esc(facInfo(d.fac).phone)}">📞</button>` : ''}</div>`).join('')).join('') || '<div class="empty">No chief invigilator on this day</div>');
   }
   const nf = Object.keys(S.invig.faculty || {}).length;
   view.innerHTML = `${BIG_CHECK}
@@ -3467,6 +3484,10 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 85, ver: '1.1.81', date: '26 Dec 2026', items: [
+    '👤 Tap the name of the CI or any teacher (Exam duty, Today, Classes → Teachers) to open their profile from the teacher list, and call them from there.',
+    '⭐ Exam duty: the CI line now also shows the room where the CI has duty.',
+    '👥 If a new routine or invigilator file has no teacher list, or only a few names, the teacher list you already have is kept.'] },
   { id: 84, ver: '1.1.80', date: '26 Dec 2026', items: [
     '⏭ Timer ring: the next class / duty / task now shows inside the ring while the timer is running too (e.g. Duty · Room 202, Today · 4:00 PM).',
     '⏱ Notification bar: after Punch In it always shows when you punched in and how long it has been, also when folded and when a class or duty is running. The current and next task are below it.'] },
@@ -3767,7 +3788,7 @@ const HELP = {
   note: ['Note', 'An optional note for today (saved automatically). Shown in Days and Report.'],
   holidays: ['Holiday list', 'Add holidays once (e.g. from the academic calendar). Those days automatically become holidays: no punch needed, no class reminders.<br><br>Add one date or a range (Semester break), or paste many lines at once like <i>16 Dec 2026 Govt holiday</i>.'],
   dayByDay: ['Day by day', 'Every day of the selected period with punch in–out time, leave/holiday and hours. Tap a row to edit that day. <b>CSV</b> exports the table (opens in Excel/Sheets).'],
-  invig: ['Exam duty (invigilation)', 'Turn on to get a <b>Duty</b> tab. Upload the invigilator list (Excel or PDF) — and the faculty list if it is separate. You see your duties (date, time, room, Chief Invigilator, who is with you), can search by date, room or teacher, see the CI list, add your duties to the calendar and get reminders at 9 PM the evening before, and 1 hour, 15 minutes and 1 minute before.'],
+  invig: ['Exam duty (invigilation)', 'Turn on to get a <b>Duty</b> tab. Upload the invigilator list (Excel or PDF) — and the faculty list if it is separate. You see your duties (date, time, room, Chief Invigilator, who is with you), can search by date, room or teacher, see the CI list and the room each CI is in, tap any teacher\'s name to see their profile and call, add your duties to the calendar and get reminders at 9 PM the evening before, and 1 hour, 15 minutes and 1 minute before.'],
   twin: ['Average you need per day', 'Left box: your <b>10 days block</b> (or this week). Right box: <b>this month</b>.<br><br>The big number is how many hours you need <b>on average on each remaining working day</b> (today counts while you have not finished it) so that the period ends at exactly 6h × working days. Example: 15h left and 5 working days left → 3h a day.<br><br>"Surplus" / "deficit" so far = what you worked up to now minus what was needed up to now. When a period is already complete, the box shows ✓ and the extra hours.'],
   myTarget: ['Your target', 'Your target is the office hours <b>you</b> gave for each weekday in Settings → Schedule (e.g. 11:00 AM – 7:00 PM = 8h).<br><br>It is only for your information. The office counts <b>6h per working day</b> — Left, Hours, Balance and Surplus / Deficit always use that rule and the average of the chosen period, not your target.'],
   myHours: ['Your target', 'Shows how your time in office compares with <b>your target</b> — the office hours you gave for each weekday (Settings → Schedule, e.g. Sat 2:30 – 6:30 PM = 4h).<br><br>It is only for your information. The real office balance, Hours, Left and Surplus / Deficit always use the office rule of 6h per working day and the average of the chosen period.'],
@@ -3778,7 +3799,7 @@ const HELP = {
   routine: ['My weekly routine', 'Your classes for each weekday. Tap ✎ Edit to change or delete a class, or <b>＋ Add class</b> to add one by hand.'],
   classButtons: ['Classes buttons', '<b>📄 Upload PDF</b> — new or updated routine / teacher list / CR-ACR list. Only the parts inside the PDF are updated; the latest upload is used.<br><b>＋ Add class</b> — add a class manually.<br><b>📅 Add all to Calendar</b> — puts every class into your phone calendar as a weekly event with reminders.<br><b>👥 Save my CR/ACR</b> — saves your sections\' CR/ACR to Contacts in the NUBTK group.'],
   crs: ['CR / ACR', 'Class representatives of your sections (or all sections). 📞 call, ＋👤 save to Contacts, ✎ edit name/phone. Upload a new CR/ACR list PDF to replace the whole list.'],
-  teachers: ['Teachers', 'Faculty list with phone numbers. Search, 📞 call, ＋👤 save to Contacts (as "Name (Initial) NUBTK"), ✎ edit. Upload a new teacher list PDF to replace it.'],
+  teachers: ['Teachers', 'Faculty list with phone numbers. Search, tap a name to see the profile, 📞 call, ＋👤 save to Contacts (as "Name (Initial) NUBTK"), ✎ edit. Upload a new teacher list PDF to replace it; a routine or invigilator file without a full teacher list keeps this one.'],
   profile: ['Profile', 'Your name and routine initial. Choose yourself from the teacher list and your classes load from the routine automatically.'],
   job: ['Job settings', 'Office hours per week (36h → 6h per working day), weekend days, the month cycle (26 → 25) and which day the week starts. With "Weeks stay inside the month" on, a week is cut at the month start/end, so a short first week (e.g. Fri 26 → Mon) is counted on its own.'],
   schedule: ['Schedule & target', '<b>My target</b> = your office start → end for that weekday (e.g. Sat 4h, Thu 8h). Today\'s timer and Left/Extra use it.<br><b>Office average</b> = weekly office hours ÷ working days (36h ÷ 6 = 6h). Balance for the week, 10 days and month uses this average. If your day\'s target is not enough to keep the average, Today warns you (can be turned off).'],
@@ -3949,6 +3970,7 @@ document.addEventListener('click', async e => {
     case 'calAdd': return calAdd();
     case 'calRemove': return calRemove();
     case 'dial': return dial(el.dataset.num);
+    case 'teacher': return teacherProfile(el.dataset.i, el.dataset.id);
     case 'examContacts': return examContactsModal();
     case 'idCard': return idCardShow();
     case 'idCardEdit': return idCardModal();

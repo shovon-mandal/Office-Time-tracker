@@ -21,7 +21,7 @@
 <h2>Index</h2>
 <div class="toc">
 <toc title="Getting started" ids="install,setup,permissions"><toc title="Every day" ids="punch,ring,fix,leave-today">
-<toc title="Leave and reports" ids="leaves,leave-form,holidays,report"><toc title="Classes and exams" ids="routine,people,duty,swap">
+<toc title="Leave and reports" ids="leaves,leave-form,holidays,report"><toc title="Classes and exams" ids="routine,people,duty,teacher,swap">
 <toc title="Phone and data" ids="notifications,widget,id-card,backup"><toc title="More" ids="customise,help">
 </div>
 <h2>How to read this guide</h2>
@@ -149,7 +149,7 @@
 <page id="routine" title="Class routine">
 <div class="row" style="--w:52mm"><shot img="routine-empty" cap="<b>A.</b> The first time"><shot img="routine" cap="<b>B.</b> After the upload"><shot img="add-class" cap="<b>C.</b> Add by hand"></div>
 <h2>Upload the routine PDF</h2><p class="where">Where: Classes</p><ol><li>Picture A: tap {1} <b>Upload routine PDF</b> and choose the official routine PDF.</li><li>The app shows the classes, teacher list and CR/ACR list it found. Check that your initial is right.</li><li>Tap <b>Update</b>. Your classes appear day by day.</li></ol>
-<h2>When a new routine comes</h2><ol><li>Picture B: tap {1} <b>Upload PDF</b> and choose the new PDF. It replaces the old one.</li></ol>
+<h2>When a new routine comes</h2><ol><li>Picture B: tap {1} <b>Upload PDF</b> and choose the new PDF. It replaces the old one. If it has no teacher list, or only a few names, the teacher list you already have is kept.</li></ol>
 <h2>Add, change or delete a class by hand</h2><ol><li>Tap <b>Edit manually</b>, then <b>Add class</b>.</li><li>Picture C: enter {1} the day, {2} the time, {3} the room and section, then tap {4} <b>Save</b>.</li><li>To change or delete a class, tap ✎ beside it. Tap <b>Done editing</b> at the end.</li></ol>
 <div class="warn">The app reads the PDF by itself, so mistakes are possible. After the upload, <b>always check it against the official routine.</b></div>
 </page>
@@ -164,11 +164,19 @@
 
 <page id="duty" title="Exam duty">
 <div class="row" style="--w:50mm"><shot img="duty-empty" cap="<b>A.</b> The first time"><shot img="my-duties" cap="<b>B.</b> My duties"><shot img="duty-by-date" cap="<b>C.</b> By date"></div>
-<h2>Upload the invigilator list</h2><p class="where">Where: Exam Duty</p><ol><li>Picture A: tap {1} <b>Upload invigilator list</b> and choose the official PDF or Excel file.</li><li>The app finds your duties by your initial. As in picture B, it shows the date, time, room, who is with you and who the CI is.</li></ol>
+<h2>Upload the invigilator list</h2><p class="where">Where: Exam Duty</p><ol><li>Picture A: tap {1} <b>Upload invigilator list</b> and choose the official PDF or Excel file.</li><li>The app finds your duties by your initial. As in picture B, it shows the date, time, room, who is with you, who the CI is and {4} the room where the CI has duty.</li></ol>
 <table><tr><th>Button</th><th>What it shows</th></tr><tr><td>My duties</td><td>Only your duties</td></tr><tr><td>By date</td><td>Every room and everyone on one day</td></tr><tr><td>Search</td><td>Find by initial, name or room number</td></tr><tr><td>⭐ CI</td><td>Who is Chief Invigilator on which day</td></tr><tr><td>Teachers</td><td>How many duties each teacher has, with a call button</td></tr></table>
 <h2>Calendar or PDF</h2><ol><li>Picture B: {2} <b>Add my duties to Calendar</b> or {3} <b>Download PDF</b>.</li></ol>
 <h2>Add or correct a duty by hand</h2><ol><li>Tap <b>Edit manually</b>. Use <b>Add duty</b> for a new one, or <b>✎ Edit</b> for one in the list.</li></ol>
 <div class="warn">Before the duty, <b>always check it against the official invigilator list.</b> The app can make mistakes when it reads the file.</div>
+</page>
+
+<page id="teacher" title="Teacher profile, call and teacher list">
+<div class="side"><div><h2>See a teacher's profile and call</h2><p class="where">Where: Exam Duty, Today or Classes → Teachers</p><ol><li>Tap the <b>name</b> of the CI or any teacher. It works in My duties, By date, Search, ⭐ CI, Teachers, and on the duty cards on Today.</li><li>The profile opens, with the designation, phone number and email from the teacher list.</li><li>Tap {1} <b>Call</b> to call, or {2} <b>Save contact</b> to keep the number in your phone.</li></ol>
+<p>The 📞 beside a name still calls directly, without opening the profile.</p>
+<h2>Which room is the CI in?</h2><ol><li>In Exam Duty, look at the <b>⭐ CI</b> line on a duty. Under the CI's name it says, for example, <b>Duty in Room 305</b>.</li><li>To see every CI of a day with the room, tap <b>⭐ CI</b> at the top.</li></ol></div><shot img="teacher-profile" cap="A teacher's profile"></div>
+<h2>When a new file has no teacher list</h2><ol><li>Upload the new routine or invigilator list as usual. If it has no teacher list, or less than half as many names as the list you have, <b>your old teacher list is kept</b>.</li><li>In the routine preview you can still turn on <b>Teacher list</b> if you want the short list to replace the old one.</li><li>To replace the list yourself, tap <b>Upload teacher list</b> in Classes → Teachers.</li></ol>
+<div class="tip">If a profile says the teacher is not in the teacher list, add them in <b>Classes → Teachers → Add teacher</b>.</div>
 </page>
 
 <page id="swap" title="Swap a duty, and reminders">
