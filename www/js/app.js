@@ -807,7 +807,7 @@ function tick(full) {
   if (full || !tick._p || Date.now() - tick._p > 30000) {
     tick._p = Date.now();
     const tw = $('#twin'); if (tw) tw.innerHTML = twinHTML();
-    const rn = $('#ringNext'); if (rn) { const nx0 = S.active ? null : upcomingItems().find(x => x.sub !== 'All day'), nk = nx0 ? dkey(new Date(nx0.at)) : '', wl = !nx0 ? '' : nx0.at <= Date.now() ? (nx0.end ? `Ends ${ts12(nx0.end)}` : ts12(nx0.at)) : `${nk === k ? 'Today' : nk === dkey(addDays(now, 1)) ? 'Tomorrow' : `${DOW[new Date(nx0.at).getDay()]}, ${fmtD(new Date(nx0.at))}`} · ${ts12(nx0.at)}`; // small next class / duty / reminder while the timer is not running
+    const rn = $('#ringNext'); if (rn) { const ups = upcomingItems().filter(x => x.sub !== 'All day'), nx0 = (S.active && ups.find(x => x.at > Date.now())) || ups[0], nk = nx0 ? dkey(new Date(nx0.at)) : '', wl = !nx0 ? '' : nx0.at <= Date.now() ? (nx0.end ? `Ends ${ts12(nx0.end)}` : ts12(nx0.at)) : `${nk === k ? 'Today' : nk === dkey(addDays(now, 1)) ? 'Tomorrow' : `${DOW[new Date(nx0.at).getDay()]}, ${fmtD(new Date(nx0.at))}`} · ${ts12(nx0.at)}`; // always show the next class / duty / reminder here, also while the timer runs (what is running now is in the Now box)
       rn.innerHTML = nx0 ? `<span class="rn-l">${nx0.at <= Date.now() ? 'Now' : 'Next'}</span> ${nx0.icon} <b>${esc(nx0.title.replace('Exam duty', 'Duty'))}</b><br><span class="rn-w">${esc(wl)}</span>` : ''; }
     const wk = weekOf(now), cy = cycleOf(now), sg = segOf(now);
     const sw = summarize(wk.start, wk.end), sc = summarize(cy.start, cy.end), ssg = summarize(sg.start, sg.end);
@@ -3467,6 +3467,9 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 84, ver: '1.1.80', date: '26 Dec 2026', items: [
+    '⏭ Timer ring: the next class / duty / task now shows inside the ring while the timer is running too (e.g. Duty · Room 202, Today · 4:00 PM).',
+    '⏱ Notification bar: after Punch In it always shows when you punched in and how long it has been, also when folded and when a class or duty is running. The current and next task are below it.'] },
   { id: 83, ver: '1.1.79', date: '26 Dec 2026', items: [
     '📖 User guide is now at the very top of Settings, and shows how much is loaded (%) while it opens.'] },
   { id: 82, ver: '1.1.78', date: '26 Dec 2026', items: [

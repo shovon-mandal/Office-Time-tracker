@@ -3,25 +3,25 @@
     android:layout_width="match_parent" android:layout_height="wrap_content"
     android:orientation="horizontal" android:gravity="center_vertical">
     <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical">
-        <TextView android:id="@+id/n_title" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="Punched in" android:textSize="14sp" android:textStyle="bold"
+        <TextView android:id="@+id/n_title" android:includeFontPadding="false" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="Punched in" android:singleLine="true" android:ellipsize="end" android:textSize="14sp" android:textStyle="bold"
             android:textAppearance="@style/TextAppearance.Compat.Notification.Title" />
-        <TextView android:id="@+id/n_sub" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        <TextView android:id="@+id/n_sub" android:includeFontPadding="false" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:text="" android:textSize="12sp" android:ellipsize="end"
             android:textAppearance="@style/TextAppearance.Compat.Notification" />
         <LinearLayout android:id="@+id/n_trow" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:orientation="horizontal" android:visibility="gone" android:layout_marginTop="1dp">
-            <TextView android:id="@+id/n_tl" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            <TextView android:id="@+id/n_tl" android:includeFontPadding="false" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:text="" android:textSize="12sp" android:singleLine="true"
                 android:textAppearance="@style/TextAppearance.Compat.Notification" />
-            <Chronometer android:id="@+id/n_tcd" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            <Chronometer android:id="@+id/n_tcd" android:includeFontPadding="false" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:textSize="12sp" android:textStyle="bold" android:singleLine="true"
                 android:textAppearance="@style/TextAppearance.Compat.Notification" />
-            <TextView android:id="@+id/n_tr" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            <TextView android:id="@+id/n_tr" android:includeFontPadding="false" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:text="" android:textSize="12sp" android:singleLine="true" android:ellipsize="end"
                 android:textAppearance="@style/TextAppearance.Compat.Notification" />
         </LinearLayout>
-        <TextView android:id="@+id/n_next" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        <TextView android:id="@+id/n_next" android:includeFontPadding="false" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:text="" android:textSize="12sp" android:singleLine="true" android:ellipsize="end" android:visibility="gone"
             android:textAppearance="@style/TextAppearance.Compat.Notification" />
         <TextView android:id="@+id/n_task" android:layout_width="wrap_content" android:layout_height="wrap_content"

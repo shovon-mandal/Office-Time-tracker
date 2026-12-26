@@ -73,12 +73,12 @@
 <div class="cols"><div><h2>অফিসে এসে: Punch In</h2><p class="where">কোথায়: Today</p><ol><li><b>Today</b> ট্যাব খুলুন।</li><li>ছবি ক: {1} সবুজ <b>Punch In</b> চাপুন। ব্যস, timer চালু।</li></ol></div>
 <div><h2>বের হওয়ার সময়: Punch Out</h2><p class="where">কোথায়: Today</p><ol><li>ছবি খ: {2} লাল <b>Punch Out</b> চাপুন।</li><li>কত ঘণ্টা হলো আর কত বাকি, সেটা দেখাবে। ছবি গ: {1} <b>Yes, punch out</b> চাপুন।</li></ol></div></div>
 <div class="tip">অ্যাপ বন্ধ করলে বা ফোন restart দিলেও সময়ের হিসাব ঠিক থাকে। কারণ অ্যাপ শুধু punch in-এর সময়টা মনে রাখে, সেখান থেকেই হিসাব করে।</div>
-<p>Punch In চাপার পর notification bar-এও timer থাকে, সেখান থেকেও Punch out করা যায়। Home screen-এর widget থেকেও করা যায়, দেখুন <a href="#widget">Widget</a>।</p>
+<p>Punch In চাপার পর notification bar-এও দেখায় কখন punch in করেছেন আর কতক্ষণ হলো, সেখান থেকেও Punch out করা যায়। Home screen-এর widget থেকেও করা যায়, দেখুন <a href="#widget">Widget</a>।</p>
 </page>
 
 <page id="ring" title="গোল রিং আর হিসাব বোঝা">
 <div class="side"><div><h2>রিং-এর ভেতরে কী দেখায়</h2>
-<table><tr><th>লেখা</th><th>মানে</th></tr><tr><td>49% OF TODAY</td><td>আজকের দরকারি সময়ের কত ভাগ হলো</td></tr><tr><td>02:52:10</td><td>আজ অফিসে মোট কতক্ষণ</td></tr><tr><td>02:55:49 left</td><td>আজ আর কত বাকি। বেশি হলে <b>extra</b> লেখা আসে</td></tr><tr><td>NEXT / NOW</td><td>পরের বা চলতি class, duty, reminder। Timer বন্ধ থাকলে দেখায়</td></tr><tr><td>complete at 2:16 PM</td><td>কয়টায় আজকের কাজের সময় পূরণ হবে (রিং-এর নিচে)</td></tr></table>
+<table><tr><th>লেখা</th><th>মানে</th></tr><tr><td>49% OF TODAY</td><td>আজকের দরকারি সময়ের কত ভাগ হলো</td></tr><tr><td>02:52:10</td><td>আজ অফিসে মোট কতক্ষণ</td></tr><tr><td>02:55:50 left</td><td>আজ আর কত বাকি। বেশি হলে <b>extra</b> লেখা আসে</td></tr><tr><td>NEXT / NOW</td><td>পরের class, duty বা reminder, timer চলার সময়ও দেখায়। Timer বন্ধ থাকলে চলতি কাজটাও দেখাতে পারে</td></tr><tr><td>complete at 2:16 PM</td><td>কয়টায় আজকের কাজের সময় পূরণ হবে (রিং-এর নিচে)</td></tr></table>
 <h2>Surplus আর Deficit</h2>
 <p>অফিস দিনে গড়ে <b>6 ঘণ্টা</b> ধরে (Settings-এ বদলানো যায়)। বেশি করলে <b>Surplus</b>, কম করলে <b>Deficit</b>।</p>
 <p><b>5h 47m/day</b> মানে মাসের বাকি প্রতিটা working day-তে গড়ে এতটুকু করলেই মাসের হিসাব মিলে যাবে।</p>
@@ -193,7 +193,7 @@
 <h2>Widget-এ কখন কী দেখায়</h2><p class="where">আঁকা নমুনা, ফোনে একটু আলাদা লাগতে পারে</p>
 <div class="tiles" style="margin-bottom:1mm"><figure style="background:none;padding:0"><div class="wid"><div><span>FacultyDay</span><span>📝 Note</span></div><b>Not punched in</b><small>Tap to start your day</small><em class="in">▶ Punch In</em></div><figcaption>Punch-এর আগে</figcaption></figure><figure style="background:none;padding:0"><div class="wid"><div><span>FacultyDay</span><span>📝 Note</span></div><b>2:52:10</b><small>In 8:28 AM · need 5h 48m</small><em class="out">■ Punch Out</em></div><figcaption>Timer চলছে</figcaption></figure><figure style="background:none;padding:0"><div class="wid"><div><span>FacultyDay</span><span>📝 Note</span></div><b>🔐 Holiday</b><small>Victory Day</small><em>Open app</em></div><figcaption>ছুটির দিন</figcaption></figure></div>
 <p><b>Punch In</b> চাপলে অ্যাপ খুলে punch হয়ে যায়। <b>Punch Out</b> চাপলে আগে জিজ্ঞেস করে। ছুটির দিনে widget চাপলে শুধু অ্যাপ খোলে।</p>
-<h2>Notification bar-এ timer</h2><ol><li><b>Settings → Widget &amp; shortcuts</b>-এ <b>Timer in notification bar</b> চালু রাখুন।</li><li>Punch In-এর পর উপরে timer থাকবে, <b>Punch out</b> বাটনসহ।</li><li>আর কী কী দেখাবে (চলতি কাজ, পরের কাজ, Need today), সেটা <b>Settings → Notification bar &amp; Now / Next</b> থেকে ঠিক করুন।</li></ol>
+<h2>Notification bar-এ timer</h2><ol><li><b>Settings → Widget &amp; shortcuts</b>-এ <b>Timer in notification bar</b> চালু রাখুন।</li><li>Punch In-এর পর সেখানে সব সময় <b>কখন punch in করেছেন</b> আর <b>কতক্ষণ হলো</b> দেখাবে, <b>Punch out</b> বাটনসহ। চলতি class বা duty আর পরেরটা থাকবে তার নিচে।</li><li>আর কী কী দেখাবে (চলতি কাজ, পরের কাজ, Need today), সেটা <b>Settings → Notification bar &amp; Now / Next</b> থেকে ঠিক করুন।</li></ol>
 <div class="tip">Today পাতার <b>Now</b> বা <b>Next</b> বক্স × চেপে লুকিয়ে ফেললে, একই জায়গা থেকে আবার চালু করা যায়।</div>
 </page>
 

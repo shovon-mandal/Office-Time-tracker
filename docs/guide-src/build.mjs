@@ -14,7 +14,7 @@ import { fileURLToPath, pathToFileURL } from 'url';
 const require = createRequire(import.meta.url), qrcode = require('qrcode-generator'), { chromium } = require('playwright');
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 
-const VER = '1.1.79'; // app version the guide describes: change it with every guide update
+const VER = '1.1.80'; // app version the guide describes: change it with every guide update
 const APK = 'https://github.com/shovon-mandal/Office-Time-tracker/releases/latest/download/FacultyDay.apk';
 const LANGS = {
   bn: { out: 'FacultyDay-User-Guide-Bangla.pdf', index: 'সূচিপত্র', dl: 'FacultyDay APK download', num: n => String(n).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d]) },

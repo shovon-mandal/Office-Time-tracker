@@ -95,10 +95,10 @@ public class TimerStatus {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.notif_timer);
         v.setTextViewText(R.id.n_title, title);
         v.setTextViewText(R.id.n_sub, sub);
-        // two short lines: "Duty ends in 19:58" (ticking) and "Next duty 304 · tomorrow 10:30 AM".
-        // Folded there is room for two lines only, so the title and "Need today" step aside when a task is shown.
-        boolean twoTask = runEnd > 0 && !next.isEmpty();
-        v.setViewVisibility(R.id.n_title, folded && hasTask && (twoTask || punched) ? android.view.View.GONE : android.view.View.VISIBLE);
+        // The first line is always "Punched in at 9:05 AM" with the running time beside it; never hide it for a task.
+        // Then "Duty ends in 19:58" (ticking) and "Next duty 304 · tomorrow 10:30 AM". Folded there is room for three
+        // short lines, so only "Need today" steps aside when a task is shown.
+        v.setViewVisibility(R.id.n_title, punched || !folded || runEnd == 0 || next.isEmpty() ? android.view.View.VISIBLE : android.view.View.GONE);
         boolean showSub = !sub.isEmpty() && (!folded || !hasTask);
         v.setViewVisibility(R.id.n_sub, showSub ? android.view.View.VISIBLE : android.view.View.GONE);
         v.setViewVisibility(R.id.n_trow, runEnd > 0 ? android.view.View.VISIBLE : android.view.View.GONE);
@@ -114,7 +114,8 @@ public class TimerStatus {
         v.setTextViewText(R.id.n_task, extra);
         v.setViewVisibility(R.id.n_task, extra.isEmpty() ? android.view.View.GONE : android.view.View.VISIBLE);
         if (punched) v.setChronometer(R.id.n_chrono, SystemClock.elapsedRealtime() - (System.currentTimeMillis() - in), null, true);
-        else v.setViewVisibility(R.id.n_chrono, android.view.View.GONE);
+        // set both ways: Android re-uses the shown view, so a time hidden before punch in would stay hidden after it
+        v.setViewVisibility(R.id.n_chrono, punched ? android.view.View.VISIBLE : android.view.View.GONE);
         return v;
     }
 
