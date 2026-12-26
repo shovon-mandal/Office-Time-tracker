@@ -549,3 +549,6 @@ html[data-fs=l] #app, html[data-fs=l] #modal { zoom: 1.12; }
 .idshow img { display: block; max-width: 100%; max-height: 62vh; margin: 0 auto; border-radius: 12px; }
 
 .tn-x { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 26px; height: 26px; border: 0; background: none; color: var(--muted); font-size: 18px; line-height: 1; padding: 0; }
+/* Teacher list / CR-ACR list buttons at the top of Classes and Exam duty */
+.listjump { display: flex; gap: 8px; margin-bottom: 12px; }
+.listjump .btn { flex: 1 1 0; min-width: 0; padding: 11px 8px; background: var(--card); color: var(--primary); }
