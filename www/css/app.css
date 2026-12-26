@@ -581,3 +581,7 @@ html[data-fs=l] #app, html[data-fs=l] #modal { zoom: 1.12; }
 .dcard .acts .call { padding: 8px 12px; font-size: 13px; }
 .call.dcall { background: var(--primary); border-color: var(--primary); color: var(--card); }
 @media (max-width: 350px) { .dcard { gap: 8px; padding: 10px 8px; } .ddate { width: 48px; } .dp-main { gap: 6px; } .dp-av { min-width: 30px; height: 30px; font-size: 10.5px; } .dp-call { padding: 0 8px 0 2px; } }
+
+/* Teacher list / CR-ACR list buttons at the top of Classes and Exam duty */
+.listjump { display: flex; gap: 8px; margin-bottom: 12px; }
+.listjump .btn { flex: 1 1 0; min-width: 0; padding: 11px 8px; background: var(--card); color: var(--primary); }
