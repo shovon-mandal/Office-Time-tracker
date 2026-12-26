@@ -1536,7 +1536,7 @@ const SET_DESC = {
   'schedule-target': 'Your own office time for each weekday', 'leave-per-year': 'CL / ML quota and when the leave year starts', 'leave-form': 'NUBTK form, or upload your own Word form',
   'holiday-list': 'Add holidays one by one or paste many', 'notifications': 'Class, exam / class end, punch, night and month-end reminders',
   'widget-shortcuts': 'Home-screen widget, timer in the notification bar', 'notification-bar-now-next': 'What the notification bar and the Now / Next boxes show', 'permissions': 'Notifications, exact alarm, battery saver',
-  'backup-restore': 'Auto backup, save to file, restore on a new phone', 'text-size': 'Make all text smaller or bigger',
+  'backup-restore': 'Auto backup, Google Drive, save to file, restore on a new phone', 'text-size': 'Make all text smaller or bigger',
   'animations': 'Page animations on / off and their style', 'tutorial': 'Step-by-step tours and the ? help button',
   'features': 'Turn the Classes and Exam Duty tabs on / off', 'manual-changes': 'Show the "Added manually" / "Edited" tags',
   'share-this-app': 'Send the download link to colleagues' };
@@ -1593,7 +1593,7 @@ const SET_WORDS = {
   'schedule-target': 'office time start end hours weekday routine অফিস সময় শুরু শেষ', 'leave-per-year': 'casual medical sick vacation quota ছুটি বছর', 'leave-form': 'application docx word template ছুটি আবেদন ফর্ম',
   'holiday-list': 'vacation off day calendar festival ছুটি বন্ধ', 'notifications': 'alert alarm reminder sound summary minutes contact group নোটিফিকেশন এলার্ম রিমাইন্ডার',
   'widget-shortcuts': 'home screen icon timer punch উইজেট টাইমার', 'notification-bar-now-next': 'timer status bar নোটিফিকেশন বার', 'permissions': 'allow alarm battery autostart পারমিশন অনুমতি ব্যাটারি',
-  'backup-restore': 'save data drive whatsapp export import reset delete new phone recover ব্যাকআপ ডাটা মুছে ফেরত', 'text-size': 'font big small large zoom letter লেখা বড় ছোট',
+  'backup-restore': 'save data google drive cloud whatsapp export import reset delete new phone recover ব্যাকআপ ডাটা মুছে ফেরত', 'text-size': 'font big small large zoom letter লেখা বড় ছোট',
   'animations': 'motion effect speed swipe opening style slide এনিমেশন', 'tutorial': 'help tour question how to use শেখা সাহায্য', 'features': 'classes exam duty tab invigilation hide show ক্লাস পরীক্ষা ডিউটি',
   'manual-changes': 'edited added tag label', 'share-this-app': 'send link colleague invite friend শেয়ার লিংক', 'app': 'offline privacy about data'
 };
@@ -1787,13 +1787,15 @@ function renderSettings() {
     <label class="lbl">Contacts group name</label><input id="sGroup" value="${esc(s.contactGroup)}">
   </div>
   <div class="card"><h3><span>Backup & restore ${ib('backup')}</span></h3>
-    <p class="muted small">All data stays on this phone. Keep the backup file in Drive/WhatsApp/Files — after reinstalling, Restore brings everything back.</p>
+    <p class="muted small">All data stays on this phone, unless you connect your own Google Drive below. Keep the backup file in Drive/WhatsApp/Files — after reinstalling, Restore brings everything back.</p>
     <div class="banner ${bkDaysAgo() == null || bkDaysAgo() > 30 ? '' : 'okb'}" style="margin-bottom:8px">💾 Saved outside the phone (Drive / WhatsApp): <b>${bkDaysAgo() == null ? 'never yet' : bkDaysAgo() === 0 ? 'today' : bkDaysAgo() + ' days ago'}</b></div>
     <div class="grid2"><button class="btn primary" data-act="backup">⇩ Backup now</button><button class="btn" data-act="restore">⇧ Restore</button></div>
     <div class="switch"><span><b>Monthly reminder</b><br><span class="muted small">Every 30 days a notification reminds you to save the backup to Drive or WhatsApp, with a "Save backup now" button</span></span><input type="checkbox" id="sBkRem" ${s.bkRemind !== false ? 'checked' : ''}></div>
     <div class="switch"><span><b>Daily auto-backup</b><br><span class="muted small">Every day at the time below, even if the app is closed → Documents/FacultyDay/FacultyDay-backup.json (same file, replaced each time)</span></span><input type="checkbox" id="sAB" ${s.autoBackup ? 'checked' : ''}></div>
     <div class="row" style="margin-bottom:8px"><span class="grow small"><b>Backup time</b></span><input type="time" id="sABt" value="${esc(s.backupTime || '23:00')}" style="width:140px"></div>
     <div class="muted small" id="bkInfo" style="margin-bottom:10px">${backupInfoHTML()}</div>
+    <div style="margin-bottom:4px"><b>☁️ Google Drive auto-backup</b></div>
+    <div id="drInfo" style="margin-bottom:12px">${driveInfoHTML()}</div>
     <div class="row" style="margin-bottom:8px"><button class="btn grow" data-act="importOther">📥 Import from another app</button>${ib('worklog')}</div>
     <button class="btn sm bad" data-act="resetAll">Delete all data</button>
   </div>
@@ -1802,7 +1804,7 @@ function renderSettings() {
     <button class="btn primary block" data-act="shareApp">📤 Copy & share app link</button>
   </div>
   <div class="card" data-nocz="1"><h3><span>App ${ib('app')}</span></h3>
-    <div class="welcomebox" style="margin-bottom:10px"><div>📴 <b>Works fully offline, only on this phone.</b></div><div>🔒 Your data is stored only on this phone. Keep the backup file safe to move it to a new phone.</div></div>
+    <div class="welcomebox" style="margin-bottom:10px"><div>📴 <b>Works fully offline, only on this phone.</b></div><div>🔒 Your data is stored only on this phone, and in your own Google Drive if you connect it in Backup & restore. Keep the backup file safe to move it to a new phone.</div></div>
     <p class="muted small">New versions are built automatically from the GitHub repo. Updating keeps your data.</p>
   </div>
   <div style="text-align:center;padding:18px 10px 8px" class="muted small">
@@ -1859,7 +1861,7 @@ function renderSettings() {
   bind('sInvigN', e => { s.invigNotify = e.target.checked; save(); scheduleDutyNotifications(); });
   bind('sAB', e => { s.autoBackup = e.target.checked; save(); configureBackup(); });
   bind('sABt', e => { s.backupTime = e.target.value || '23:00'; save(); configureBackup(); toast(`Daily backup at ${m12(t2m(s.backupTime))}`); });
-  if (isNative && NT) safe(() => NT.backupInfo()).then(r => { if (r) { backupInfoCache = r; const el = $('#bkInfo'); if (el) el.innerHTML = backupInfoHTML(); } });
+  if (isNative && NT) safe(() => NT.backupInfo()).then(showBackupInfo);
   $$('[data-tgt]').forEach(i => i.onchange = () => { const v = parseDur(i.value); if (v == null) delete s.dayTargets[i.dataset.tgt]; else s.dayTargets[i.dataset.tgt] = v / 60; save(); renderSettings(); });
   $$('[data-sch]').forEach(i => i.onchange = () => { const d = i.dataset.sch; s.schedule[d] = s.schedule[d] || ['', '']; s.schedule[d][+i.dataset.i] = i.value; save(); renderSettings(); schedulePunchNotifications(); });
   showVersion();
@@ -3288,7 +3290,7 @@ async function configureBackup() {
   await mirrorToFile();
   const [h, m] = (st().backupTime || '23:00').split(':').map(Number);
   const r = await safe(() => NT.configureBackup({ enabled: !!st().autoBackup, hour: h || 0, minute: m || 0 }));
-  if (r) { backupInfoCache = r; if (tab === 'settings') { const el = $('#bkInfo'); if (el) el.innerHTML = backupInfoHTML(); } }
+  showBackupInfo(r);
   return r;
 }
 let backupInfoCache = null;
@@ -3297,10 +3299,193 @@ function backupInfoHTML() {
   const f = t => new Date(t).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
   return `${r.last ? `Last backup: <b>${f(r.last)}</b>` : 'No automatic backup yet'}${r.lastError ? ` · <span style="color:var(--bad)">last try failed: ${esc(r.lastError)}</span>` : ''}${r.enabled && r.next ? `<br>Next: ${f(r.next)}` : ''}`;
 }
+function showBackupInfo(r) {
+  if (!r) return;
+  backupInfoCache = r;
+  if (r.drive && r.drive.on && r.drive.last > (S.meta.bkShared || 0)) { S.meta.bkShared = r.drive.last; S.meta.bkNagAt = 0; save(); scheduleBackupNudge(); }
+  if ($('#bkInfo')) $('#bkInfo').innerHTML = backupInfoHTML();
+  if ($('#drInfo')) $('#drInfo').innerHTML = driveInfoHTML();
+}
 async function autoBackup() { return configureBackup(); }
+
+// ---- Google Drive backup: the user's own script at script.google.com writes into their own Drive (sending: DriveBackup.java) ----
+const DRIVE_DIR = 'FacultyDay backup', DRIVE_LINK = 'Link for a new phone.txt';
+const driveScript = key => `// FacultyDay backup: keeps your FacultyDay data in the Google Drive folder "${DRIVE_DIR}".
+// Do not share this script or its link: anyone who has them can read your backup.
+const KEY = "${key}";
+
+function sub(parent, name) {
+  const it = parent.getFoldersByName(name);
+  while (it.hasNext()) { const f = it.next(); if (!f.isTrashed()) return f; }
+  return parent.createFolder(name);
+}
+function find(dir, name) {
+  const it = dir.getFilesByName(name);
+  while (it.hasNext()) { const f = it.next(); if (!f.isTrashed()) return f; }
+  return null;
+}
+function write(dir, name, text) {            // always the same file, replaced
+  const f = find(dir, name);
+  if (f) f.setContent(text); else dir.createFile(name, text, "text/plain");
+}
+function answer(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+function doPost(e) {
+  try {
+    const b = JSON.parse(e.postData.contents);
+    if (b.key !== KEY) return answer({ok: false, error: "Wrong key. Copy the script from FacultyDay again, or use the full link from the file in Drive."});
+    const root = sub(DriveApp.getRootFolder(), "${DRIVE_DIR}"), photos = sub(root, "photos"), main = "FacultyDay-backup.json";
+    if (b.action === "hello") {
+      const f = find(root, main);
+      return answer({ok: true, account: Session.getEffectiveUser().getEmail(), at: f ? f.getLastUpdated().getTime() : 0});
+    }
+    const props = PropertiesService.getScriptProperties();   // only the phone connected last may write
+    if (b.action === "link") { write(root, "${DRIVE_LINK}", b.text); props.setProperty("phone", b.phone); return answer({ok: true}); }
+    if (b.phone && b.phone !== props.getProperty("phone")) return answer({ok: false, error: "Another phone now uses this backup. To use this phone instead, disconnect and connect again."});
+    if (b.action === "putData") { write(root, main, b.text); return answer({ok: true, length: b.text.length}); }
+    if (b.action === "getData") {
+      const f = find(root, main);
+      return answer(f ? {ok: true, text: f.getBlob().getDataAsString("UTF-8")} : {ok: false, error: "No backup in this Drive yet"});
+    }
+    if (b.action === "putPhoto") {
+      if (!find(photos, b.name)) photos.createFile(Utilities.newBlob(Utilities.base64Decode(b.data), b.mime, b.name));
+      return answer({ok: true});
+    }
+    if (b.action === "getPhoto") {
+      const f = find(photos, b.name);
+      return answer(f ? {ok: true, mime: f.getMimeType(), data: Utilities.base64Encode(f.getBlob().getBytes())} : {ok: true, data: ""});
+    }
+    if (b.action === "photos" || b.action === "tidy") {
+      const names = [], keep = new Set(b.keep || []), it = photos.getFiles();
+      while (it.hasNext()) {
+        const f = it.next();
+        if (f.isTrashed()) continue;
+        if (b.action === "tidy" && !keep.has(f.getName())) f.setTrashed(true); else names.push(f.getName());
+      }
+      return answer({ok: true, names: names});
+    }
+    return answer({ok: false, error: "Unknown request"});
+  } catch (err) { return answer({ok: false, error: String(err)}); }
+}
+function test() { sub(DriveApp.getRootFolder(), "${DRIVE_DIR}"); }
+`;
+// https://script.google.com/macros/s/…/exec, with ?k=KEY when it comes from the link file in Drive
+function driveLink(text) {
+  const m = String(text || '').match(/https:\/\/script\.google\.com\/(?:a\/[^\s\/]+\/)?macros\/(?:a\/[^\s\/]+\/)?s\/[\w-]+\/exec(?:\?k=([\w-]+))?/);
+  return m && { url: m[0].split('?')[0], key: m[1] || '' };
+}
+const driveErr = e => (e && e.message) || 'Google Drive did not answer';
+const whenTxt = t => new Date(t).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
+function driveInfoHTML() {
+  const d = (backupInfoCache && backupInfoCache.drive) || {};
+  if (!d.on) return `<div class="muted small" style="margin-bottom:8px">Saves to your own Google Drive every day at the backup time, even if the app is closed. The same file is replaced each time, and it never takes more than 1 GB. Off until you connect it.</div>
+    <button class="btn primary block" data-act="driveConnect">☁️ Connect Google Drive</button>`;
+  return `<div class="banner ${d.lastError ? '' : 'okb'}" style="margin-bottom:8px">☁️ ${d.last ? `Saved in Drive: <b>${whenTxt(d.last)}</b> · ${d.bytes < 1048576 ? Math.ceil(d.bytes / 1024) + ' KB' : (d.bytes / 1048576).toFixed(1) + ' MB'}` : 'Connected, <b>nothing saved yet</b>'}${d.account ? `<br><span class="small">${esc(d.account)}</span>` : ''}
+      ${d.lastError ? `<br><span style="color:var(--bad)">Last try failed: ${esc(d.lastError)}</span>` : ''}${d.skipped ? `<br><span style="color:var(--bad)">${d.skipped} oldest photos left out (1 GB limit)</span>` : ''}</div>
+    <div class="grid2"><button class="btn primary" data-act="driveNow">☁️ Save now</button><button class="btn" data-act="driveRestore">⇧ Restore</button></div>
+    <button class="btn sm" data-act="driveOff" style="margin-top:8px">Disconnect Drive</button>`;
+}
+const refreshDrive = async () => showBackupInfo(await safe(() => NT.backupInfo()));
+function driveKey() { // the key in the script that was copied; kept until the link is pasted, also if the app is closed in between
+  let k = localStorage.getItem('fd_drive_key');
+  if (!k) { k = [...crypto.getRandomValues(new Uint8Array(24))].map(b => b.toString(16).padStart(2, '0')).join(''); localStorage.setItem('fd_drive_key', k); }
+  return k;
+}
+function driveConnect(newPhone, onCancel) {
+  if (!isNative || !NT) return toast('Works only in the Android app');
+  openModal(`<h2>☁️ ${newPhone ? 'Restore from Google Drive' : 'Connect Google Drive'}</h2>
+    ${newPhone ? `<p class="muted small">For a phone that gets its data from a Drive backup made by FacultyDay before.</p>
+    <ol class="small" style="padding-left:20px;line-height:1.6"><li>Tap <b>Choose the link file</b>. In the list that opens tap <b>☰ → Drive</b>.</li><li>Open the folder <b>${DRIVE_DIR}</b> and tap <b>${DRIVE_LINK}</b>.</li><li>Tap <b>Connect</b>.</li></ol>
+    <button class="btn primary block" id="drFile">📄 Choose the link file</button>`
+    : `<p class="muted small">Once only, about 5 minutes, easiest on a computer. Use the Google account where the backup should be. <b>Had a Drive backup before?</b> <a href="#" id="drOld">Use its link instead</a>.</p>
+    <ol class="small" style="padding-left:20px;line-height:1.6"><li>Tap <b>Send script</b> and send it to yourself (email). It holds a secret key, so do not send it to anyone else.</li>
+      <li>On the computer open <b>script.google.com</b> → <b>New project</b>. Delete what is there, paste the script, <b>Ctrl+S</b>.</li>
+      <li><b>Deploy → New deployment → ⚙ → Web app</b>. Execute as: <b>Me</b>. Who has access: <b>Anyone</b>. Then <b>Deploy</b>.</li>
+      <li><b>Authorize access</b> → your account. If a warning comes: <b>Advanced → Go to … (unsafe) → Allow</b>. It is your own script.</li>
+      <li>Copy the <b>Web app URL</b> (ends in /exec), send it to your phone and paste it here.</li></ol>
+    <div class="grid2"><button class="btn" id="drSend">📤 Send script</button><button class="btn" id="drCopy">📋 Copy script</button></div>`}
+    <label class="lbl">${newPhone ? 'Or paste the link from that file' : 'Web app URL'}</label><input id="drUrl" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec">
+    <div class="small" id="drMsg" style="margin-top:8px;color:var(--bad)"></div>
+    <div class="grid2" style="margin-top:12px"><button class="btn" id="drX">Cancel</button><button class="btn primary" id="drGo">Connect</button></div>`);
+  $('#drX').onclick = () => { closeModal(); if (onCancel) onCancel(); };
+  if ($('#drFile')) $('#drFile').onclick = async () => {
+    const f = await pickFile('text/plain,*/*'); if (!f || !$('#drUrl')) return;
+    const l = f.size < 10000 && driveLink(await f.text());
+    if (l && l.key) { $('#drUrl').value = `${l.url}?k=${l.key}`; $('#drMsg').textContent = ''; } else $('#drMsg').textContent = `That is not the link file. Choose "${DRIVE_LINK}".`;
+  };
+  if ($('#drOld')) $('#drOld').onclick = e => { e.preventDefault(); driveConnect(true); };
+  if ($('#drSend')) $('#drSend').onclick = () => shareFile('FacultyDay-drive-script.txt', driveScript(driveKey()), 'text/plain');
+  if ($('#drCopy')) $('#drCopy').onclick = async () => toast(await copyText(driveScript(driveKey())) ? 'Script copied' : 'Could not copy. Use Send script.');
+  $('#drGo').onclick = async () => {
+    const l = driveLink($('#drUrl').value), msg = $('#drMsg'), go = $('#drGo');
+    if (!l) return msg.textContent = 'The link should look like https://script.google.com/macros/s/…/exec';
+    if (newPhone && !l.key) return msg.textContent = `Copy the whole link from the file "${DRIVE_LINK}". It has ?k= in it.`;
+    const c = { url: l.url, key: l.key || driveKey() };
+    go.disabled = true; go.textContent = 'Checking…'; msg.textContent = '';
+    try {
+      const h = await NT.driveCall({ ...c, body: { action: 'hello' } });
+      if (!msg.isConnected) return;
+      if (h.at) return driveFound(c, h);
+      if (newPhone) throw new Error('No backup in this Drive yet');
+      await driveUse(c, h);
+    } catch (e) { if (msg.isConnected) { msg.textContent = driveErr(e); go.disabled = false; go.textContent = 'Connect'; } else toast(driveErr(e), 4000); }
+  };
+}
+// The Drive already holds a backup: never replace it without asking
+function driveFound(c, h) {
+  openModal(`<h2>☁️ This Drive already has a backup</h2><p class="muted">Saved <b>${whenTxt(h.at)}</b>${h.account ? ` in ${esc(h.account)}` : ''}.</p>
+    <button class="btn primary block" id="dfGet">⇧ Restore it to this phone</button><div class="muted small" style="margin:4px 0 12px">The data now on this phone is replaced.</div>
+    <button class="btn block" id="dfKeep">Keep this phone's data</button><div class="muted small" style="margin:4px 0 12px">The backup in Drive is replaced with what is on this phone.</div>
+    <button class="btn block" id="dfX">Cancel</button>`);
+  $('#dfX').onclick = closeModal;
+  $('#dfGet').onclick = async () => { if (await driveRestore(c)) await driveUse(c, h); };
+  $('#dfKeep').onclick = () => driveUse(c, h);
+}
+async function driveUse(c, h) {
+  const phone = uid() + uid();
+  try { await NT.driveCall({ ...c, body: { action: 'link', phone, text: `FacultyDay: to get your data on a new phone, choose this file in FacultyDay (My backup is in Google Drive), or copy the whole link below and paste it there.\nDo not share it: anyone who has it can read your backup.\n\n${c.url}?k=${c.key}\n` } }); }
+  catch (e) { closeModal(); return toast('Not connected: ' + driveErr(e), 5000); }
+  await NT.driveConnect({ ...c, phone, account: h.account || '' });
+  localStorage.removeItem('fd_drive_key');
+  return driveNow();
+}
+function driveWait(title) {
+  openModal(`<h2>☁️ ${title}</h2><p class="muted" id="dwTxt">Please wait…</p>`);
+  const el = $('#dwTxt');
+  return { say: t => { el.textContent = t; }, end: () => { if (el.isConnected) closeModal(); } };
+}
+async function driveNow() {
+  const w = driveWait('Saving to Google Drive');
+  const lis = await safe(() => NT.addListener('driveProgress', p => w.say(p.total && p.done < p.total ? `Photo ${p.done + 1} of ${p.total}` : 'Saving the data…')));
+  try { await mirrorToFile(); await NT.driveBackup(); toast('Saved in Google Drive ✓', 3000); }
+  catch (e) { toast('Not saved in Drive: ' + driveErr(e), 5000); }
+  if (lis && lis.remove) lis.remove();
+  w.end(); await refreshDrive();
+}
+// c: a Drive that is not connected yet; without it, the connected one
+async function driveRestore(c) {
+  const w = driveWait('Getting your backup'), ask = body => NT.driveCall({ ...c, body });
+  let obj;
+  try {
+    obj = JSON.parse((await ask({ action: 'getData' })).text);
+    const files = Object.entries(obj.photoFiles || {}), photos = {}; let n = 0;
+    for (const [id, name] of files) { w.say(`Photo ${++n} of ${files.length}`); const p = await ask({ action: 'getPhoto', name }); if (p.data) photos[id] = `data:${p.mime};base64,${p.data}`; }
+    if (files.length) obj.photos = photos;
+  } catch (e) { w.end(); toast('Not restored: ' + driveErr(e), 5000); return false; }
+  w.end();
+  return applyBackup(obj);
+}
+async function driveOff() {
+  if (!(await confirmBox('Disconnect Google Drive?', 'The daily Drive backup stops. The backup already in your Drive stays there.', 'Disconnect'))) return;
+  await safe(() => NT.driveDisconnect()); await refreshDrive(); toast('Google Drive disconnected');
+}
 async function restore() {
   const f = await pickFile('application/json,.json,*/*'); if (!f) return;
   let obj; try { obj = JSON.parse(await f.text()); } catch { return toast('Invalid backup file'); }
+  return applyBackup(obj);
+}
+async function applyBackup(obj) {
   const data = obj && obj.data ? obj.data : obj;
   if (!data || !data.settings) return toast('This is not an FacultyDay backup');
   const nDays = Object.keys(data.days || {}).length;
@@ -3308,6 +3493,7 @@ async function restore() {
   S = normalize(data); save();
   if (obj && obj.photos && typeof obj.photos === 'object') { PH = obj.photos; await phSave(); }
   applyTheme(); go('home'); scheduleAll(); toast(`Restored ✓${obj && obj.photos ? ` · ${Object.keys(obj.photos).length} photos` : ''}`);
+  return true;
 }
 
 // ---------------- Notifications ----------------
@@ -3548,8 +3734,8 @@ async function permissionsScreen(first) {
   const miui = /xiaomi|redmi|poco|oppo|realme|vivo|oneplus|huawei|honor|infinix|tecno|itel/.test(s.maker);
   const hasClasses = S.classes.length > 0;
   openModal(`${first ? `<div class="welcomebox">
-      <div>📴 <b>This app works offline on your phone.</b> Internet is only needed to check for updates.</div>
-      <div>🔒 <b>All your data is stored on your phone</b> — no login, nothing is uploaded.</div>
+      <div>📴 <b>This app works offline on your phone.</b> Internet is only needed to check for updates (and for the Drive backup, if you turn it on).</div>
+      <div>🔒 <b>All your data is stored on your phone</b> — no login, nothing is uploaded unless you connect your own Google Drive for backup.</div>
       <div style="margin-top:6px"><b>To get all features:</b></div>
       <div>• ${hasClasses ? '✓ Class routine is loaded.' : 'Upload your <b>class routine PDF</b> to get classes, reminders and CR/ACR numbers.'}</div>
       ${hasClasses ? '' : '<button class="btn sm primary" data-act="welcomeRoutine">📄 Upload routine PDF</button>'}
@@ -3561,7 +3747,7 @@ async function permissionsScreen(first) {
     ${PERMS.map(([k, t, lvl, why]) => `<div class="li"><div class="grow"><b>${t} <span class="pill ${lvl === 'Needed' ? 'cl' : lvl === 'Recommended' ? 'holiday' : ''}" style="padding:2px 7px;font-size:10px">${lvl}</span></b><span>${why}</span></div>
       ${s[k] ? '<span class="pill ok">✓</span>' : `<button class="btn sm primary" data-perm="${k}">Allow</button>`}</div>`).join('')}
     ${miui ? `<div class="banner" style="margin-top:10px">Your phone (${esc(s.maker)}) may also need <b>Autostart</b> ON for this app so reminders work after restart. <button class="btn sm" data-perm="appsettings" style="margin-top:6px">Open app settings</button></div>` : ''}
-    <p class="muted small">Not needed: location, camera, storage, background "always on". No internet is needed except for update checks and opening the user guide.</p>
+    <p class="muted small">Not needed: location, camera, storage, background "always on". No internet is needed except for update checks, opening the user guide and the Google Drive backup (if you connect it).</p>
     <button class="btn ${allNeeded ? 'primary' : ''} block" id="permDone" style="margin-top:8px">${allNeeded ? 'Done' : 'Later'}</button>`);
   $$('#sheet [data-perm]').forEach(b => b.onclick = async () => {
     const k = b.dataset.perm;
@@ -3578,6 +3764,9 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 89, ver: '1.1.85', date: '26 Dec 2026', items: [
+    '☁️ New: automatic backup to your own Google Drive. Every day at the backup time, even if the app is closed; the same file is replaced and it never takes more than 1 GB. It is off until you connect it: Settings → Backup & restore → Connect Google Drive.',
+    '📱 New phone? On the first page tap "My backup is in Google Drive" to get everything back, photos too.'] },
   { id: 88, ver: '1.1.84', date: '26 Dec 2026', items: [
     '🔍 Settings: new search box, right under User guide. Type a word such as backup, leave or reminder, then tap a result to go straight to that setting. Bangla words work too.'] },
   { id: 87, ver: '1.1.83', date: '26 Dec 2026', items: [
@@ -3906,7 +4095,7 @@ const HELP = {
   schedule: ['Schedule & target', '<b>My target</b> = your office start → end for that weekday (e.g. Sat 4h, Thu 8h). Today\'s timer and Left/Extra use it.<br><b>Office average</b> = weekly office hours ÷ working days (36h ÷ 6 = 6h). Balance for the week, 10 days and month uses this average. If your day\'s target is not enough to keep the average, Today warns you (can be turned off).'],
   notifications: ['Notifications', 'Class reminders before each class, punch-in reminder at office time and an alert when today\'s target is complete. Tap <b>Permissions</b> to allow exact alarms and battery Unrestricted so reminders arrive on time.'],
   classNotif: ['Class reminders', 'Notification before each class showing Room → Section → Time → Course. Set the minutes (default 5 and 2). Skipped on leave and holidays.'],
-  backup: ['Backup & restore', '<b>Backup now</b> saves all your data to a file — keep it in Drive/WhatsApp. After reinstalling, <b>Restore</b> that file to get everything back.<br><br><b>Daily auto-backup</b> runs every day at the set time (default 11:00 PM), even when the app is closed, and updates one file: <b>Documents/FacultyDay/FacultyDay-backup.json</b>. It is the same file every day (always the newest data). To restore, pick that file in Restore.'],
+  backup: ['Backup & restore', '<b>Backup now</b> saves all your data to a file — keep it in Drive/WhatsApp. After reinstalling, <b>Restore</b> that file to get everything back.<br><br><b>Daily auto-backup</b> runs every day at the set time (default 11:00 PM), even when the app is closed, and updates one file: <b>Documents/FacultyDay/FacultyDay-backup.json</b>. It is the same file every day (always the newest data). To restore, pick that file in Restore.<br><br><b>Google Drive auto-backup</b> (optional) sends the same data to your own Google Drive at that time, through a small script you add once. It keeps one file, replaced each time, plus your photos, never more than 1 GB. If there is no internet it waits until there is.'],
   worklog: ['Import from another app', 'Bring in data from any other time-tracking app: its database (.db, e.g. worklog.db), CSV, Excel (.xlsx) or JSON export.<br><br>Columns (start, end, date, hours, note) are detected automatically and you can change them. Leave / holiday / weekend notes become day statuses. Choose the date range — days that already exist are updated.'],
   app: ['App', 'Shows the version. When a new version is released, the app tells you on opening — tap Download and install it over the old one; data is kept.'],
 };
@@ -4111,7 +4300,11 @@ document.addEventListener('click', async e => {
     case 'exactAlarm': { if (!isNative) return; const r = await safe(() => LN.checkExactNotificationSetting()); if (r && r.exact_alarm === 'granted') return toast('Exact alarm already allowed ✓'); await safe(() => LN.changeExactNotificationSetting()); return; }
     case 'backup': return backupNow();
     case 'restore': return restore();
-    case 'resetAll': if (await confirmBox('Delete everything?', 'All punches, leaves, classes and settings will be deleted. Take a backup first.', 'Delete', true)) { localStorage.removeItem(KEY); S = normalize(null); save(); go('home'); } return;
+    case 'driveConnect': return driveConnect();
+    case 'driveNow': return driveNow();
+    case 'driveRestore': return driveRestore();
+    case 'driveOff': return driveOff();
+    case 'resetAll': if (await confirmBox('Delete everything?', `All punches, leaves, classes and settings will be deleted. Take a backup first.${backupInfoCache && backupInfoCache.drive && backupInfoCache.drive.on ? ' Google Drive is disconnected too, so the backup in your Drive stays as it is.' : ''}`, 'Delete', true)) { if (isNative && NT) { await safe(() => NT.driveDisconnect()); refreshDrive(); } localStorage.removeItem(KEY); S = normalize(null); save(); go('home'); } return;
     case 'checkUpdate': return checkUpdate();
     case 'doUpdate': return doUpdate();
     case 'hideUpd': { if (autoInstT) { clearTimeout(autoInstT); autoInstT = null; } if (S.meta.update) sessionStorage.setItem('updHidden', String(S.meta.update.code)); const b = $('#updBar'); if (b) b.remove(); return; }
@@ -4145,12 +4338,13 @@ function onboarding() {
   const dots = () => `<div class="obdots">${[1, 2, 3].map(n => `<span class="${n === ob.step ? 'on' : n < ob.step ? 'done' : ''}"></span>`).join('')}<b>Step ${ob.step} of 3</b></div>`;
   const draw = () => {
     if (ob.step === 1) openModal(`<h2>👋 Welcome to FacultyDay</h2>${dots()}
-      <div class="welcomebox" style="margin:6px 0 4px"><div>📴 <b>Works fully offline, only on this phone.</b></div><div>🔒 No login. All your data stays on this phone — nothing is uploaded. Internet is only used to check for app updates.</div></div>
+      <div class="welcomebox" style="margin:6px 0 4px"><div>📴 <b>Works fully offline, only on this phone.</b></div><div>🔒 No login. All your data stays on this phone — nothing is uploaded unless you connect your own Google Drive for backup. Internet is only used for that and to check for app updates.</div></div>
       <label class="lbl">Your name</label><input id="obName" placeholder="e.g. Shovon Mandal" autocomplete="name" value="${esc(ob.name)}">
       <label class="lbl">Your initial</label><input id="obIni" data-upper autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="e.g. SM" maxlength="6" value="${esc(ob.ini)}">
       <div class="muted small" style="margin-top:4px">The same as in the class routine and the invigilator list — used to find your classes and exam duties.</div>
       <button class="btn primary block" id="obNext" style="margin-top:16px">Next →</button>
-      <button class="btn block" id="obRestore" style="margin-top:8px">⇧ I have a backup file — restore it</button>`);
+      <button class="btn block" id="obRestore" style="margin-top:8px">⇧ I have a backup file — restore it</button>
+      ${isNative ? '<button class="btn block" id="obDrive" style="margin-top:8px">☁️ My backup is in Google Drive</button>' : ''}`);
     if (ob.step === 2) openModal(`<h2>🏢 Office rule</h2>${dots()}
       <div class="muted small">This is what the office counts. All your hours, balance and surplus / deficit use it.</div>
       <label class="lbl">Office hours per week</label><input type="number" id="obW" value="${ob.w}" inputmode="decimal">
@@ -4181,6 +4375,7 @@ function onboarding() {
       ob.step++; draw();
     };
     if ($('#obRestore')) $('#obRestore').onclick = () => { closeModal(); restore(); };
+    if ($('#obDrive')) $('#obDrive').onclick = () => { closeModal(); driveConnect(true, onboarding); };
     if ($('#obGo')) $('#obGo').onclick = () => {
       keep();
       st().name = ob.name; st().initial = ob.ini; if (st().initial) reapplyInitial();

@@ -4,7 +4,7 @@
 <div class="side" style="--w:66mm"><div>
 <p><b>FacultyDay</b> একটা Android app, NUBTK-র শিক্ষকদের জন্য বানানো। অফিসে এসে একটা বাটন চাপলেই সময় গোনা শুরু হয়। কত ঘণ্টা হলো, কত বাকি, পরের class কোন room-এ, সব এক পাতায় দেখা যায়।</p>
 <ul><li>Punch In / Out আর মাসের ঘণ্টার হিসাব</li><li>Routine PDF থেকে নিজের class, আগে থেকে reminder</li><li>Invigilator list থেকে নিজের exam duty</li><li>CL / ML-এর হিসাব আর তৈরি leave form</li><li>ID card, widget আর backup</li></ul>
-<p>Login লাগে না, offline চলে, আর সব data আপনার ফোনেই থাকে।</p>
+<p>Login লাগে না, offline চলে, আর data আপনার ফোনেই থাকে, বা connect করলে আপনার নিজের Google Drive-এ।</p>
 </div><shot img="today" cap=""></div>
 <div class="get">{qr}<div><h2>অ্যাপটা নামিয়ে নিন</h2>
 <p>ফোনের camera দিয়ে QR code স্ক্যান করুন, অথবা নিচের বাটনে চাপুন। এই link থেকে সবসময় সবচেয়ে নতুন version নামে।</p>
@@ -22,7 +22,7 @@
 <div class="toc">
 <toc title="শুরু" ids="install,setup,permissions"><toc title="প্রতিদিনের কাজ" ids="punch,ring,fix,leave-today">
 <toc title="ছুটি আর report" ids="leaves,leave-form,holidays,report"><toc title="Class আর exam" ids="routine,people,duty,teacher,swap">
-<toc title="ফোন আর data" ids="notifications,widget,id-card,backup"><toc title="আরও" ids="customise,help">
+<toc title="ফোন আর data" ids="notifications,widget,id-card,backup,drive,drive-restore"><toc title="আরও" ids="customise,help">
 </div>
 <h2>গাইডটা কীভাবে পড়বেন</h2>
 <p>সূচিপত্রের যেকোনো লাইনে চাপলে সেই পাতায় যাবে। প্রতি পাতার উপরে <b>☰ সূচিপত্র</b> বা নিচে <b>← সূচিপত্র</b> চাপলে আবার এখানে ফিরবেন।</p>
@@ -53,7 +53,7 @@
 <ol><li>{1} সপ্তাহে কত ঘণ্টা অফিস, সেটা দিন (default 36)।</li><li>{2} Weekend কোন দিন, সেটায় চাপুন। 36 ঘণ্টা আর ১ দিন weekend হলে দিনে 6 ঘণ্টা।</li><li>{3} <b>Next</b> চাপুন।</li></ol>
 <h2>ধাপ ৩: ছুটি আর অফিসের সময়</h2>
 <ol><li>{1} বছরে কত <b>Casual Leave (CL)</b> আর <b>Medical Leave (ML)</b>, সেটা দিন।</li><li>{2} Leave year কবে শুরু হয়, সেই তারিখ দিন।</li><li>{3} সাধারণত কখন অফিসে আসেন আর যান, সেটা দিন। শুধু reminder-এর জন্য।</li><li>{4} <b>Start</b> চাপুন।</li></ol>
-<div class="tip">আগের ফোনের backup থাকলে ধাপ ১-এই <b>I have a backup file</b> চাপুন। তাহলে আর কিছু লিখতে হবে না।</div>
+<div class="tip">আগের ফোনের backup থাকলে ধাপ ১-এই <b>I have a backup file</b> বা <b>My backup is in Google Drive</b> চাপুন। তাহলে আর কিছু লিখতে হবে না।</div>
 </page>
 
 <page id="permissions" title="Permission আর শুরুর ৩টা কাজ">
@@ -215,13 +215,37 @@
 <p>Today-তে ID card বাটন না দেখলে আগে <b>Settings → Profile</b>-এ নিজের নাম বা Employee ID দিন।</p></div><shot img="id-edit" cap="<b>ঘ.</b> বদলানো বা মোছা"></div>
 </page>
 
-<page id="backup" title="Backup আর নতুন ফোনে নেওয়া">
-<div class="side" style="--w:72mm"><div><h2>Backup নেওয়া</h2><p class="where">কোথায়: Settings → Backup &amp; restore</p><ol><li><b>Settings → Backup &amp; restore</b> খুলুন।</li><li>{1} <b>Backup now</b> চাপুন।</li><li>Share পাতা এলে নিজের <b>Google Drive</b> বা নিজের WhatsApp-এ রাখুন।</li></ol>
-<h2>নতুন ফোনে সব ফেরত আনা</h2><ol><li>নতুন ফোনে FacultyDay install করুন।</li><li>Backup ফাইলটা (<b>FacultyDay-backup.json</b>) নতুন ফোনে নামান।</li><li>প্রথম পাতায় <b>I have a backup file</b> চাপুন, অথবা Settings-এ {2} <b>Restore</b>।</li><li>ফাইল বেছে <b>Restore</b> চাপুন। Punch, ছুটি, class, ছবি সব ফিরে আসবে।</li></ol>
-<div class="warn">Restore করলে ওই ফোনের এখনকার data <b>মুছে গিয়ে</b> backup-এর data বসে।</div>
-<h2>রোজ নিজে নিজে backup</h2><ol><li><b>Daily auto-backup</b> চালু রাখুন। {3} সময় বদলানো যায় (default রাত ১১টা)।</li><li>ফাইল থাকে <b>Documents/FacultyDay/<wbr>FacultyDay-backup.json</b>-এ।</li></ol></div><shot img="backup" cap="Backup &amp; restore"></div>
-<div class="warn">Auto-backup <b>ফোনের ভেতরেই থাকে।</b> ফোন হারালে বা নষ্ট হলে ওটাও যাবে। তাই মাসে অন্তত একবার <b>Backup now</b> দিয়ে Drive-এ রাখুন।</div>
+<page id="backup" title="হাতে backup আর restore">
+<div class="side" style="--w:62mm"><div><h2>নিজে Google Drive-এ backup রাখা</h2><p class="where">কোথায়: Settings → Backup &amp; restore</p><ol><li>{1} <b>Backup now</b> চাপুন।</li><li>Share পাতা এলে <b>Drive</b> বাছুন। নিজের Google account আর folder বেছে <b>Save</b> দিন। (নিজের WhatsApp-এও পাঠাতে পারেন।)</li><li>Drive খুলে দেখুন আজকের তারিখের <b>FacultyDay-backup.json</b> আছে কি না।</li></ol>
+<p>হাতে যতবার রাখবেন, একই নামে একটা করে নতুন ফাইল হবে। নতুন দুইটা রেখে পুরোনোগুলো মুছুন, তারপর Drive-এর Bin খালি করুন। তাহলে জায়গা ভরবে না।</p>
+<h2>ওই ফাইল থেকে ফেরত আনা</h2><ol><li>নতুন ফোনে FacultyDay install করুন।</li><li>প্রথম পাতায় <b>I have a backup file</b> চাপুন, অথবা Settings-এ {2} <b>Restore</b>।</li><li>যে তালিকা খোলে সেখানে <b>☰ → Drive</b> চেপে সবচেয়ে নতুন <b>FacultyDay-backup.json</b> বাছুন। অথবা আগে Drive থেকে download করে <b>Downloads</b> থেকে বাছুন।</li><li><b>Restore</b> চাপুন। Punch, ছুটি, class, ছবি সব ফিরে আসবে।</li></ol>
+<div class="warn">Restore করলে ওই ফোনের এখনকার data <b>মুছে গিয়ে</b> backup-এর data বসে।</div></div><shot img="backup" cap="Backup &amp; restore"></div>
+<h2>রোজ নিজে নিজে ফোনে backup</h2><p><b>Daily auto-backup</b> চালু রাখুন। {3} সময় বদলানো যায় (default রাত ১১টা)। ফাইল থাকে <b>Documents/FacultyDay/FacultyDay-backup.json</b>-এ, রোজ ওটাই replace হয়। এটা <b>ফোনের ভেতরেই থাকে</b>, তাই ফোন হারালে এটাও যাবে। রোজ ফোনের বাইরে রাখতে {4} Google Drive connect করুন: <a href="#drive">পাতা {p:drive}</a>।</p>
 <h2>অন্য অ্যাপের পুরোনো data আনা</h2><ol><li><b>Import from another app</b> চাপুন।</li><li>Work Log-এর মতো অ্যাপের <b>.db, CSV, Excel</b> বা <b>JSON</b> ফাইল বাছুন।</li><li>কোন column কোনটা, সেটা মিলিয়ে তারিখ বেছে import দিন।</li></ol>
+</page>
+
+<page id="drive" title="Google Drive-এ নিজে নিজে backup">
+<p>একবার connect করলে রোজ backup-এর সময়ে আপনার data <b>আপনার নিজের</b> Google Drive-এ চলে যায়, অ্যাপ বন্ধ থাকলেও। আর কেউ এটা পায় না, অ্যাপ যিনি বানিয়েছেন তিনিও না। Connect না করা পর্যন্ত এটা বন্ধ থাকে।</p>
+<div class="side" style="--w:62mm"><div><h2>Connect করা (একবারই, ৫ মিনিটের মতো)</h2><p class="where">কোথায়: Settings → Backup &amp; restore → Connect Google Drive</p><ol>
+<li>{1} <b>Send script</b> চেপে নিজেকে email করুন। এতে গোপন key থাকে, তাই কাউকে দেবেন না।</li>
+<li>Computer-এ সেই Google account-এ ঢুকুন যেখানে backup রাখবেন (সাধারণ Gmail; university-র account-এ আটকাতে পারে)। <b>script.google.com</b> খুলে <b>New project</b> দিন।</li>
+<li>আগের লেখা মুছে পুরো script paste করে <b>Ctrl+S</b> চাপুন।</li>
+<li><b>Deploy → New deployment</b>, তারপর ⚙ → <b>Web app</b>। Execute as: <b>Me</b>, Who has access: <b>Anyone</b> দিয়ে <b>Deploy</b> চাপুন।</li>
+<li><b>Authorize access</b> চেপে নিজের account বাছুন। সতর্কতা এলে <b>Advanced → Go to … (unsafe) → Allow</b>। এটা আপনার নিজের script, তাই সমস্যা নেই।</li>
+<li><b>Web app URL</b> (শেষে /exec) copy করে ফোনে পাঠান, আর {2} ঘরে paste করুন।</li>
+<li>{3} <b>Connect</b> চাপুন। প্রথম backup তখনই হয়ে যায়।</li></ol></div><shot img="drive-connect" cap="Connect Google Drive"></div>
+<h2>Drive-এ কী কী থাকে</h2><table><tr><th>“FacultyDay backup” folder-এ</th><th>এটা কী</th></tr><tr><td>FacultyDay-backup.json</td><td>আপনার সব data। রোজ <b>একই ফাইল replace</b> হয়, তাই ফাইল জমে না।</td></tr><tr><td>photos</td><td>ID card আর leave form-এর ছবি। প্রতিটা একবারই পাঠানো হয়।</td></tr><tr><td>Link for a new phone.txt</td><td>নতুন ফোনে restore করতে লাগে। মুছবেন না, কাউকে দেবেনও না।</td></tr></table>
+<div class="tip">Backup কখনো <b>1 GB</b>-র বেশি জায়গা নেয় না; সাধারণত কয়েক MB লাগে। ছবি কখনো ওই সীমায় পৌঁছালে সবচেয়ে পুরোনোগুলো বাদ যায়, আর অ্যাপ সেটা জানায়।</div>
+</page>
+
+<page id="drive-restore" title="Google Drive থেকে restore">
+<h2>নতুন ফোনে</h2>
+<div class="row" style="--w:46mm"><shot img="drive-link" cap="<b>A.</b> Link ফাইল বাছা"><shot img="drive-found" cap="<b>B.</b> Restore"><shot img="drive-on" cap="<b>C.</b> Connect করা আছে"></div>
+<ol><li>ফোনে একই Google account যোগ করে FacultyDay install করুন।</li><li>প্রথম পাতায় <b>My backup is in Google Drive</b> চাপুন। (ওই পাতা পার হয়ে গেলে: Settings → Connect Google Drive → <b>Use its link instead</b>।)</li><li>ছবি A: {1} <b>Choose the link file</b> চাপুন। <b>☰ → Drive</b> থেকে <b>FacultyDay backup</b> খুলে <b>Link for a new phone.txt</b> বাছুন।</li><li>{2} <b>Connect</b> চাপুন।</li><li>ছবি B: তারিখ দেখে {1} <b>Restore it to this phone</b>, তারপর <b>Restore</b> চাপুন। সব ফিরে আসবে, আর এখন থেকে এই ফোন থেকেই রোজ backup হবে।</li></ol>
+<div class="warn">ছবি B-তে {2} <b>Keep this phone's data</b> উল্টো কাজ করে: এই ফোনে যা আছে তা দিয়ে <b>Drive-এর backup replace</b> করে। নতুন খালি ফোনে এটা চাপবেন না।</div>
+<h2>একই ফোনে</h2><p>ছবি C: {1} <b>Save now</b> তখনই backup পাঠায়, {2} <b>Restore</b> শেষ backup ফেরত আনে, {3} <b>Disconnect Drive</b> এটা বন্ধ করে। Drive-এ রাখা backup থেকে যায়।</p>
+<table><tr><th>লেখা এলে</th><th>কী করবেন</th></tr><tr><td>No connection to Google Drive</td><td>কিছু না। Internet এলে নিজেই চলে যাবে।</td></tr><tr><td>Google did not run the script</td><td>Deploy-এ Web app, Execute as Me, Who has access Anyone দিন।</td></tr><tr><td>Another phone now uses this backup</td><td>শেষে যে ফোন connect হয়েছে শুধু সেটাই save করতে পারে, তাই পুরোনো ফোন backup নষ্ট করতে পারে না। পুরোনোটা আবার চালাতে disconnect করে connect করুন।</td></tr><tr><td>Wrong key</td><td>Script আবার copy করুন, অথবা Drive-এর link ফাইলটা দিন।</td></tr></table>
+<p>Link ফাইল নেই? Drive-এ <b>FacultyDay backup</b> খুলে <b>FacultyDay-backup.json</b> download করে <b>Restore</b> দিন (<a href="#backup">পাতা {p:backup}</a>)। ছবি বাদে সব ফিরবে; ছবিগুলো <b>photos</b> folder-এ আছে।</p>
 </page>
 
 <page id="customise" title="নিজের মতো সাজানো">
@@ -238,6 +262,6 @@
 <h2>অ্যাপ নিজেই দেখিয়ে দেবে</h2><ol><li>উপরে হলুদ <b>?</b> বাটন চাপুন। কোথায় চাপতে হবে, এক এক করে দেখাবে।</li></ol></div><shot img="guide" cap="Settings-এর একদম উপরে"></div>
 <h2>এক নজরে: কোন কাজ কোথায়</h2>
 <div class="tiles" style="margin-bottom:2mm"><div><b>Today</b>Punch In / Out, আজকের ছুটি, note, balance, Next day, ID card</div><div><b>Days</b>Calendar, আগের দিন ঠিক করা, holiday, Leave Management, report</div><div><b>Classes</b>Routine upload, CR/ACR আর teacher-এর নম্বর, Calendar, routine PDF</div><div><b>Exam Duty</b>Invigilator list, নিজের duty, search, CI, swap</div><div><b>Remind</b>Meeting, class test, deadline-এর reminder</div><div><b>Settings</b>Update, profile, notification, widget, backup, theme, গাইড</div></div>
-<h2>Privacy</h2><p>অ্যাপে login নেই, কোনো server-এও data যায় না। সব data আপনার ফোনেই থাকে। Internet লাগে শুধু অ্যাপের আপডেট আর এই গাইড নামাতে।</p>
+<h2>Privacy</h2><p>Login নেই, অ্যাপের কোনো server নেই। Data থাকে আপনার ফোনে, আর নিজে connect করলে আপনার নিজের Google Drive-এ। Internet লাগে শুধু সেটায়, আপডেটে আর এই গাইডে।</p>
 <div class="mini">{qr}<div><b>Colleague-কে দিতে চাইলে এই QR দেখান</b><br><a href="{apk}">Download FacultyDay.apk</a><br>Developed by Shovon Mandal, Lecturer, Department of CSE,<br>Northern University of Business and Technology Khulna · <a href="https://shovon-mandal.github.io/">shovon-mandal.github.io</a></div></div>
 </page>

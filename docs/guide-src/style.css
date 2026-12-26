@@ -39,7 +39,7 @@ code { font: inherit; font-size: 9.4pt; background: #eef2f7; border-radius: 1mm;
 .tiles b { display: block; }
 .tiles small { color: #1d4ed8; font-size: 9pt; }
 .toc { display: grid; grid-template-columns: 1fr 1fr; gap: 1mm 9mm; }
-.toc a { display: flex; align-items: baseline; gap: 2mm; color: #1e293b; text-decoration: none; padding: .75mm 0; }
+.toc a { display: flex; align-items: baseline; gap: 2mm; color: #1e293b; text-decoration: none; padding: .35mm 0; }
 .toc a i { flex: 1; border-bottom: 1px dotted #94a3b8; }
 .toc a b { color: #1d4ed8; }
 .wid { background: #0f172a; color: #fff; border-radius: 3.5mm; padding: 3mm; font-size: 9pt; }

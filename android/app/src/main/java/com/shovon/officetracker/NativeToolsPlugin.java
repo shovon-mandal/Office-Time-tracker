@@ -230,7 +230,75 @@ public class NativeToolsPlugin extends Plugin {
         r.put("lastError", p.getString("lastError", ""));
         r.put("next", p.getLong("next", 0));
         r.put("enabled", p.getBoolean("enabled", true));
+        android.content.SharedPreferences d = DriveBackup.prefs(getContext());
+        JSObject g = new JSObject();
+        g.put("on", DriveBackup.connected(getContext()));
+        g.put("account", d.getString("account", ""));
+        g.put("last", d.getLong("last", 0));
+        g.put("lastError", d.getString("lastError", ""));
+        g.put("photos", d.getInt("photos", 0));
+        g.put("skipped", d.getInt("skipped", 0));
+        g.put("bytes", d.getLong("bytes", 0));
+        r.put("drive", g);
         call.resolve(r);
+    }
+
+    // ---------------- Google Drive backup (DriveBackup.java) ----------------
+    /** One request to the user's script; without url, to the connected one. */
+    @PluginMethod
+    public void driveCall(final PluginCall call) {
+        final android.content.SharedPreferences d = DriveBackup.prefs(getContext());
+        final String url = call.getString("url", d.getString("url", "")), key = call.getString("key", d.getString("key", ""));
+        final JSObject body = call.getObject("body", new JSObject());
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    call.resolve(JSObject.fromJSONObject(DriveBackup.call(url, key, body)));
+                } catch (Exception e) {
+                    call.reject(DriveBackup.message(e));
+                }
+            }
+        }).start();
+    }
+
+    @PluginMethod
+    public void driveConnect(PluginCall call) {
+        DriveBackup.prefs(getContext()).edit().clear().putString("url", call.getString("url", "")).putString("key", call.getString("key", ""))
+            .putString("phone", call.getString("phone", "")).putString("account", call.getString("account", "")).commit();
+        BackupScheduler.schedule(getContext());
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void driveDisconnect(PluginCall call) {
+        DriveBackup.disconnect(getContext());
+        BackupScheduler.schedule(getContext());
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void driveBackup(final PluginCall call) {
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    DriveBackup.run(getContext(), new DriveBackup.Progress() {
+                        @Override
+                        public void at(int done, int total) {
+                            JSObject o = new JSObject();
+                            o.put("done", done);
+                            o.put("total", total);
+                            notifyListeners("driveProgress", o);
+                        }
+                    });
+                    call.resolve();
+                } catch (Exception e) {
+                    if (e instanceof java.io.IOException) DriveBackup.enqueue(getContext()); // sent by itself when there is internet
+                    call.reject(DriveBackup.message(e));
+                }
+            }
+        }).start();
     }
 
     @PluginMethod

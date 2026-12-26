@@ -33,7 +33,8 @@ public class BackupReceiver extends BroadcastReceiver {
                 @Override
                 public void run() {
                     try {
-                        BackupScheduler.backupNow(c);
+                        DriveBackup.enqueue(c);
+                        if (BackupScheduler.prefs(c).getBoolean("enabled", true)) BackupScheduler.backupNow(c);
                     } catch (Exception e) {
                         BackupScheduler.prefs(c).edit().putString("lastError", String.valueOf(e.getMessage())).apply();
                     } finally {
