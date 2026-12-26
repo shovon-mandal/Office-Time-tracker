@@ -14,7 +14,7 @@ import { fileURLToPath, pathToFileURL } from 'url';
 const require = createRequire(import.meta.url), qrcode = require('qrcode-generator'), { chromium } = require('playwright');
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 
-const VER = '1.1.86'; // app version the guide describes: change it with every guide update
+const VER = '1.1.87'; // app version the guide describes: change it with every guide update
 const APK = 'https://github.com/shovon-mandal/Office-Time-tracker/releases/latest/download/FacultyDay.apk';
 const LANGS = {
   bn: { out: 'FacultyDay-User-Guide-Bangla.pdf', index: 'সূচিপত্র', dl: 'FacultyDay APK download', num: n => String(n).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d]) },
@@ -22,6 +22,7 @@ const LANGS = {
 };
 // part of the picture to show: [top, bottom], 0 – 1 of its height. Not listed = whole picture.
 const CROP = {
+  'first-guide': [.37, 1], 'first-guide-full': [.355, 1], 'help-guide': [.43, .8],
   'settings-update': [0, .655], 'settings-search': [0, .435], 'setup-1': [.392, 1], 'setup-2': [.392, 1], 'setup-3': [.392, 1], permissions: [.324, 1], ring: [.203, .868], balance: [.504, .906],
   undo: [.662, 1], 'punch-again': [.662, 1], forgot: [.662, 1], 'edit-day': [.238, 1], 'holiday-today': [.242, .52], 'leave-today': [.06, .795], 'leave-mgmt': [.077, 1],
   'leave-form': [.077, 1], 'leave-preview': [.166, 1], holidays: [.077, 1], 'next-day': [0, .832], 'download-data': [.309, 1], 'routine-empty': [0, .906], routine: [0, .906],

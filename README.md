@@ -5,7 +5,7 @@ _Formerly "Office Time Tracker"._
 **Download (always the latest APK):** https://github.com/shovon-mandal/Office-Time-tracker/releases/latest/download/FacultyDay.apk
 
 **User guide (PDF, with pictures):** [বাংলা](docs/FacultyDay-User-Guide-Bangla.pdf) · [English](docs/FacultyDay-User-Guide-English.pdf)
-— also inside the app: Settings → User guide.
+— also inside the app: Settings → User guide, or ? (Help) → Full guide (PDF). A new install shows a short guide first.
 
 Punch in / punch out office time tracker + class routine assistant for NUBTK teachers.
 No login, no server — **all data stays on the phone**.
