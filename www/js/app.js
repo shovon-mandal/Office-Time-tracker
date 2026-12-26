@@ -1593,7 +1593,7 @@ const SET_WORDS = {
   'schedule-target': 'office time start end hours weekday routine অফিস সময় শুরু শেষ', 'leave-per-year': 'casual medical sick vacation quota ছুটি বছর', 'leave-form': 'application docx word template ছুটি আবেদন ফর্ম',
   'holiday-list': 'vacation off day calendar festival ছুটি বন্ধ', 'notifications': 'alert alarm reminder sound summary minutes contact group নোটিফিকেশন এলার্ম রিমাইন্ডার',
   'widget-shortcuts': 'home screen icon timer punch উইজেট টাইমার', 'notification-bar-now-next': 'timer status bar নোটিফিকেশন বার', 'permissions': 'allow alarm battery autostart পারমিশন অনুমতি ব্যাটারি',
-  'backup-restore': 'save data google drive cloud whatsapp export import reset delete new phone recover ব্যাকআপ ডাটা মুছে ফেরত', 'text-size': 'font big small large zoom letter লেখা বড় ছোট',
+  'backup-restore': 'save data google drive login gmail account cloud whatsapp export import reset delete new phone recover ব্যাকআপ ডাটা মুছে ফেরত', 'text-size': 'font big small large zoom letter লেখা বড় ছোট',
   'animations': 'motion effect speed swipe opening style slide এনিমেশন', 'tutorial': 'help tour question how to use শেখা সাহায্য', 'features': 'classes exam duty tab invigilation hide show ক্লাস পরীক্ষা ডিউটি',
   'manual-changes': 'edited added tag label', 'share-this-app': 'send link colleague invite friend শেয়ার লিংক', 'app': 'offline privacy about data'
 };
@@ -3315,7 +3315,7 @@ function showBackupInfo(r) {
 async function autoBackup() { return configureBackup(); }
 
 // ---- Google Drive backup: the user's own script at script.google.com writes into their own Drive (sending: DriveBackup.java) ----
-const DRIVE_DIR = 'FacultyDay backup', DRIVE_LINK = 'Link for a new phone.txt';
+const DRIVE_LOGIN_DIR = 'FacultyDay', DRIVE_DIR = 'FacultyDay backup', DRIVE_LINK = 'Link for a new phone.txt';
 const driveScript = key => `// FacultyDay backup: keeps your FacultyDay data in the Google Drive folder "${DRIVE_DIR}".
 // Do not share this script or its link: anyone who has them can read your backup.
 const KEY = "${key}";
@@ -3388,9 +3388,9 @@ function driveInfoHTML() {
   if (!d.on) return `<div class="muted small" style="margin-bottom:8px">Saves to your own Google Drive every day at the backup time, even if the app is closed. The same file is replaced each time, and it never takes more than 500 MB. Off until you connect it.</div>
     <button class="btn primary block" data-act="driveConnect">☁️ Connect Google Drive</button>`;
   return `<div class="banner ${d.lastError ? '' : 'okb'}" style="margin-bottom:8px">☁️ ${d.last ? `Saved in Drive: <b>${whenTxt(d.last)}</b> · ${d.bytes < 1048576 ? Math.ceil(d.bytes / 1024) + ' KB' : (d.bytes / 1048576).toFixed(1) + ' MB'}` : 'Connected, <b>nothing saved yet</b>'}${d.account ? `<br><span class="small">${esc(d.account)}</span>` : ''}
-      ${d.lastError ? `<br><span style="color:var(--bad)">Last try failed: ${esc(d.lastError)}</span>` : ''}${d.skipped ? `<br><span style="color:var(--bad)">${d.skipped} oldest photos left out (500 MB limit)</span>` : ''}</div>
+      ${d.lastError ? `<br><span style="color:var(--bad)">Last try failed: ${esc(d.lastError)}</span>` : ''}${d.google && /^Log in/.test(d.lastError || '') ? '<br><button class="btn sm primary" data-act="driveLoginAgain" style="margin-top:6px">Log in again</button>' : ''}${d.skipped ? `<br><span style="color:var(--bad)">${d.skipped} oldest photos left out (500 MB limit)</span>` : ''}</div>
     <div class="grid2"><button class="btn primary" data-act="driveNow">☁️ Save now</button><button class="btn" data-act="driveRestore">⇧ Restore</button></div>
-    <button class="btn sm" data-act="driveOff" style="margin-top:8px">Disconnect Drive</button>`;
+    <div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap">${d.google ? '' : '<button class="btn sm" data-act="driveConnect">Change to Google login</button>'}<button class="btn sm" data-act="driveOff">Disconnect Drive</button></div>`;
 }
 const refreshDrive = async () => showBackupInfo(await safe(() => NT.backupInfo()));
 function driveKey() { // the key in the script that was copied; kept until the link is pasted, also if the app is closed in between
@@ -3398,7 +3398,7 @@ function driveKey() { // the key in the script that was copied; kept until the l
   if (!k) { k = [...crypto.getRandomValues(new Uint8Array(24))].map(b => b.toString(16).padStart(2, '0')).join(''); localStorage.setItem('fd_drive_key', k); }
   return k;
 }
-function driveConnect(newPhone, onCancel) {
+function driveScriptConnect(newPhone, onCancel) {
   if (!isNative || !NT) return toast('Works only in the Android app');
   openModal(`<h2>☁️ ${newPhone ? 'Restore from Google Drive' : 'Connect Google Drive'}</h2>
     ${newPhone ? `<p class="muted small">For a phone that gets its data from a Drive backup made by FacultyDay before.</p>
@@ -3420,7 +3420,7 @@ function driveConnect(newPhone, onCancel) {
     const l = f.size < 10000 && driveLink(await f.text());
     if (l && l.key) { $('#drUrl').value = `${l.url}?k=${l.key}`; $('#drMsg').textContent = ''; } else $('#drMsg').textContent = `That is not the link file. Choose "${DRIVE_LINK}".`;
   };
-  if ($('#drOld')) $('#drOld').onclick = e => { e.preventDefault(); driveConnect(true); };
+  if ($('#drOld')) $('#drOld').onclick = e => { e.preventDefault(); driveScriptConnect(true); };
   if ($('#drSend')) $('#drSend').onclick = () => shareFile('FacultyDay-drive-script.txt', driveScript(driveKey()), 'text/plain');
   if ($('#drCopy')) $('#drCopy').onclick = async () => toast(await copyText(driveScript(driveKey())) ? 'Script copied' : 'Could not copy. Use Send script.');
   $('#drGo').onclick = async () => {
@@ -3438,6 +3438,34 @@ function driveConnect(newPhone, onCancel) {
     } catch (e) { if (msg.isConnected) { msg.textContent = driveErr(e); go.disabled = false; go.textContent = 'Connect'; } else toast(driveErr(e), 4000); }
   };
 }
+// The usual way: log in with Google and choose the account. The script stays for those who use it already.
+function driveConnect(newPhone, onCancel) {
+  if (!isNative || !NT) return toast('Works only in the Android app');
+  openModal(`<h2>☁️ ${newPhone ? 'Restore from Google Drive' : 'Connect Google Drive'}</h2>
+    <p class="muted">Log in with Google and choose the account ${newPhone ? 'that has your backup' : 'where the backup should be'}.</p>
+    <p class="muted small">🔒 FacultyDay can see only the files it makes itself, in the folder <b>${DRIVE_LOGIN_DIR}</b>. It cannot see anything else in your Drive.</p>
+    <div class="small" id="drMsg" style="margin:8px 0;color:var(--bad)"></div>
+    <button class="btn primary block" id="drLogin">Continue with Google</button>
+    <button class="btn block" id="drX" style="margin-top:8px">Cancel</button>
+    <p class="muted small" style="margin-bottom:0"><a href="#" id="drScript">${newPhone ? 'My backup was made with a script' : 'Use my own script instead'}</a></p>`);
+  $('#drX').onclick = () => { closeModal(); if (onCancel) onCancel(); };
+  $('#drScript').onclick = e => { e.preventDefault(); driveScriptConnect(newPhone, onCancel); };
+  $('#drLogin').onclick = async () => {
+    const msg = $('#drMsg'), go = $('#drLogin'); go.disabled = true; go.textContent = 'Please wait…'; msg.textContent = '';
+    try {
+      const { account } = await NT.driveLogin({}), c = { url: 'google:' + account, key: '' };
+      const h = await NT.driveCall({ ...c, body: { action: 'hello' } });
+      if (!msg.isConnected) return;
+      if (h.at) return driveFound(c, h);
+      if (newPhone) throw new Error(`No FacultyDay backup in ${account}. Choose another account, or tap the last line if it was made with a script.`);
+      await driveUse(c, h);
+    } catch (e) { if (msg.isConnected) { msg.textContent = driveErr(e); go.disabled = false; go.textContent = 'Continue with Google'; } else toast(driveErr(e), 4000); }
+  };
+}
+async function driveLoginAgain() {
+  try { await NT.driveLogin({ account: backupInfoCache.drive.account }); } catch (e) { return toast(driveErr(e), 4000); }
+  return driveNow();
+}
 // The Drive already holds a backup: never replace it without asking
 function driveFound(c, h) {
   openModal(`<h2>☁️ This Drive already has a backup</h2><p class="muted">Saved <b>${whenTxt(h.at)}</b>${h.account ? ` in ${esc(h.account)}` : ''}.</p>
@@ -3452,9 +3480,14 @@ async function driveUse(c, h) {
   const phone = uid() + uid();
   try { await NT.driveCall({ ...c, body: { action: 'link', phone, text: `FacultyDay: to get your data on a new phone, choose this file in FacultyDay (My backup is in Google Drive), or copy the whole link below and paste it there.\nDo not share it: anyone who has it can read your backup.\n\n${c.url}?k=${c.key}\n` } }); }
   catch (e) { closeModal(); return toast('Not connected: ' + driveErr(e), 5000); }
+  const old = (backupInfoCache && backupInfoCache.drive) || {};
   await NT.driveConnect({ ...c, phone, account: h.account || '' });
-  localStorage.removeItem('fd_drive_key');
-  return driveNow();
+  if (await driveNow()) {
+    localStorage.removeItem('fd_drive_key');
+    if (old.on && !old.google && c.url.startsWith('google:')) openModal(`<h2>✓ Now with Google login</h2><p class="muted">Your backup is in the Drive folder <b>${DRIVE_LOGIN_DIR}</b>. The old folder <b>${DRIVE_DIR}</b> is no longer used; you can delete it in Google Drive.</p><button class="btn primary block" id="dsOk">OK</button>`), $('#dsOk').onclick = closeModal;
+  } else if (old.on) { // the first backup did not work: the connection from before goes on
+    await safe(() => NT.driveRevert()); await refreshDrive(); toast('Not changed. Your Drive backup goes on as before.', 5000);
+  }
 }
 function driveWait(title) {
   openModal(`<h2>☁️ ${title}</h2><p class="muted" id="dwTxt">Please wait…</p>`);
@@ -3463,11 +3496,13 @@ function driveWait(title) {
 }
 async function driveNow() {
   const w = driveWait('Saving to Google Drive');
+  let ok = false;
   const lis = await safe(() => NT.addListener('driveProgress', p => w.say(p.total && p.done < p.total ? `Photo ${p.done + 1} of ${p.total}` : 'Saving the data…')));
-  try { await mirrorToFile(); await NT.driveBackup(); toast('Saved in Google Drive ✓', 3000); }
+  try { await mirrorToFile(); await NT.driveBackup(); ok = true; toast('Saved in Google Drive ✓', 3000); }
   catch (e) { toast('Not saved in Drive: ' + driveErr(e), 5000); }
   if (lis && lis.remove) lis.remove();
   w.end(); await refreshDrive();
+  return ok;
 }
 // c: a Drive that is not connected yet; without it, the connected one
 async function driveRestore(c) {
@@ -3770,6 +3805,9 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 92, ver: '1.1.88', date: '27 Dec 2026', items: [
+    '☁️ Google Drive backup is now easy to connect: tap Connect Google Drive, log in with Google and choose the account. No computer and no script. FacultyDay can see only its own files in your Drive.',
+    '🔁 Connected with the script already? It keeps working. To change, tap "Change to Google login" in Settings → Backup & restore.'] },
   { id: 91, ver: '1.1.87', date: '27 Dec 2026', items: [
     '📖 The full guide (PDF) is now one tap away in Help: tap ? on any tab, then Full guide (PDF). It is still at the top of Settings too.',
     '👋 New users see a short guide in Bangla or English the first time they open the app.'] },
@@ -4106,7 +4144,7 @@ const HELP = {
   schedule: ['Schedule & target', '<b>My target</b> = your office start → end for that weekday (e.g. Sat 4h, Thu 8h). Today\'s timer and Left/Extra use it.<br><b>Office average</b> = weekly office hours ÷ working days (36h ÷ 6 = 6h). Balance for the week, 10 days and month uses this average. If your day\'s target is not enough to keep the average, Today warns you (can be turned off).'],
   notifications: ['Notifications', 'Class reminders before each class, punch-in reminder at office time and an alert when today\'s target is complete. Tap <b>Permissions</b> to allow exact alarms and battery Unrestricted so reminders arrive on time.'],
   classNotif: ['Class reminders', 'Notification before each class showing Room → Section → Time → Course. Set the minutes (default 5 and 2). Skipped on leave and holidays.'],
-  backup: ['Backup & restore', '<b>Backup now</b> saves all your data to a file — keep it in Drive/WhatsApp. After reinstalling, <b>Restore</b> that file to get everything back.<br><br><b>Daily auto-backup</b> runs every day at the set time (default 11:00 PM), even when the app is closed, and updates one file: <b>Documents/FacultyDay/FacultyDay-backup.json</b>. It is the same file every day (always the newest data). To restore, pick that file in Restore.<br><br><b>Google Drive auto-backup</b> (optional) sends the same data to your own Google Drive at that time, through a small script you add once. It keeps one file, replaced each time, plus your photos, never more than 500 MB. If there is no internet it waits until there is.'],
+  backup: ['Backup & restore', '<b>Backup now</b> saves all your data to a file — keep it in Drive/WhatsApp. After reinstalling, <b>Restore</b> that file to get everything back.<br><br><b>Daily auto-backup</b> runs every day at the set time (default 11:00 PM), even when the app is closed, and updates one file: <b>Documents/FacultyDay/FacultyDay-backup.json</b>. It is the same file every day (always the newest data). To restore, pick that file in Restore.<br><br><b>Google Drive auto-backup</b> (optional) sends the same data to your own Google Drive at that time. Log in with Google once and choose the account; FacultyDay sees only its own files there. It keeps one file, replaced each time, plus your photos, never more than 500 MB. If there is no internet it waits until there is.'],
   worklog: ['Import from another app', 'Bring in data from any other time-tracking app: its database (.db, e.g. worklog.db), CSV, Excel (.xlsx) or JSON export.<br><br>Columns (start, end, date, hours, note) are detected automatically and you can change them. Leave / holiday / weekend notes become day statuses. Choose the date range — days that already exist are updated.'],
   app: ['App', 'Shows the version. When a new version is released, the app tells you on opening — tap Download and install it over the old one; data is kept.'],
 };
@@ -4312,6 +4350,7 @@ document.addEventListener('click', async e => {
     case 'backup': return backupNow();
     case 'restore': return restore();
     case 'driveConnect': return driveConnect();
+    case 'driveLoginAgain': return driveLoginAgain();
     case 'driveNow': return driveNow();
     case 'driveRestore': return driveRestore();
     case 'driveOff': return driveOff();
