@@ -1243,6 +1243,22 @@ const BIG_CHECK = `<details class="bigcheck slim"><summary>⚠️ <b>Always matc
 const CLASS_CHECK = () => `<details class="bigcheck slim"><summary>⚠️ <b>Always match with the officially shared class routine.</b> <span class="chev">Why? ▾</span></summary><span>This app reads the PDF automatically — mistakes are possible. The official routine is final. If you find any mismatch, you can easily fix it with <b>✏️ Edit manually</b> below.</span></details>`;
 const UPLOAD_NOTE = 'Please upload the latest officially shared file.';
 const editMode = { classes: false, duty: false };
+// two buttons at the very top of Classes and Exam duty: jump to the teacher list / CR-ACR list (both are cards in Classes)
+const listJumpBar = () => {
+  const cl = st().classesOn !== false, b = (k, t) => `<button class="btn" data-act="goList" data-k="${k}">${t}</button>`;
+  const btns = [cl || S.invig ? b('fac', '👩‍🏫 Teacher list') : '', cl ? b('cr', '👥 CR / ACR list') : ''].filter(Boolean);
+  return btns.length ? `<div class="listjump">${btns.join('')}</div>` : '';
+};
+function goList(kind) {
+  if (st().classesOn === false) { dutyView = 'teachers'; dutyQuery = ''; return renderDuty(); } // Classes tab is off: the list inside Exam duty
+  if (tab !== 'classes') go('classes');
+  setTimeout(() => { // after the cards are folded / unfolded
+    const c = $(kind === 'cr' ? '#crCard' : '#facCard'); if (!c) return;
+    if (c.classList.contains('closed')) { c.classList.remove('closed'); (st().cz || (st().cz = {}))[c.dataset.cz] = true; save(); }
+    let y = 0; for (let e = c; e; e = e.offsetParent) y += e.offsetTop; // not getBoundingClientRect: the card may still be sliding in
+    window.scrollTo({ top: y - $('.topbar').offsetHeight - 6, behavior: st().animations === false ? 'auto' : 'smooth' });
+  }, 0);
+}
 let facQuery = '', crAll = false; const selMode = { cr: false, fac: false }; const selected = { cr: new Set(), fac: new Set() };
 function renderClasses() {
   if (S.routine) ensureIds();
@@ -1258,7 +1274,7 @@ function renderClasses() {
   const visCR = crSecs.flatMap(ks => { const [p, s] = ks.split('|'); return crs.filter(c => c.program === p && c.section === s).sort((a, b) => a.role.length - b.role.length); });
   visible.cr = visCR.map(c => c.id);
   const fac = ((R && R.faculty) || []).filter(f => !facQuery || `${f.name} ${f.initial} ${f.designation} ${f.subject}`.toLowerCase().includes(facQuery.toLowerCase()));
-  view.innerHTML = `${S.classes.length || (R && R.classes && R.classes.length) ? CLASS_CHECK() : ''}
+  view.innerHTML = `${listJumpBar()}${S.classes.length || (R && R.classes && R.classes.length) ? CLASS_CHECK() : ''}
   ${(R && R.classes && R.classes.length) && st().invigOn && !(S.invig && S.invig.duties && S.invig.duties.length) ? `<div class="card" style="display:flex;gap:10px;align-items:center"><div class="grow"><b>📝 Exam duty</b><div class="muted small">Upload the officially shared invigilator list (PDF or Excel) to get your exam duties.</div></div><button class="btn sm primary" data-act="dutyUpload">Upload</button></div>` : ''}
   <div class="card">
     <div class="grid2">
@@ -1278,14 +1294,14 @@ function renderClasses() {
     ${editMode.classes ? '<button class="btn sm primary" data-act="addClass" style="margin-bottom:8px">＋ Add class</button>' : ''}
     ${byDay.length ? byDay.map(x => `<div class="daytitle">${DOWL[x.d]}</div>${x.list.map(c => classCard(c, { edit: editMode.classes, dow: x.d })).join('')}`).join('') + SRC_NOTE : needRoutine('classes')}
   </div>
-  <div class="card"><h3><span>CR / ACR ${ib('crs')}</span><span class="sub">${updTxt('crs')}</span></h3>
+  <div class="card" id="crCard"><h3><span>CR / ACR ${ib('crs')}</span><span class="sub">${updTxt('crs')}</span></h3>
     <div class="chips" style="margin-bottom:6px"><button class="chip sm ${!crAll ? 'on' : ''}" data-act="crMode" data-v="0">My sections</button><button class="chip sm ${crAll ? 'on' : ''}" data-act="crMode" data-v="1">All sections (${crs.length})</button></div>
     ${bulkBar('cr', visCR.length)}
     ${visCR.map(c => personRow(`${c.role} · ${c.program} ${c.section}`, c.name || c.role, c.phone, 'cr', c.id)).join('') || (crs.length ? '<div class="empty">No CR/ACR for your sections</div>' : needRoutine('crs'))}
     ${crs.length ? SRC_NOTE : ''}
     <div class="grid2" style="margin-top:8px"><button class="btn sm" data-act="addPerson" data-kind="cr">＋ Add CR/ACR</button>${crs.length ? '<button class="btn sm" data-act="uploadPdf" data-part="crs">📄 Upload CR/ACR list</button>' : ''}</div>
   </div>
-  <div class="card">
+  <div class="card" id="facCard">
     <h3><span>Teachers (${(R && R.faculty || []).length}) ${ib('teachers')}</span><span class="sub">${updTxt('faculty')}</span></h3>
     ${R && R.faculty && R.faculty.length ? `<input id="facQ" placeholder="Search name / initial" value="${esc(facQuery)}">
     ${bulkBar('fac', fac.length)}
@@ -2749,7 +2765,7 @@ function dutyForm(id) {
 async function renderDuty() {
   header('Exam duty', S.invig ? `${S.invig.file || ''}` : 'Upload the invigilator list');
   if (!S.invig) {
-    view.innerHTML = `${BIG_CHECK}<div class="card"><div class="needbox"><div class="needghost">${[1, 2, 3].map(i => `<div class="cls" style="margin-bottom:6px"><div class="room"><b>30${i}</b><span>Room</span></div><div class="info"><div class="l1">Tue, 0${i} Dec · 10:30 AM</div><div class="l2">Invigilator</div></div></div>`).join('')}</div>
+    view.innerHTML = `${listJumpBar()}${BIG_CHECK}<div class="card"><div class="needbox"><div class="needghost">${[1, 2, 3].map(i => `<div class="cls" style="margin-bottom:6px"><div class="room"><b>30${i}</b><span>Room</span></div><div class="info"><div class="l1">Tue, 0${i} Dec · 10:30 AM</div><div class="l2">Invigilator</div></div></div>`).join('')}</div>
       <div class="needover"><div style="font-size:26px">📝</div><b>To see your exam duties, please upload the invigilator list</b><span class="small muted">${UPLOAD_NOTE} Excel or PDF. Works offline.</span>
       <button class="btn sm primary" data-act="dutyUpload">📄 Upload invigilator list</button>
       <span class="small muted">No list? You can add your duties yourself.</span><button class="btn sm" data-act="addDutyManual">✏️ Add duty manually</button></div></div></div>`;
@@ -2802,7 +2818,7 @@ async function renderDuty() {
       + G.items.map(d => `<div class="li"><div class="avatar" style="background:var(--ci);color:var(--ci-on)">${esc(d.fac)}</div><div class="grow" ${profAttr(d.fac)}><b>⭐ CI · ${esc(facInfo(d.fac).name || d.fac)}${d.fac === st().initial ? ' <span class="cimini">You</span>' : ''}</b><span>${facInfo(d.fac).name ? esc(d.fac) + ' · ' : ''}Room ${esc(d.room)}</span></div>${facInfo(d.fac).phone ? `<button class="call cr" data-act="dial" data-num="${esc(facInfo(d.fac).phone)}">📞</button>` : ''}</div>`).join('')).join('') || '<div class="empty">No chief invigilator on this day</div>');
   }
   const nf = Object.keys(S.invig.faculty || {}).length;
-  view.innerHTML = `${BIG_CHECK}
+  view.innerHTML = `${listJumpBar()}${BIG_CHECK}
   <div class="card">
     <div class="row wrap" style="gap:6px;margin-bottom:8px"><button class="btn sm ${editMode.duty ? 'primary' : ''}" data-act="toggleEdit" data-k="duty">${editMode.duty ? '✓ Done editing' : '✏️ Edit manually'}</button><button class="btn sm" data-act="needHelp">📞 Need help</button>${editMode.duty ? '<button class="btn sm" data-act="addDuty">＋ Add duty</button>' : ''}</div>
     ${editMode.duty ? '<div class="banner" style="margin:0 0 8px;background:var(--primary-soft);color:var(--primary)">✏️ Edit mode: tap ✎ on any duty to change or delete it.</div>' : ''}
@@ -3553,6 +3569,8 @@ async function permissionsScreen(first) {
 const CHANGELOG = [
   { id: 88, ver: '1.1.84', date: '26 Dec 2026', items: [
     '🔍 Settings: new search box, right under User guide. Type a word such as backup, leave or reminder, then tap a result to go straight to that setting. Bangla words work too.'] },
+  { id: 86, ver: '1.1.82', date: '26 Dec 2026', items: [
+    '👩‍🏫 Classes and Exam Duty: two new buttons at the very top, Teacher list and CR / ACR list. Tap one to go straight to that list.'] },
   { id: 85, ver: '1.1.81', date: '26 Dec 2026', items: [
     '👤 Tap the name of the CI or any teacher (Exam duty, Today, Classes → Teachers) to open their profile from the teacher list, and call them from there.',
     '⭐ Exam duty: the CI line now also shows the room where the CI has duty.',
@@ -4040,6 +4058,7 @@ document.addEventListener('click', async e => {
     case 'calRemove': return calRemove();
     case 'dial': return dial(el.dataset.num);
     case 'teacher': return teacherProfile(el.dataset.i, el.dataset.id);
+    case 'goList': return goList(el.dataset.k);
     case 'examContacts': return examContactsModal();
     case 'idCard': return idCardShow();
     case 'idCardEdit': return idCardModal();
@@ -4218,6 +4237,7 @@ const TOURS = [
     { sel: () => $('.stat'), text: 'Hours in office, hours needed and your balance (+ ahead / − behind) for that range.' },
     { sel: '[data-act=exportCsv]', text: 'Export the report as a <b>CSV</b> file (opens in Excel).' }] },
   { id: 'classes', icon: '📚', title: 'Classes', steps: [
+    { sel: '.listjump', text: 'Go straight to the <b>Teacher list</b> or the <b>CR / ACR list</b>. The same two buttons are in Exam Duty.' },
     { sel: '[data-act=uploadPdf]', text: 'Upload the <b>official routine PDF</b>. Your classes come automatically and you get alerts 5 & 2 min before each class.' },
     { sel: '[data-act=toggleEdit][data-k=classes]', text: 'Found a mistake or no PDF? Tap <b>Edit manually</b> to add, change or delete classes, teachers and CR/ACR.' },
     { sel: '[data-act=calAdd]', text: 'Add all your classes to the phone <b>Calendar</b>.' },
