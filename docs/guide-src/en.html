@@ -4,7 +4,7 @@
 <div class="side" style="--w:66mm"><div>
 <p><b>FacultyDay</b> is an Android app made for the teachers of NUBTK. Tap one button when you reach the office and it starts counting your time. Hours done, hours left and the room of your next class are all on one page.</p>
 <ul><li>Punch In / Out and your monthly hours</li><li>Your classes from the routine PDF, with reminders</li><li>Your exam duties from the invigilator list</li><li>CL / ML balance and a ready-made leave form</li><li>ID card, widget and backup</li></ul>
-<p>No login. It works offline, and all your data stays on your phone.</p>
+<p>No login. It works offline, and your data stays on your phone, or in your own Google Drive if you connect it.</p>
 </div><shot img="today" cap=""></div>
 <div class="get">{qr}<div><h2>Get the app</h2>
 <p>Scan the QR code with your phone camera, or tap the button below. This link always downloads the newest version.</p>
@@ -22,7 +22,7 @@
 <div class="toc">
 <toc title="Getting started" ids="install,setup,permissions"><toc title="Every day" ids="punch,ring,fix,leave-today">
 <toc title="Leave and reports" ids="leaves,leave-form,holidays,report"><toc title="Classes and exams" ids="routine,people,duty,teacher,swap">
-<toc title="Phone and data" ids="notifications,widget,id-card,backup"><toc title="More" ids="customise,help">
+<toc title="Phone and data" ids="notifications,widget,id-card,backup,drive,drive-restore"><toc title="More" ids="customise,help">
 </div>
 <h2>How to read this guide</h2>
 <p>Tap any line in the index to go to that page. Tap <b>☰ Index</b> at the top of a page, or <b>← Index</b> at the bottom, to come back here.</p>
@@ -53,7 +53,7 @@
 <ol><li>{1} Enter your office hours per week (default 36).</li><li>{2} Tap your weekend day. 36 hours with a 1-day weekend means 6 hours a day.</li><li>{3} Tap <b>Next</b>.</li></ol>
 <h2>Step 3: Leave and office time</h2>
 <ol><li>{1} Enter how many days of <b>Casual Leave (CL)</b> and <b>Medical Leave (ML)</b> you get in a year.</li><li>{2} Enter the date your leave year starts.</li><li>{3} Enter when you usually come and go. This is used only for reminders.</li><li>{4} Tap <b>Start</b>.</li></ol>
-<div class="tip">If you have a backup from your old phone, tap <b>I have a backup file</b> in step 1. Then you do not need to type anything.</div>
+<div class="tip">If you have a backup from your old phone, tap <b>I have a backup file</b> or <b>My backup is in Google Drive</b> in step 1. Then you do not need to type anything.</div>
 </page>
 
 <page id="permissions" title="Permissions and 3 first jobs">
@@ -215,13 +215,37 @@
 <p>If there is no ID card button on Today, first enter your name or Employee ID in <b>Settings → Profile</b>.</p></div><shot img="id-edit" cap="<b>D.</b> Change or delete"></div>
 </page>
 
-<page id="backup" title="Backup and moving to a new phone">
-<div class="side" style="--w:72mm"><div><h2>Make a backup</h2><p class="where">Where: Settings → Backup &amp; restore</p><ol><li>Open <b>Settings → Backup &amp; restore</b>.</li><li>Tap {1} <b>Backup now</b>.</li><li>When the share page opens, save it to your own <b>Google Drive</b> or your own WhatsApp.</li></ol>
-<h2>Get everything back on a new phone</h2><ol><li>Install FacultyDay on the new phone.</li><li>Download the backup file (<b>FacultyDay-backup.json</b>) to the new phone.</li><li>Tap <b>I have a backup file</b> on the first page, or {2} <b>Restore</b> in Settings.</li><li>Choose the file and tap <b>Restore</b>. Punches, leave, classes and pictures all come back.</li></ol>
-<div class="warn">Restore <b>deletes</b> the data now on that phone and puts the backup in its place.</div>
-<h2>Automatic daily backup</h2><ol><li>Keep <b>Daily auto-backup</b> on. You can change the time {3} (default 11 PM).</li><li>The file is <b>Documents/FacultyDay/<wbr>FacultyDay-backup.json</b>.</li></ol></div><shot img="backup" cap="Backup &amp; restore"></div>
-<div class="warn">The auto-backup <b>stays on the phone.</b> If the phone is lost or broken, it is gone too. So use <b>Backup now</b> and save to Drive at least once a month.</div>
+<page id="backup" title="Backup by hand, and restore">
+<div class="side" style="--w:62mm"><div><h2>Save a backup in Google Drive yourself</h2><p class="where">Where: Settings → Backup &amp; restore</p><ol><li>Tap {1} <b>Backup now</b>.</li><li>When the share page opens, choose <b>Drive</b>. Pick your Google account and a folder, then <b>Save</b>. (Or send it to your own WhatsApp.)</li><li>Open Drive and check that <b>FacultyDay-backup.json</b> is there with today's date.</li></ol>
+<p>Every save by hand adds one more file with the same name. Keep the newest two and delete the older ones, then empty the Drive bin, so the space does not fill up.</p>
+<h2>Get it back from that file</h2><ol><li>Install FacultyDay on the new phone.</li><li>Tap <b>I have a backup file</b> on the first page, or {2} <b>Restore</b> in Settings.</li><li>In the list that opens tap <b>☰ → Drive</b> and choose the newest <b>FacultyDay-backup.json</b>. Or download it from Drive first and choose it from <b>Downloads</b>.</li><li>Tap <b>Restore</b>. Punches, leave, classes and pictures all come back.</li></ol>
+<div class="warn">Restore <b>deletes</b> the data now on that phone and puts the backup in its place.</div></div><shot img="backup" cap="Backup &amp; restore"></div>
+<h2>Automatic daily backup on the phone</h2><p>Keep <b>Daily auto-backup</b> on. You can change the time {3} (default 11 PM). The file is <b>Documents/FacultyDay/FacultyDay-backup.json</b>, replaced every day. It <b>stays on the phone</b>, so it is gone if the phone is lost. For a copy outside the phone every day, connect Google Drive {4}: <a href="#drive">page {p:drive}</a>.</p>
 <h2>Bring old data from another app</h2><ol><li>Tap <b>Import from another app</b>.</li><li>Choose a <b>.db, CSV, Excel</b> or <b>JSON</b> file from an app such as Work Log.</li><li>Match the columns, choose the dates and import.</li></ol>
+</page>
+
+<page id="drive" title="Automatic backup to Google Drive">
+<p>Connect once, and every day at the backup time your data goes to <b>your own</b> Google Drive, even if the app is closed. No one else gets it, not even the maker of the app. It is off until you connect it.</p>
+<div class="side" style="--w:62mm"><div><h2>Connect (once, about 5 minutes)</h2><p class="where">Where: Settings → Backup &amp; restore → Connect Google Drive</p><ol>
+<li>Tap {1} <b>Send script</b> and email it to yourself. It holds a secret key, so do not give it to anyone.</li>
+<li>On a computer, sign in to the Google account where the backup should be (an ordinary Gmail; a university account may block this). Open <b>script.google.com</b> and click <b>New project</b>.</li>
+<li>Delete what is there, paste the whole script and press <b>Ctrl+S</b>.</li>
+<li>Click <b>Deploy → New deployment</b>, then ⚙ → <b>Web app</b>. Set Execute as: <b>Me</b> and Who has access: <b>Anyone</b>. Click <b>Deploy</b>.</li>
+<li>Click <b>Authorize access</b> and choose your account. If a warning comes: <b>Advanced → Go to … (unsafe) → Allow</b>. It is your own script, so this is fine.</li>
+<li>Copy the <b>Web app URL</b> (it ends in /exec), send it to your phone and paste it in {2}.</li>
+<li>Tap {3} <b>Connect</b>. The first backup is saved at once.</li></ol></div><shot img="drive-connect" cap="Connect Google Drive"></div>
+<h2>What is in your Drive</h2><table><tr><th>In the folder “FacultyDay backup”</th><th>What it is</th></tr><tr><td>FacultyDay-backup.json</td><td>All your data. The <b>same file is replaced</b> every day, so files do not pile up.</td></tr><tr><td>photos</td><td>ID card and leave form pictures. Each one is sent only once.</td></tr><tr><td>Link for a new phone.txt</td><td>Needed to restore on a new phone. Do not delete or share it.</td></tr></table>
+<div class="tip">The backup never takes more than <b>1 GB</b>; most people need only a few MB. If photos ever reach the limit, the oldest are left out and the app tells you.</div>
+</page>
+
+<page id="drive-restore" title="Restore from Google Drive">
+<h2>On a new phone</h2>
+<div class="row" style="--w:46mm"><shot img="drive-link" cap="<b>A.</b> Choose the link file"><shot img="drive-found" cap="<b>B.</b> Restore"><shot img="drive-on" cap="<b>C.</b> Connected"></div>
+<ol><li>Add the same Google account to the phone and install FacultyDay.</li><li>On the first page tap <b>My backup is in Google Drive</b>. (Already past it? Settings → Connect Google Drive → <b>Use its link instead</b>.)</li><li>Picture A: tap {1} <b>Choose the link file</b>. Tap <b>☰ → Drive</b>, open <b>FacultyDay backup</b> and choose <b>Link for a new phone.txt</b>.</li><li>Tap {2} <b>Connect</b>.</li><li>Picture B: check the date, tap {1} <b>Restore it to this phone</b>, then <b>Restore</b>. Everything comes back, and the daily backup goes on from this phone.</li></ol>
+<div class="warn">In picture B, {2} <b>Keep this phone's data</b> does the opposite: it <b>replaces the backup in Drive</b> with what is on this phone. Do not choose it on a new, empty phone.</div>
+<h2>On the same phone</h2><p>Picture C: {1} <b>Save now</b> sends a backup at once, {2} <b>Restore</b> brings back the last one, and {3} <b>Disconnect Drive</b> stops it. The backup already in Drive stays.</p>
+<table><tr><th>Message</th><th>What to do</th></tr><tr><td>No connection to Google Drive</td><td>Nothing. It is sent by itself when there is internet.</td></tr><tr><td>Google did not run the script</td><td>In Deploy, choose Web app, Execute as Me, Who has access Anyone.</td></tr><tr><td>Another phone now uses this backup</td><td>Only the phone connected last can save, so an old phone cannot spoil it. To use the old one again, disconnect and connect.</td></tr><tr><td>Wrong key</td><td>Copy the script again, or use the link file from Drive.</td></tr></table>
+<p>No link file? In Drive open <b>FacultyDay backup</b>, download <b>FacultyDay-backup.json</b> and use <b>Restore</b> (<a href="#backup">page {p:backup}</a>). All but the photos come back; the photos are in the <b>photos</b> folder.</p>
 </page>
 
 <page id="customise" title="Make it your own">
@@ -238,6 +262,6 @@
 <h2>Let the app show you</h2><ol><li>Tap the yellow <b>?</b> button at the top. It shows you where to tap, step by step.</li></ol></div><shot img="guide" cap="At the very top of Settings"></div>
 <h2>At a glance: what is where</h2>
 <div class="tiles" style="margin-bottom:2mm"><div><b>Today</b>Punch In / Out, today's leave, note, balance, Next day, ID card</div><div><b>Days</b>Calendar, correct a day, holidays, Leave Management, report</div><div><b>Classes</b>Routine upload, CR/ACR and teacher numbers, Calendar, routine PDF</div><div><b>Exam Duty</b>Invigilator list, your duties, search, CI, swap</div><div><b>Remind</b>Reminders for meetings, class tests and deadlines</div><div><b>Settings</b>Update, profile, notifications, widget, backup, theme, guide</div></div>
-<h2>Privacy</h2><p>There is no login, and no data goes to any server. All your data stays on your phone. The internet is used only to update the app and to download this guide.</p>
+<h2>Privacy</h2><p>There is no login and the app has no server. Your data is on your phone, and in your own Google Drive if you connect it. The internet is used only for that, for updates and for this guide.</p>
 <div class="mini">{qr}<div><b>Show this QR code to a colleague</b><br><a href="{apk}">Download FacultyDay.apk</a><br>Developed by Shovon Mandal, Lecturer, Department of CSE,<br>Northern University of Business and Technology Khulna · <a href="https://shovon-mandal.github.io/">shovon-mandal.github.io</a></div></div>
 </page>

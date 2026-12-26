@@ -46,7 +46,7 @@ public class BackupScheduler {
         int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
         PendingIntent pi = PendingIntent.getBroadcast(c, 7701, i, flags);
         am.cancel(pi);
-        if (!p.getBoolean("enabled", true)) return;
+        if (!p.getBoolean("enabled", true) && !DriveBackup.connected(c)) return; // the Drive backup uses the same daily time
         Calendar cal = Calendar.getInstance();
         cal.set(Calendar.HOUR_OF_DAY, p.getInt("hour", 23));
         cal.set(Calendar.MINUTE, p.getInt("minute", 0));
