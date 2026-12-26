@@ -2564,16 +2564,27 @@ function slotInfo(d) {
 }
 const slotColor = d => SLOT_COL[slotInfo(d).i % SLOT_COL.length];
 const slotTag = d => { const si = slotInfo(d); return `<span class="slottag" style="background:${SLOT_COL[si.i % SLOT_COL.length]}">${esc(si.name)}</span>`; };
+// One person on a duty card: initial, name, number and 📞. For a CI also the room of the CI. Tapping the name opens the profile.
+function dutyPerson(ini, ci, room) {
+  const i = facInfo(ini);
+  return `<div class="dprow"><div class="dperson ${ci ? 'ci' : ''}"><div class="dp-main" ${profAttr(ini)}><span class="dp-av">${esc(ini)}</span><span class="dp-t"><b>${esc(i.name || ini)}${ci ? ' <span class="citag">⭐ CI</span>' : ''}</b>${i.phone ? `<span>${esc(i.phone)}</span>` : ''}</span></div>${i.phone ? `<a class="dp-call" data-act="dial" data-num="${esc(i.phone)}" aria-label="Call ${esc(i.name || ini)}">📞</a>` : ''}</div>${room ? `<span class="dp-room">in Room <b>${esc(room)}</b></span>` : ''}</div>`;
+}
 function dutyCard(d, opts = {}) {
-  const ds = dutyState(d), past = ds === 'done';
-  return `<div class="cls ${past ? 'done' : ''} ${opts.next || ds === 'now' ? 'now' : ''}" style="border-left-color:${slotColor(d)}">
-    <div class="room"><b>${esc(d.room)}</b><span>Room</span></div>
-    <div class="info"><div class="l1">${slotTag(d)}${dutyDateLbl(d)} · ${esc(d.time || d.shiftDisplay || '')}</div>
-      <div class="l2">Invigilator${d.ci ? ' <span class="citag">⭐ CI</span>' : ''}${d.shift && d.shift !== slotInfo(d).name ? ' · ' + esc(d.shift) : ''}${past ? ' · <b class="donetag">✅ Completed</b>' : ds === 'now' ? ' · <b style="color:var(--ok);white-space:nowrap">● Running now</b>' : opts.next ? ' · <b style="color:var(--ok);white-space:nowrap">Next duty</b>' : ''}${manFlag(d)}${d.clash && d.clash.length ? ` · <span style="color:var(--bad)">clash: ${esc(d.clash.join(', '))}</span>` : ''}</div>
-      ${(() => { const w = [...new Set(d.with || [])]; return w.length ? `<div class="small" style="margin-top:6px"><span class="muted">With:</span> ${w.map(i => facChip(i)).join('')}</div>` : ''; })()}
-      ${d.ciList && d.ciList.length ? ciRow(d.ciList, d.ciInfo) : ''}
-      ${d.swapNote ? `<div class="small" style="margin-top:4px"><span class="swaptag">🔄 ${esc(d.swapNote)}</span> <button class="linkbtn" data-act="dutyUnswap" data-id="${d.id}">Undo swap</button></div>` : ''}
-      ${d.id ? `<div class="acts">${editMode.duty ? `<button class="call" data-act="editDuty" data-id="${d.id}">✎ Edit</button>` : ''}${!past && opts.mine ? `<button class="call" data-act="dutySwap" data-id="${d.id}">🔄 Swap</button>` : ''}</div>` : ''}
+  const ds = dutyState(d), past = ds === 'done', x = pkey(d.date), withs = [...new Set(d.with || [])], cis = [...new Set(d.ciList || [])];
+  const ciRoom = i => [...new Set((d.ciInfo || []).filter(c => c.fac === i && c.room).map(c => c.room))].join(', ');
+  const callCi = cis.filter(i => i !== d.fac && facInfo(i).phone);
+  const acts = callCi.map(i => `<button class="call dcall" data-act="dial" data-num="${esc(facInfo(i).phone)}">📞 Call CI${callCi.length > 1 ? ' ' + esc(i) : ''}</button>`).join('')
+    + (d.id && !past && opts.mine ? `<button class="call" data-act="dutySwap" data-id="${d.id}">🔄 Swap</button>` : '')
+    + (d.id && editMode.duty ? `<button class="call" data-act="editDuty" data-id="${d.id}">✎ Edit</button>` : '');
+  return `<div class="cls dcard ${past ? 'done' : ''} ${opts.next || ds === 'now' ? 'now' : ''}" style="border-left-color:${slotColor(d)}">
+    <div class="ddate"><b>${pad(x.getDate())}</b><span class="m">${MON[x.getMonth()]}</span><span>${DOW[x.getDay()]}</span></div>
+    <div class="info"><div class="l1">${slotTag(d)}<span class="dtime">${esc(d.time || d.shiftDisplay || '')}</span>${ds === 'now' ? '<span class="dstate ok">● Running now</span>' : !past && opts.next ? '<span class="dstate ok">Next duty</span>' : ''}${d.date === dkey(addDays(new Date(), 1)) ? '<span class="dstate">Tomorrow</span>' : ''}</div>
+      <div class="droom">Room <b>${esc(d.room)}</b></div>
+      <div class="l2">Invigilator${d.ci ? ' <span class="citag">⭐ CI</span>' : ''}${d.shift && d.shift !== slotInfo(d).name ? ' · ' + esc(d.shift) : ''}${past ? ' · <b class="donetag">✅ Completed</b>' : ''}${manFlag(d)}${d.clash && d.clash.length ? ` · <span style="color:var(--bad)">clash: ${esc(d.clash.join(', '))}</span>` : ''}</div>
+      ${withs.length ? `<div class="dlbl">Duty with</div>${withs.map(i => dutyPerson(i)).join('')}` : ''}
+      ${cis.length ? `<div class="dlbl">Chief invigilator of this shift</div>${cis.map(i => dutyPerson(i, true, ciRoom(i))).join('')}` : ''}
+      ${d.swapNote ? `<div class="small" style="margin-top:8px"><span class="swaptag">🔄 ${esc(d.swapNote)}</span> <button class="linkbtn" data-act="dutyUnswap" data-id="${d.id}">Undo swap</button></div>` : ''}
+      ${acts ? `<div class="acts">${acts}</div>` : ''}
     </div></div>`;
 }
 function slotCard(g, opts = {}) {
@@ -3484,6 +3495,9 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 87, ver: '1.1.83', date: '26 Dec 2026', items: [
+    '📝 Exam duty: easier to read duty cards. The date is on the left, then the shift and time, the room in large type, who you have duty with, and the Chief Invigilator with their room. Phone numbers are shown too.',
+    '📞 New "Call CI" button on every duty card. The colours, Swap, Edit and everything else are as before.'] },
   { id: 85, ver: '1.1.81', date: '26 Dec 2026', items: [
     '👤 Tap the name of the CI or any teacher (Exam duty, Today, Classes → Teachers) to open their profile from the teacher list, and call them from there.',
     '⭐ Exam duty: the CI line now also shows the room where the CI has duty.',
