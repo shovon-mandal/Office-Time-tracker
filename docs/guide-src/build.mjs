@@ -14,7 +14,7 @@ import { fileURLToPath, pathToFileURL } from 'url';
 const require = createRequire(import.meta.url), qrcode = require('qrcode-generator'), { chromium } = require('playwright');
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 
-const VER = '1.1.82'; // app version the guide describes: change it with every guide update
+const VER = '1.1.83'; // app version the guide describes: change it with every guide update
 const APK = 'https://github.com/shovon-mandal/Office-Time-tracker/releases/latest/download/FacultyDay.apk';
 const LANGS = {
   bn: { out: 'FacultyDay-User-Guide-Bangla.pdf', index: 'সূচিপত্র', dl: 'FacultyDay APK download', num: n => String(n).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d]) },
@@ -25,7 +25,7 @@ const CROP = {
   'settings-update': [0, .58], 'setup-1': [.392, 1], 'setup-2': [.392, 1], 'setup-3': [.392, 1], permissions: [.324, 1], ring: [.203, .868], balance: [.504, .906],
   undo: [.662, 1], 'punch-again': [.662, 1], forgot: [.662, 1], 'edit-day': [.238, 1], 'holiday-today': [.242, .52], 'leave-today': [.06, .795], 'leave-mgmt': [.077, 1],
   'leave-form': [.077, 1], 'leave-preview': [.166, 1], holidays: [.077, 1], 'next-day': [0, .832], 'download-data': [.309, 1], 'routine-empty': [0, .906], routine: [0, .906],
-  'add-class': [.392, 1], people: [.09, .91], 'class-buttons': [.058, .5], 'duty-empty': [0, .665], 'my-duties': [0, .906], 'teacher-profile': [.54, 1], 'duty-by-date': [0, .906], swap: [.592, 1],
+  'add-class': [.392, 1], people: [.09, .91], 'class-buttons': [.058, .5], 'duty-empty': [0, .665], 'my-duties': [0, .925], 'teacher-profile': [.54, 1], 'duty-by-date': [0, .906], swap: [.592, 1],
   reminders: [0, .546], 'new-reminder': [.456, 1], notifications: [.078, .903], widget: [.088, .478], 'id-today': [0, .355], 'id-add': [.304, 1], 'id-view': [0, .666], 'id-edit': [.304, 1],
   backup: [.078, .885], 'job-settings': [.078, .904], schedule: [.078, .904], dark: [0, .827], guide: [0, .238],
 };

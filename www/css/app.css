@@ -549,6 +549,39 @@ html[data-fs=l] #app, html[data-fs=l] #modal { zoom: 1.12; }
 .idshow img { display: block; max-width: 100%; max-height: 62vh; margin: 0 auto; border-radius: 12px; }
 
 .tn-x { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 26px; height: 26px; border: 0; background: none; color: var(--muted); font-size: 18px; line-height: 1; padding: 0; }
+
+/* exam duty card: date on the left, then shift + time, room, people */
+.ddate { flex: none; align-self: flex-start; width: 58px; padding: 7px 2px; border-radius: 12px; background: var(--primary-soft); text-align: center; line-height: 1.2; }
+.ddate b { display: block; font-size: 22px; line-height: 1.1; color: var(--primary); }
+.ddate span { display: block; font-size: 12px; color: var(--muted); }
+.ddate .m { font-weight: 800; text-transform: uppercase; color: var(--text); }
+.dcard .l1 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.dcard .slottag { margin-right: 0; font-size: 12px; }
+.dtime { white-space: nowrap; }
+.dstate { background: var(--primary); color: var(--card); font-size: 11.5px; font-weight: 700; border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
+.dstate.ok { background: var(--ok); }
+.droom { margin-top: 4px; color: var(--muted); font-size: 14px; }
+.droom b { font-size: 23px; line-height: 1.2; color: var(--text); margin-left: 2px; }
+.dlbl { margin: 9px 0 4px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.dprow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 5px; }
+.dperson { display: inline-flex; align-items: center; max-width: 100%; border: 1px solid var(--line); border-radius: 13px; background: var(--card); }
+.dp-main { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 5px 8px 5px 5px; cursor: pointer; }
+.dp-av { flex: none; min-width: 36px; height: 36px; padding: 0 4px; border-radius: 18px; display: grid; place-items: center; font-size: 11.5px; font-weight: 800; background: var(--primary-soft); color: var(--primary); }
+.dp-t { min-width: 0; line-height: 1.25; }
+.dp-t > b { display: block; font-size: 13.5px; overflow-wrap: anywhere; }
+.dp-t > span { font-size: 12.5px; color: var(--muted); }
+.dp-t .citag { margin: 0 0 0 2px; font-size: 10.5px; padding: 0 6px; white-space: nowrap; }
+.dperson.ci { background: var(--ci-soft); border-color: var(--ci); }
+.dperson.ci .dp-av { background: var(--ci); color: var(--ci-on); }
+.dperson.ci .dp-t > b { color: var(--ci); }
+.dp-call { flex: none; align-self: stretch; display: grid; place-items: center; padding: 0 11px 0 7px; font-size: 16px; text-decoration: none; cursor: pointer; }
+.dp-room { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.dp-room b { font-size: 17px; color: var(--text); margin-left: 2px; }
+.dcard .acts { margin-top: 10px; }
+.dcard .acts .call { padding: 8px 12px; font-size: 13px; }
+.call.dcall { background: var(--primary); border-color: var(--primary); color: var(--card); }
+@media (max-width: 350px) { .dcard { gap: 8px; padding: 10px 8px; } .ddate { width: 48px; } .dp-main { gap: 6px; } .dp-av { min-width: 30px; height: 30px; font-size: 10.5px; } .dp-call { padding: 0 8px 0 2px; } }
+
 /* Teacher list / CR-ACR list buttons at the top of Classes and Exam duty */
 .listjump { display: flex; gap: 8px; margin-bottom: 12px; }
 .listjump .btn { flex: 1 1 0; min-width: 0; padding: 11px 8px; background: var(--card); color: var(--primary); }
