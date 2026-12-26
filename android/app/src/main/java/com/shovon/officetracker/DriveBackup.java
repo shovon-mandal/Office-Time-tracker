@@ -30,7 +30,7 @@ import java.util.Set;
  * Order matters: new photos, then the data file, then removing photos that are no longer used, so a cut connection never harms the last backup.
  */
 public class DriveBackup {
-    static final long MAX_PHOTOS = 900L * 1024 * 1024; // the promise is 1 GB in all; the rest is room for the data file
+    static final long MAX_PHOTOS = 450L * 1024 * 1024; // the promise is 500 MB in all; the rest is room for the data file
     static final int JOB_ID = 7711;
 
     interface Progress { void at(int done, int total); }

@@ -3379,10 +3379,10 @@ const driveErr = e => (e && e.message) || 'Google Drive did not answer';
 const whenTxt = t => new Date(t).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
 function driveInfoHTML() {
   const d = (backupInfoCache && backupInfoCache.drive) || {};
-  if (!d.on) return `<div class="muted small" style="margin-bottom:8px">Saves to your own Google Drive every day at the backup time, even if the app is closed. The same file is replaced each time, and it never takes more than 1 GB. Off until you connect it.</div>
+  if (!d.on) return `<div class="muted small" style="margin-bottom:8px">Saves to your own Google Drive every day at the backup time, even if the app is closed. The same file is replaced each time, and it never takes more than 500 MB. Off until you connect it.</div>
     <button class="btn primary block" data-act="driveConnect">☁️ Connect Google Drive</button>`;
   return `<div class="banner ${d.lastError ? '' : 'okb'}" style="margin-bottom:8px">☁️ ${d.last ? `Saved in Drive: <b>${whenTxt(d.last)}</b> · ${d.bytes < 1048576 ? Math.ceil(d.bytes / 1024) + ' KB' : (d.bytes / 1048576).toFixed(1) + ' MB'}` : 'Connected, <b>nothing saved yet</b>'}${d.account ? `<br><span class="small">${esc(d.account)}</span>` : ''}
-      ${d.lastError ? `<br><span style="color:var(--bad)">Last try failed: ${esc(d.lastError)}</span>` : ''}${d.skipped ? `<br><span style="color:var(--bad)">${d.skipped} oldest photos left out (1 GB limit)</span>` : ''}</div>
+      ${d.lastError ? `<br><span style="color:var(--bad)">Last try failed: ${esc(d.lastError)}</span>` : ''}${d.skipped ? `<br><span style="color:var(--bad)">${d.skipped} oldest photos left out (500 MB limit)</span>` : ''}</div>
     <div class="grid2"><button class="btn primary" data-act="driveNow">☁️ Save now</button><button class="btn" data-act="driveRestore">⇧ Restore</button></div>
     <button class="btn sm" data-act="driveOff" style="margin-top:8px">Disconnect Drive</button>`;
 }
@@ -3764,6 +3764,8 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 90, ver: '1.1.86', date: '27 Dec 2026', items: [
+    '☁️ Google Drive backup now takes at most 500 MB (it was 1 GB). If you already connected, you do not need to do anything.'] },
   { id: 89, ver: '1.1.85', date: '26 Dec 2026', items: [
     '☁️ New: automatic backup to your own Google Drive. Every day at the backup time, even if the app is closed; the same file is replaced and it never takes more than 1 GB. It is off until you connect it: Settings → Backup & restore → Connect Google Drive.',
     '📱 New phone? On the first page tap "My backup is in Google Drive" to get everything back, photos too.'] },
@@ -4095,7 +4097,7 @@ const HELP = {
   schedule: ['Schedule & target', '<b>My target</b> = your office start → end for that weekday (e.g. Sat 4h, Thu 8h). Today\'s timer and Left/Extra use it.<br><b>Office average</b> = weekly office hours ÷ working days (36h ÷ 6 = 6h). Balance for the week, 10 days and month uses this average. If your day\'s target is not enough to keep the average, Today warns you (can be turned off).'],
   notifications: ['Notifications', 'Class reminders before each class, punch-in reminder at office time and an alert when today\'s target is complete. Tap <b>Permissions</b> to allow exact alarms and battery Unrestricted so reminders arrive on time.'],
   classNotif: ['Class reminders', 'Notification before each class showing Room → Section → Time → Course. Set the minutes (default 5 and 2). Skipped on leave and holidays.'],
-  backup: ['Backup & restore', '<b>Backup now</b> saves all your data to a file — keep it in Drive/WhatsApp. After reinstalling, <b>Restore</b> that file to get everything back.<br><br><b>Daily auto-backup</b> runs every day at the set time (default 11:00 PM), even when the app is closed, and updates one file: <b>Documents/FacultyDay/FacultyDay-backup.json</b>. It is the same file every day (always the newest data). To restore, pick that file in Restore.<br><br><b>Google Drive auto-backup</b> (optional) sends the same data to your own Google Drive at that time, through a small script you add once. It keeps one file, replaced each time, plus your photos, never more than 1 GB. If there is no internet it waits until there is.'],
+  backup: ['Backup & restore', '<b>Backup now</b> saves all your data to a file — keep it in Drive/WhatsApp. After reinstalling, <b>Restore</b> that file to get everything back.<br><br><b>Daily auto-backup</b> runs every day at the set time (default 11:00 PM), even when the app is closed, and updates one file: <b>Documents/FacultyDay/FacultyDay-backup.json</b>. It is the same file every day (always the newest data). To restore, pick that file in Restore.<br><br><b>Google Drive auto-backup</b> (optional) sends the same data to your own Google Drive at that time, through a small script you add once. It keeps one file, replaced each time, plus your photos, never more than 500 MB. If there is no internet it waits until there is.'],
   worklog: ['Import from another app', 'Bring in data from any other time-tracking app: its database (.db, e.g. worklog.db), CSV, Excel (.xlsx) or JSON export.<br><br>Columns (start, end, date, hours, note) are detected automatically and you can change them. Leave / holiday / weekend notes become day statuses. Choose the date range — days that already exist are updated.'],
   app: ['App', 'Shows the version. When a new version is released, the app tells you on opening — tap Download and install it over the old one; data is kept.'],
 };

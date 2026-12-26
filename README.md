@@ -31,7 +31,7 @@ No login, no server — **all data stays on the phone**.
   (`Name (Initial) NUBTK`, `Name CR CSE 4B Fall 2026 NUBTK`).
 - **Reminders** (meeting, class test, presentation…) — notification 1 day before and 5 min before.
 - Backup / Restore (JSON) + daily auto-backup to `Documents/FacultyDay/FacultyDay-backup.json`.
-- Optional daily backup to the user's own Google Drive through their own Apps Script web app (`driveScript()` in `www/js/app.js`, `DriveBackup.java`): one data file, replaced each time, and each photo sent once; 1 GB at most.
+- Optional daily backup to the user's own Google Drive through their own Apps Script web app (`driveScript()` in `www/js/app.js`, `DriveBackup.java`): one data file, replaced each time, and each photo sent once; 500 MB at most.
 - Light / dark / auto theme.
 
 ## Build
