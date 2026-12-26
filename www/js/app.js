@@ -3138,34 +3138,34 @@ async function makePersonalPdf(which) {
 // "Downloaded-17-Dec-2026-11-34-05-PM" — the moment Download is tapped
 function dlStamp(d = new Date()) { const h = d.getHours(), h12 = h % 12 || 12; return `Downloaded-${pad(d.getDate())}-${MON[d.getMonth()]}-${d.getFullYear()}-${pad(h12)}-${pad(d.getMinutes())}-${pad(d.getSeconds())}-${h < 12 ? 'AM' : 'PM'}`; }
 // after saving: where the file is + open it right away (some file managers are slow to show new files)
-function savedBox(r, name, b64, mime) {
+function savedBox(r, name, b64, mime, onClose) {
   const isPdf = mime === 'application/pdf';
   openModal(`<h2>✅ Saved</h2><div class="muted small">Your phone's <b>Download</b> folder → <b>FacultyDay</b> folder:</div>
     <div class="stat" style="margin-top:8px;text-align:left;word-break:break-all"><div style="font-size:14px"><b>${esc(r.where || 'Download/FacultyDay/' + name)}</b></div></div>
     <div class="muted small" style="margin-top:8px">Not in your file manager yet? Open it from here, or look in Files → Downloads.</div>
     <button class="btn primary block" id="svOpen" style="margin-top:12px">${isPdf ? '📄 Open PDF' : '📊 Open file'}</button>
     <div class="grid2" style="margin-top:8px"><button class="btn" id="svDl">📂 Downloads</button><button class="btn" id="svSh">📤 Share</button></div>
-    <button class="btn block ghost" id="svX" style="margin-top:8px">Close</button>`);
+    <button class="btn block ghost" id="svX" style="margin-top:8px">Close</button>`, onClose);
   $('#svX').onclick = closeModal;
   $('#svSh').onclick = () => shareBinary(name, b64, mime);
   $('#svOpen').onclick = async () => { if (!r.uri || !NT.openFile) return shareBinary(name, b64, mime); try { await NT.openFile({ uri: r.uri, mime }); } catch { toast('No app to open it — use Share'); } };
   $('#svDl').onclick = async () => { try { await NT.openDownloads(); } catch { toast('Open your Files app → Download → FacultyDay'); } };
 }
 // show the PDF inside the app first; a big "Download now" saves it
-// opts.zoom: − / ＋ buttons (long documents) · opts.webUrl: "Open on GitHub" button
+// opts.zoom: − / ＋ buttons (long documents) · opts.webUrl: "Open on GitHub" button · opts.onClose: runs when the viewer is closed
 async function pdfViewer(b64, base, title, opts = {}) {
   openModal(`<div class="row between" style="align-items:center"><h2 style="margin:0">📄 ${esc(title)}</h2><button class="btn sm ghost" id="pvX">✕</button></div>
     <button class="btn primary block dlnow" id="pvDl">⬇ Download now</button>
     ${opts.zoom ? '<div class="row between" style="margin-top:8px"><span class="muted small">Tap a line in the index to jump there</span><span class="row" style="gap:6px"><button class="btn sm" id="pvOut" aria-label="Smaller">−</button><button class="btn sm" id="pvIn" aria-label="Bigger">＋</button></span></div>' : ''}
     <div id="pvPages" class="pdfview"><div class="muted small" style="padding:20px;text-align:center">Loading preview…</div></div>
     ${opts.webUrl ? '<button class="btn block ghost" id="pvWeb" style="margin-top:8px">🌐 Open on GitHub</button>' : ''}
-    <div class="grid2" style="margin-top:10px"><button class="btn" id="pvSh">📤 Share</button><button class="btn" id="pvClose">Close</button></div>`);
+    <div class="grid2" style="margin-top:10px"><button class="btn" id="pvSh">📤 Share</button><button class="btn" id="pvClose">Close</button></div>`, opts.onClose);
   $('#pvX').onclick = $('#pvClose').onclick = closeModal;
   const nameNow = () => `${base}-${dlStamp()}.pdf`;
   $('#pvDl').onclick = async () => {
     const name = nameNow();
     if (isNative && NT && NT.saveToDownloads) {
-      try { const r = await NT.saveToDownloads({ name, data: b64, mime: 'application/pdf' }); savedBox(r, name, b64, 'application/pdf'); return; } catch (e) { /* old Android: use share */ }
+      try { const r = await NT.saveToDownloads({ name, data: b64, mime: 'application/pdf' }); savedBox(r, name, b64, 'application/pdf', opts.onClose); return; } catch (e) { /* old Android: use share */ }
     }
     shareBinary(name, b64, 'application/pdf');
   };
@@ -3230,12 +3230,12 @@ async function fetchGuide(g, onProgress) {
     return blob;
   } catch (e) { const c = store && await store.match(url); if (!c) throw e; toast('No internet — showing the copy saved earlier'); return c.blob(); }
 }
-async function openGuide(lang) {
+async function openGuide(lang, onClose) {
   const g = GUIDES[lang] || GUIDES.bn, webUrl = `https://github.com/${REPO}/blob/main/docs/${g.file}`;
   openModal(`<h2>📖 ${g.name}</h2><div id="guideLoad" style="padding:18px 0;text-align:center">
       <div id="guidePct" style="font-size:34px;font-weight:800;color:var(--primary);line-height:1.2">0%</div>
       <div class="bar" style="margin:10px 0"><i id="guideBar" style="width:0;transition:none"></i></div>
-      <div class="muted small" id="guideTxt">Loading the guide, please wait…</div></div><button class="btn block" id="guideX">Close</button>`);
+      <div class="muted small" id="guideTxt">Loading the guide, please wait…</div></div><button class="btn block" id="guideX">Close</button>`, onClose);
   $('#guideX').onclick = closeModal; const mark = $('#guideLoad');
   const mb = n => (n / 1048576).toFixed(1);
   const show = (got, total) => {
@@ -3247,14 +3247,20 @@ async function openGuide(lang) {
   try {
     const blob = await fetchGuide(g, show);
     const b64 = await new Promise((res, rej) => { const f = new FileReader(); f.onload = () => res(f.result.split(',')[1]); f.onerror = rej; f.readAsDataURL(blob); });
-    if (mark.isConnected) await pdfViewer(b64, g.file.replace('.pdf', ''), g.name, { zoom: true, webUrl });
+    if (mark.isConnected) await pdfViewer(b64, g.file.replace('.pdf', ''), g.name, { zoom: true, webUrl, onClose });
   } catch (e) {
     if (!mark.isConnected) return;
     mark.className = 'muted small'; mark.innerHTML = `Could not open the guide. Check the internet and try again.<br><button class="btn sm" id="guideRe" style="margin-top:10px">↻ Try again</button> <button class="btn sm" id="guideWeb" style="margin-top:10px">🌐 Open on GitHub</button>`;
-    $('#guideRe').onclick = () => openGuide(lang); $('#guideWeb').onclick = () => openExternal(webUrl);
+    $('#guideRe').onclick = () => openGuide(lang, onClose); $('#guideWeb').onclick = () => openExternal(webUrl);
   }
 }
 const GUIDE_BTNS = `<div class="grid2"><button class="btn primary" data-act="guide" data-lang="bn">📖 বাংলা</button><button class="btn" data-act="guide" data-lang="en">📖 English</button></div>`;
+// from the ? Help tour
+function guideMenu() {
+  openModal(`<h2>📖 Full guide (PDF)</h2><p class="muted small" style="margin-top:0">Every job step by step, with pictures. You can also download or share it. It is always here and in <b>Settings → User guide</b>.</p>
+    ${GUIDE_BTNS}<button class="btn block" id="gmClose" style="margin-top:10px">Close</button>`);
+  $('#gmClose').onclick = closeModal;
+}
 async function shareBinary(name, b64, mime) {
   if (isNative && FS && ShareP) {
     try {
@@ -3764,6 +3770,9 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 91, ver: '1.1.87', date: '27 Dec 2026', items: [
+    '📖 The full guide (PDF) is now one tap away in Help: tap ? on any tab, then Full guide (PDF). It is still at the top of Settings too.',
+    '👋 New users see a short guide in Bangla or English the first time they open the app.'] },
   { id: 90, ver: '1.1.86', date: '27 Dec 2026', items: [
     '☁️ Google Drive backup now takes at most 500 MB (it was 1 GB). If you already connected, you do not need to do anything.'] },
   { id: 89, ver: '1.1.85', date: '26 Dec 2026', items: [
@@ -4334,6 +4343,60 @@ async function dial(num) {
   window.location.href = 'tel:' + num;
 }
 
+// ---------------- First start: short guide, then where the full PDF guide is, then the setup ----------------
+// Only on a new install. S.meta.firstGuide stays on until the setup opens, so closing the app half-way does not lose the setup.
+const FIRST_GUIDE = {
+  bn: { skip: 'Skip', next: 'পরের পাতা →', back: '← আগের পাতা', restore: 'আগের ফোনের backup আছে', page: (i, n) => `${i} / ${n}`.replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d]),
+    slides: [
+      ['👋', 'FacultyDay-তে স্বাগতম', ['অফিসের সময়, ক্লাস, exam duty আর ছুটির হিসাব এক জায়গায়।', 'কোনো login লাগে না, internet ছাড়াও চলে।', 'কীভাবে চালাবেন, ৫টা ছোট পাতায় দেখে নিন।']],
+      ['⏱', 'Today: Punch In আর Punch Out', ['অফিসে এসে <b>Punch In</b> চাপুন, যাওয়ার সময় <b>Punch Out</b>।', 'গোল ঘড়িতে দেখবেন কত সময় হলো আর কত বাকি।', 'ছুটিতে থাকলে <b>Working ▾</b> চেপে Leave বা Holiday দিন।']],
+      ['📚', 'Classes আর Exam Duty', ['<b>Classes</b>-এ routine PDF upload করলে আপনার ক্লাস নিজে থেকে আসবে।', '<b>Exam Duty</b>-তে invigilator list upload করলে আপনার duty আসবে।', 'ক্লাস আর duty-র আগে phone-এ reminder আসবে।']],
+      ['📆', 'Days: আগের দিন, ছুটি আর report', ['Punch দিতে ভুলে গেলে <b>Days</b>-এ সেই দিন চেপে সময় ঠিক করুন।', 'CL / ML কত বাকি দেখুন, leave form বানান।', 'সপ্তাহ বা মাসের report দেখুন আর download করুন।']],
+      ['⚙️', 'Settings আর ? Help', ['<b>Settings → Backup & restore</b> থেকে backup রাখুন।', 'কোথাও আটকে গেলে উপরের হলুদ <b>?</b> চাপুন, কোথায় চাপতে হবে দেখিয়ে দেবে।']],
+    ],
+    fullTitle: 'পুরো গাইড (PDF)', full: 'সব কাজ ছবিসহ এক এক করে দেখানো আছে। এখন পড়তে চাইলে ভাষা বেছে নিন।', later: '<b>এখন না পড়লেও চলবে।</b> পরে যখন ইচ্ছা <b>Settings → User guide</b> থেকে, বা উপরের <b>?</b> (Help) চেপে গাইডটা দেখে নিতে পারবেন।', net: 'প্রথমবার খুলতে internet লাগবে।', go: 'অ্যাপ শুরু করুন →', again: '← ছোট গাইডটা আবার দেখুন' },
+  en: { skip: 'Skip', next: 'Next →', back: '← Back', restore: 'I have a backup from my old phone', page: (i, n) => `${i} / ${n}`,
+    slides: [
+      ['👋', 'Welcome to FacultyDay', ['Office time, classes, exam duties and leave in one place.', 'No login, and it works without internet.', 'See how to use it in 5 short pages.']],
+      ['⏱', 'Today: Punch In and Punch Out', ['Tap <b>Punch In</b> when you reach office and <b>Punch Out</b> when you leave.', 'The ring shows how much time is done and how much is left.', 'On leave? Tap <b>Working ▾</b> and choose Leave or Holiday.']],
+      ['📚', 'Classes and Exam Duty', ['Upload the routine PDF in <b>Classes</b> and your classes come by themselves.', 'Upload the invigilator list in <b>Exam Duty</b> to get your duties.', 'Your phone reminds you before each class and duty.']],
+      ['📆', 'Days: past days, leave and reports', ['Forgot to punch? Tap that day in <b>Days</b> and correct the time.', 'See how much CL / ML is left, and make a leave form.', 'See and download the report of a week or month.']],
+      ['⚙️', 'Settings and ? Help', ['Keep a backup from <b>Settings → Backup & restore</b>.', 'Stuck? Tap the yellow <b>?</b> at the top and it shows you where to tap.']],
+    ],
+    fullTitle: 'Full guide (PDF)', full: 'Every job step by step, with pictures. To read it now, choose a language.', later: '<b>You do not have to read it now.</b> You can open the guide any time from <b>Settings → User guide</b>, or by tapping <b>?</b> (Help) at the top.', net: 'It needs internet the first time.', go: 'Start the app →', again: '← See the short guide again' },
+};
+function firstGuide() {
+  let i = 0, lang = 'bn';
+  const setup = () => { modalOnClose = null; delete S.meta.firstGuide; save(); onboarding(); };
+  const langBtns = () => `<div class="fglang">${[['bn', 'বাংলা'], ['en', 'English']].map(([k, t]) => `<button class="chip ${k === lang ? 'on' : ''}" data-fl="${k}">${t}</button>`).join('')}</div>`;
+  const wire = redraw => $$('#sheet [data-fl]').forEach(b => b.onclick = () => { lang = b.dataset.fl; redraw(); });
+  const short = () => {
+    const T = FIRST_GUIDE[lang], n = T.slides.length, [icon, title, lines] = T.slides[i];
+    openModal(`<div class="row between" style="align-items:center">${langBtns()}<button class="btn sm" id="fgSkip">${T.skip}</button></div>
+      <div class="fgicon">${icon}</div><h2 class="fgtitle">${title}</h2>
+      <ul class="fglines">${lines.map(l => `<li>${l}</li>`).join('')}</ul>
+      <div class="obdots" style="justify-content:center;margin:0 0 12px">${T.slides.map((_, k) => `<span class="${k === i ? 'on' : k < i ? 'done' : ''}"></span>`).join('')}<b>${T.page(i + 1, n)}</b></div>
+      ${i ? `<div class="grid2"><button class="btn" id="fgBack">${T.back}</button><button class="btn primary" id="fgNext">${T.next}</button></div>`
+        : `<button class="btn primary block" id="fgNext">${T.next}</button><button class="btn block" id="fgRestore" style="margin-top:8px">⇧ ${T.restore}</button>`}`, full);
+    wire(short); $('#fgSkip').onclick = full;
+    $('#fgNext').onclick = () => { if (i < n - 1) { i++; short(); } else full(); };
+    if ($('#fgBack')) $('#fgBack').onclick = () => { i--; short(); };
+    if ($('#fgRestore')) $('#fgRestore').onclick = setup; // both restore buttons are on the first setup page
+  };
+  const full = () => {
+    const T = FIRST_GUIDE[lang];
+    openModal(`<div class="row between" style="align-items:center">${langBtns()}</div>
+      <div class="fgicon">📖</div><h2 class="fgtitle">${T.fullTitle}</h2><p class="muted" style="margin:0 0 10px;text-align:center">${T.full}</p>
+      <div class="grid2"><button class="btn" data-fgpdf="bn">📖 বাংলা</button><button class="btn" data-fgpdf="en">📖 English</button></div>
+      <div class="muted small" style="margin-top:6px;text-align:center">${T.net}</div>
+      <div class="welcomebox" style="margin:14px 0"><div>💡 ${T.later}</div></div>
+      <button class="btn primary block" id="fgGo">${T.go}</button><button class="btn block ghost" id="fgAgain" style="margin-top:8px">${T.again}</button>`, setup);
+    wire(full); $$('#sheet [data-fgpdf]').forEach(b => b.onclick = () => openGuide(b.dataset.fgpdf, full));
+    $('#fgGo').onclick = setup; $('#fgAgain').onclick = () => { i = 0; short(); };
+  };
+  short();
+}
+
 // ---------------- Onboarding ----------------
 function onboarding() {
   const ob = { step: 1, name: '', ini: '', wk: new Set([1]), w: 36, cl: 15, ml: 10, ls: '12-26', os: '08:30', oe: '14:30' };
@@ -4397,9 +4460,9 @@ function onboarding() {
 async function boot() {
   try { if (localStorage.getItem(KEY)) splash(); } catch { }
   await restoreFromMirror();
-  const firstRun = !localStorage.getItem(KEY);
+  const newInstall = !localStorage.getItem(KEY), firstRun = newInstall || !!S.meta.firstGuide;
   applyTheme(); render();
-  if (firstRun) { S.meta.seenChangelog = CHANGELOG[CHANGELOG.length - 1].id; save(); onboarding(); }
+  if (firstRun) { if (newInstall) S.meta.seenChangelog = CHANGELOG[CHANGELOG.length - 1].id; S.meta.firstGuide = true; save(); firstGuide(); }
   else setTimeout(() => { if ($('#modal').classList.contains('hidden')) showWhatsNew(); }, 900);
   if (isNative) {
     autoCheckUpdate(true).then(() => promptUpdateWhenFree()).catch(() => { });
@@ -4490,7 +4553,7 @@ function runTour(t) {
     if (el && el.offsetParent === null) el = null;
     if (el) { el.scrollIntoView({ block: 'center' }); await new Promise(r => setTimeout(r, 300)); }
     const vw = innerWidth, vh = innerHeight;
-    tip.innerHTML = `<div class="small muted" style="margin-bottom:4px">${t.icon} ${t.title} · ${i + 1}/${t.steps.length}</div><div>${s.text}</div>${el ? '' : '<div class="muted small" style="margin-top:6px">(This part shows after you upload or add something.)</div>'}
+    tip.innerHTML = `<div class="tour-head small muted"><span>${t.icon} ${t.title} · ${i + 1}/${t.steps.length}</span><button data-tb="guide">📖 Full guide (PDF)</button></div><div>${s.text}</div>${el ? '' : '<div class="muted small" style="margin-top:6px">(This part shows after you upload or add something.)</div>'}
       <div class="row" style="gap:8px;margin-top:12px"><button class="btn sm" data-tb="skip">Close</button><button class="btn sm" data-tb="all">All tabs</button><span class="grow"></span>${i ? '<button class="btn sm" data-tb="back">Back</button>' : ''}<button class="btn sm primary" data-tb="next">${i === t.steps.length - 1 ? 'Done' : 'Next'}</button></div>`;
     if (el) {
       const r = el.getBoundingClientRect(), p = 6;
@@ -4504,7 +4567,7 @@ function runTour(t) {
     }
   };
   ov.onclick = e => { const b = e.target.closest('[data-tb]'); if (!b) return; const a = b.dataset.tb;
-    if (a === 'skip') return endTour(); if (a === 'all') { endTour(); return tutorialMenu(); } if (a === 'back') { i = Math.max(0, i - 1); return show(); }
+    if (a === 'skip') return endTour(); if (a === 'all') { endTour(); return tutorialMenu(); } if (a === 'guide') { endTour(); return guideMenu(); } if (a === 'back') { i = Math.max(0, i - 1); return show(); }
     if (i >= t.steps.length - 1) { endTour(); return toast('✅ Tutorial done'); } i++; show(); };
   show();
 }

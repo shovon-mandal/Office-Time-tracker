@@ -600,3 +600,12 @@ html[data-fs=l] #app, html[data-fs=l] #modal { zoom: 1.12; }
 /* Teacher list / CR-ACR list buttons at the top of Classes and Exam duty */
 .listjump { display: flex; gap: 8px; margin-bottom: 12px; }
 .listjump .btn { flex: 1 1 0; min-width: 0; padding: 11px 8px; background: var(--card); color: var(--primary); }
+/* first start: short guide */
+.fglang { display: flex; gap: 6px; }
+.fgicon { font-size: 52px; line-height: 1; text-align: center; margin: 20px 0 10px; }
+.sheet h2.fgtitle { font-size: 21px; line-height: 1.35; text-align: center; margin-bottom: 12px; }
+.fglines { list-style: none; margin: 0 0 18px; padding: 0; display: grid; gap: 10px; font-size: 15.5px; line-height: 1.5; min-height: 176px; align-content: start; }
+.fglines li { padding-left: 24px; position: relative; }
+.fglines li::before { content: '✓'; position: absolute; left: 2px; color: var(--primary); font-weight: 800; }
+.tour-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
+.tour-head button { flex: none; font: inherit; font-weight: 700; color: var(--primary); background: var(--primary-soft); border: 0; border-radius: 99px; padding: 4px 11px; }

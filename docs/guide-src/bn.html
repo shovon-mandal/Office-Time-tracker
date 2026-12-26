@@ -20,7 +20,7 @@
 </div>
 <h2>সূচিপত্র</h2>
 <div class="toc">
-<toc title="শুরু" ids="install,setup,permissions"><toc title="প্রতিদিনের কাজ" ids="punch,ring,fix,leave-today">
+<toc title="শুরু" ids="install,first-open,setup,permissions"><toc title="প্রতিদিনের কাজ" ids="punch,ring,fix,leave-today">
 <toc title="ছুটি আর report" ids="leaves,leave-form,holidays,report"><toc title="Class আর exam" ids="routine,people,duty,teacher,swap">
 <toc title="ফোন আর data" ids="notifications,widget,id-card,backup,drive,drive-restore"><toc title="আরও" ids="customise,help">
 </div>
@@ -44,8 +44,18 @@
 </div><shot img="settings-update" cap="Settings-এর উপরের দিকে App update"></div>
 </page>
 
+<page id="first-open" title="অ্যাপ প্রথমবার খুললে">
+<p>Install করার পর প্রথমবার খুললে অ্যাপ আগে <b>৫ পাতার একটা ছোট গাইড</b> দেখায়, তারপর বলে দেয় এই পুরো গাইড (PDF) কোথায় পাবেন। এটা শুধু নতুন install-এ একবারই আসে, update করলে আসে না।</p>
+<div class="row" style="--w:62mm"><shot img="first-guide" cap="<b>ক.</b> ছোট গাইড"><shot img="first-guide-full" cap="<b>খ.</b> পুরো গাইড কোথায়"></div>
+<div class="cols"><div><h2>ছোট গাইড</h2><ol><li>ছবি ক: গাইড বাংলায় শুরু হয়। {1} <b>বাংলা</b> বা <b>English</b> চেপে ভাষা বদলানো যায়।</li><li>পরের পাতা দেখতে {3} <b>পরের পাতা</b> চাপুন।</li><li>পড়তে না চাইলে {2} <b>Skip</b> চাপুন।</li><li>আগের ফোনের backup থাকলে {4} চাপুন। সরাসরি সেটআপে যাবে, সেখান থেকে restore করবেন।</li></ol></div>
+<div><h2>পুরো গাইড (PDF)</h2><ol><li>শেষ পাতার পরে, আর <b>Skip</b> চাপলেও, ছবি খ আসে।</li><li>পুরো গাইড এখনই পড়তে {1} <b>বাংলা</b> বা {2} <b>English</b> চাপুন। প্রথমবার internet লাগবে। বন্ধ করলে আবার এখানেই ফিরবেন।</li><li>{3} <b>অ্যাপ শুরু করুন</b> চাপুন। এরপর <a href="#setup">সেটআপ</a> আসবে।</li></ol></div></div>
+<h2>পরে গাইড পড়তে চাইলে</h2>
+<div class="side" style="--w:62mm"><div><ol><li><b>Settings থেকে:</b> একদম উপরে <b>User guide</b>-এ <b>বাংলা</b> বা <b>English</b> চাপুন।</li><li><b>Help থেকে:</b> যেকোনো ট্যাবে উপরের হলুদ <b>?</b> চাপুন, তারপর {1} <b>Full guide (PDF)</b>।</li></ol>
+<div class="tip">এখনই সব পড়তে হবে না। গাইডটা সবসময় এই দুই জায়গায় থাকবে।</div></div><shot img="help-guide" cap="হলুদ ? চাপলে"></div>
+</page>
+
 <page id="setup" title="প্রথমবার সেটআপ (৩ ধাপ)">
-<p>অ্যাপ প্রথমবার খুললে নিজে থেকেই এই ৩টা পাতা আসে। কোনো login বা account লাগে না।</p>
+<p>অ্যাপ প্রথমবার খুললে <a href="#first-open">ছোট গাইডের</a> পরেই এই ৩টা পাতা আসে। কোনো login বা account লাগে না।</p>
 <div class="row"><shot img="setup-1" cap="ধাপ ১: নাম আর initial"><shot img="setup-2" cap="ধাপ ২: অফিসের নিয়ম"><shot img="setup-3" cap="ধাপ ৩: ছুটি আর সময়"></div>
 <h2>ধাপ ১: নিজের পরিচয়</h2>
 <ol><li>{1} নিজের নাম লিখুন।</li><li>{2} <b>Initial</b> লিখুন, ঠিক যেভাবে class routine আর invigilator list-এ আছে (যেমন DT)। এটা দিয়েই অ্যাপ আপনার class আর duty খুঁজে বের করে।</li><li>{3} <b>Next</b> চাপুন।</li></ol>
@@ -259,7 +269,7 @@
 <table><tr><th>সমস্যা</th><th>সমাধান</th></tr><tr><td>আমার class বা duty আসছে না</td><td>Settings → Profile-এ initial ঠিক list-এর মতো কি না দেখুন। তারপর PDF আবার upload করুন।</td></tr><tr><td>PDF পড়তে পারছে না</td><td>Official PDF দিন, scan করা ছবি বা screenshot নয়। না হলে Edit manually দিয়ে হাতে যোগ করুন।</td></tr><tr><td>Reminder দেরিতে আসে</td><td>Alarms permission আর Battery: Unrestricted চালু করুন।</td></tr><tr><td>Widget পুরোনো তথ্য দেখায়</td><td>অ্যাপটা একবার খুলুন।</td></tr><tr><td>ID card বা Need help বাটন নেই</td><td>Settings → Profile পূরণ করুন, invigilator list upload করুন।</td></tr><tr><td>ঘণ্টার হিসাব মিলছে না</td><td>Days-এর Day by day তালিকায় ভুল দিনটা খুঁজে ঠিক করুন।</td></tr></table>
 <div class="side"><div><h2>অ্যাপের ভেতরেই এই গাইড</h2><p class="where">কোথায়: Settings-এর একদম উপরে</p><ol><li>{1} <b>বাংলা</b> বা {2} <b>English</b> চাপুন। কত % নামল দেখাবে, তারপর গাইড খুলবে।</li><li>সূচিপত্রের লাইনে চাপলে সেই পাতায় যাবে। লেখা ছোট লাগলে <b>＋</b> চাপুন।</li><li>ফোনে রাখতে <b>Download now</b>, কাউকে পাঠাতে <b>Share</b>।</li></ol>
 <p>একবার খুললে পরে internet ছাড়াও পড়া যায়। Internet থাকলে সবসময় নতুনটাই আসে।</p>
-<h2>অ্যাপ নিজেই দেখিয়ে দেবে</h2><ol><li>উপরে হলুদ <b>?</b> বাটন চাপুন। কোথায় চাপতে হবে, এক এক করে দেখাবে।</li></ol></div><shot img="guide" cap="Settings-এর একদম উপরে"></div>
+<h2>অ্যাপ নিজেই দেখিয়ে দেবে</h2><ol><li>উপরে হলুদ <b>?</b> বাটন চাপুন। কোথায় চাপতে হবে, এক এক করে দেখাবে। সেখানে <b>Full guide (PDF)</b> চাপলে এই গাইড খুলবে।</li></ol></div><shot img="guide" cap="Settings-এর একদম উপরে"></div>
 <h2>এক নজরে: কোন কাজ কোথায়</h2>
 <div class="tiles" style="margin-bottom:2mm"><div><b>Today</b>Punch In / Out, আজকের ছুটি, note, balance, Next day, ID card</div><div><b>Days</b>Calendar, আগের দিন ঠিক করা, holiday, Leave Management, report</div><div><b>Classes</b>Routine upload, CR/ACR আর teacher-এর নম্বর, Calendar, routine PDF</div><div><b>Exam Duty</b>Invigilator list, নিজের duty, search, CI, swap</div><div><b>Remind</b>Meeting, class test, deadline-এর reminder</div><div><b>Settings</b>Update, profile, notification, widget, backup, theme, গাইড</div></div>
 <h2>Privacy</h2><p>Login নেই, অ্যাপের কোনো server নেই। Data থাকে আপনার ফোনে, আর নিজে connect করলে আপনার নিজের Google Drive-এ। Internet লাগে শুধু সেটায়, আপডেটে আর এই গাইডে।</p>
