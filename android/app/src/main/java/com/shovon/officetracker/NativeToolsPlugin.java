@@ -16,12 +16,25 @@ import android.provider.Settings;
 import android.provider.CalendarContract;
 import android.provider.ContactsContract;
 
+import androidx.activity.result.ActivityResult;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.IntentSenderRequest;
+import androidx.activity.result.contract.ActivityResultContracts;
+
+import com.google.android.gms.auth.api.identity.AuthorizationResult;
+import com.google.android.gms.auth.api.identity.Identity;
+import com.google.android.gms.common.AccountPicker;
+import com.google.android.gms.common.ConnectionResult;
+import com.google.android.gms.common.GoogleApiAvailability;
+import com.google.android.gms.common.api.ApiException;
+
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
@@ -233,6 +246,7 @@ public class NativeToolsPlugin extends Plugin {
         android.content.SharedPreferences d = DriveBackup.prefs(getContext());
         JSObject g = new JSObject();
         g.put("on", DriveBackup.connected(getContext()));
+        g.put("google", d.getString("url", "").startsWith(GoogleDrive.PREFIX));
         g.put("account", d.getString("account", ""));
         g.put("last", d.getLong("last", 0));
         g.put("lastError", d.getString("lastError", ""));
@@ -254,7 +268,7 @@ public class NativeToolsPlugin extends Plugin {
             @Override
             public void run() {
                 try {
-                    call.resolve(JSObject.fromJSONObject(DriveBackup.call(url, key, body)));
+                    call.resolve(JSObject.fromJSONObject(DriveBackup.call(getContext(), url, key, body)));
                 } catch (Exception e) {
                     call.reject(DriveBackup.message(e));
                 }
@@ -264,10 +278,83 @@ public class NativeToolsPlugin extends Plugin {
 
     @PluginMethod
     public void driveConnect(PluginCall call) {
-        DriveBackup.prefs(getContext()).edit().clear().putString("url", call.getString("url", "")).putString("key", call.getString("key", ""))
-            .putString("phone", call.getString("phone", "")).putString("account", call.getString("account", "")).commit();
+        try {
+            DriveBackup.connect(getContext(), call.getString("url", ""), call.getString("key", ""), call.getString("phone", ""), call.getString("account", ""));
+        } catch (org.json.JSONException e) {
+            call.reject(String.valueOf(e.getMessage()));
+            return;
+        }
         BackupScheduler.schedule(getContext());
         call.resolve();
+    }
+
+    @PluginMethod
+    public void driveRevert(PluginCall call) {
+        try {
+            call.resolve(new JSObject().put("reverted", DriveBackup.revert(getContext())));
+        } catch (org.json.JSONException e) {
+            call.reject(String.valueOf(e.getMessage()));
+        }
+    }
+
+    // Google login: the phone's own account list, then Google's page that asks for the permission (only if it was not given before)
+    private ActivityResultLauncher<IntentSenderRequest> consent;
+    private PluginCall loginCall;
+
+    @Override
+    public void load() {
+        consent = getBridge().registerForActivityResult(new ActivityResultContracts.StartIntentSenderForResult(), result -> {
+            PluginCall call = loginCall;
+            loginCall = null;
+            if (call == null) return;
+            try {
+                loggedIn(call, Identity.getAuthorizationClient(getActivity()).getAuthorizationResultFromIntent(result.getData()));
+            } catch (ApiException e) {
+                call.reject(DriveBackup.message(GoogleDrive.problem(e)));
+            }
+        });
+    }
+
+    /** account: log in to this one again; without it the user chooses. */
+    @PluginMethod
+    public void driveLogin(PluginCall call) {
+        if (GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(getContext()) != ConnectionResult.SUCCESS) {
+            call.reject("Google Play services is missing or too old on this phone");
+            return;
+        }
+        String account = call.getString("account", "");
+        if (!account.isEmpty()) {
+            authorize(call, account);
+            return;
+        }
+        Intent pick = AccountPicker.newChooseAccountIntent(new AccountPicker.AccountChooserOptions.Builder()
+            .setAllowableAccountsTypes(java.util.Collections.singletonList("com.google")).setAlwaysShowAccountPicker(true).build());
+        startActivityForResult(call, pick, "driveAccountPicked");
+    }
+
+    @ActivityCallback
+    private void driveAccountPicked(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        String account = result.getData() == null ? null : result.getData().getStringExtra(android.accounts.AccountManager.KEY_ACCOUNT_NAME);
+        if (account == null) call.reject("Google login was cancelled");
+        else authorize(call, account);
+    }
+
+    private void authorize(final PluginCall call, String account) {
+        call.getData().put("account", account);
+        Identity.getAuthorizationClient(getActivity()).authorize(GoogleDrive.request(account)).addOnSuccessListener(r -> {
+            if (!r.hasResolution()) {
+                loggedIn(call, r);
+                return;
+            }
+            loginCall = call;
+            consent.launch(new IntentSenderRequest.Builder(r.getPendingIntent().getIntentSender()).build());
+        }).addOnFailureListener(e -> call.reject(DriveBackup.message(GoogleDrive.problem(e))));
+    }
+
+    private void loggedIn(PluginCall call, AuthorizationResult r) {
+        if (r.getGrantedScopes().contains(GoogleDrive.SCOPE.getScopeUri())) call.resolve(new JSObject().put("account", call.getString("account")));
+        else call.reject("Google Drive was not allowed. Log in again and tick the Drive box.");
     }
 
     @PluginMethod

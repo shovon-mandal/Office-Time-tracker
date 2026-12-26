@@ -25,7 +25,8 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Backup to the user's own Google Drive, through the small script they put at script.google.com (driveScript() in app.js).
+ * Backup to the user's own Google Drive: after a Google login (GoogleDrive.java), or through the small script they put at
+ * script.google.com (driveScript() in app.js).
  * One data file, replaced each time; every photo is its own file and is sent only once.
  * Order matters: new photos, then the data file, then removing photos that are no longer used, so a cut connection never harms the last backup.
  */
@@ -56,6 +57,25 @@ public class DriveBackup {
         JobScheduler js = (JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
         if (js != null) js.cancel(JOB_ID);
         prefs(c).edit().clear().commit();
+    }
+
+    /** A new connection. The one before it is kept until the first backup through the new one has worked. */
+    static void connect(Context c, String url, String key, String phone, String account) throws JSONException {
+        SharedPreferences p = prefs(c);
+        JSONObject old = p.getString("url", "").isEmpty() ? null : new JSONObject(p.getAll());
+        SharedPreferences.Editor e = p.edit().clear().putString("url", url).putString("key", key).putString("phone", phone).putString("account", account);
+        if (old != null) e.putString("old", old.toString());
+        e.commit();
+    }
+
+    /** Back to the connection before the last connect(), if its first backup never worked. */
+    static boolean revert(Context c) throws JSONException {
+        String old = prefs(c).getString("old", "");
+        if (old.isEmpty()) return false;
+        JSONObject o = new JSONObject(old);
+        prefs(c).edit().clear().putString("url", o.optString("url")).putString("key", o.optString("key")).putString("phone", o.optString("phone")).putString("account", o.optString("account"))
+            .putLong("last", o.optLong("last")).putLong("bytes", o.optLong("bytes")).putInt("photos", o.optInt("photos")).putInt("skipped", o.optInt("skipped")).commit();
+        return true;
     }
 
     /** Sends the newest data now. Throws with a message for the user. */
@@ -89,7 +109,7 @@ public class DriveBackup {
             }
 
             Set<String> have = new HashSet<>();
-            JSONArray a = call(url, key, new JSONObject().put("phone", phone).put("action", "photos")).getJSONArray("names");
+            JSONArray a = call(c, url, key, new JSONObject().put("phone", phone).put("action", "photos")).getJSONArray("names");
             for (int i = 0; i < a.length(); i++) have.add(a.getString(i));
             List<String> send = new ArrayList<>();
             for (String id : keep) if (!have.contains(files.getString(id))) send.add(id);
@@ -97,22 +117,22 @@ public class DriveBackup {
             for (String id : send) {
                 if (progress != null) progress.at(done++, send.size());
                 String v = photos.getString(id), mime = v.substring(5, Math.max(5, v.indexOf(';')));
-                call(url, key, new JSONObject().put("phone", phone).put("action", "putPhoto").put("name", files.getString(id)).put("mime", mime).put("data", v.substring(v.indexOf(',') + 1)));
+                call(c, url, key, new JSONObject().put("phone", phone).put("action", "putPhoto").put("name", files.getString(id)).put("mime", mime).put("data", v.substring(v.indexOf(',') + 1)));
             }
             if (progress != null) progress.at(send.size(), send.size());
 
             String now = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ", java.util.Locale.US).format(new java.util.Date());
             String json = "{\"app\":\"office-time-tracker\",\"format\":1,\"exportedAt\":\"" + now + "\",\"auto\":true,\"data\":" + data
                 + (files.length() > 0 ? ",\"photoFiles\":" + files : "") + "}";
-            JSONObject r = call(url, key, new JSONObject().put("phone", phone).put("action", "putData").put("text", json));
+            JSONObject r = call(c, url, key, new JSONObject().put("phone", phone).put("action", "putData").put("text", json));
             if (r.optInt("length") != json.length()) throw new Refused("Drive did not keep the whole backup");
             JSONArray names = new JSONArray();
             for (String id : keep) names.put(files.getString(id));
-            call(url, key, new JSONObject().put("phone", phone).put("action", "tidy").put("keep", names));
+            call(c, url, key, new JSONObject().put("phone", phone).put("action", "tidy").put("keep", names));
 
             // disconnected or connected to another Drive meanwhile: leave the new state alone
             if (url.equals(p.getString("url", ""))) p.edit().putLong("last", System.currentTimeMillis()).putString("lastError", "").putInt("skipped", skipped)
-                .putInt("photos", keep.size()).putLong("bytes", bytes + json.length()).commit();
+                .putInt("photos", keep.size()).putLong("bytes", bytes + json.length()).remove("old").commit();
         } catch (Exception e) {
             if (url.equals(p.getString("url", ""))) p.edit().putString("lastError", message(e)).commit();
             throw e;
@@ -125,8 +145,13 @@ public class DriveBackup {
         return String.valueOf(e.getMessage());
     }
 
+    /** One request to the connected Drive: after a Google login directly, otherwise through the user's script. */
+    static JSONObject call(Context c, String url, String key, JSONObject body) throws Exception {
+        return url.startsWith(GoogleDrive.PREFIX) ? GoogleDrive.call(c, url.substring(GoogleDrive.PREFIX.length()), body) : script(url, key, body);
+    }
+
     /** One request to the script. Google answers a POST with a redirect to the page that holds the result. */
-    static JSONObject call(String url, String key, JSONObject body) throws Exception {
+    private static JSONObject script(String url, String key, JSONObject body) throws Exception {
         body.put("key", key);
         byte[] out = body.toString().getBytes("UTF-8");
         HttpURLConnection h = open(url);
