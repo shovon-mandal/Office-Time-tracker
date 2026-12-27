@@ -27,11 +27,17 @@ import java.util.Set;
 /**
  * Backup to the user's own Google Drive: after a Google login (GoogleDrive.java), or through the small script they put at
  * script.google.com (driveScript() in app.js).
- * One data file, replaced each time; every photo is its own file and is sent only once.
- * Order matters: new photos, then the data file, then removing photos that are no longer used, so a cut connection never harms the last backup.
+ * One data file, replaced each time; every photo and document is its own file and is sent only once.
+ * Order matters: new documents and photos, then the data file, then removing photos that are no longer used, so a cut connection never harms the last backup.
  */
 public class DriveBackup {
-    static final long MAX_PHOTOS = 450L * 1024 * 1024; // the promise is 500 MB in all; the rest is room for the data file
+    /** Room for documents and photos: the limit chosen in Settings (500 MB if not changed) less a tenth, which is for the data file. */
+    static long maxFiles(JSONObject data) {
+        JSONObject s = data.optJSONObject("settings");
+        int mb = s == null ? 500 : s.optInt("driveMaxMB", 500);
+        return Math.max(200, mb) * 1024L * 1024 * 9 / 10;
+    }
+
     static final int JOB_ID = 7711;
 
     interface Progress { void at(int done, int total); }
@@ -89,50 +95,73 @@ public class DriveBackup {
             String raw = read(new File(c.getFilesDir(), "ott-photos.json"));
             JSONObject photos = raw.isEmpty() ? new JSONObject() : new JSONObject(raw);
 
+            JSONObject app = new JSONObject(data);
+            long max = maxFiles(app), bytes = 0;
+            int skipped = 0;
+            List<String> keep = new ArrayList<>();
+            // documents before photos, so that they always fit
+            List<File> docs = new ArrayList<>();
+            JSONArray docFiles = new JSONArray();
+            for (File f : Documents.files(c, app)) {
+                if (bytes + f.length() > max) { skipped++; continue; }
+                bytes += f.length();
+                docs.add(f);
+                docFiles.put(f.getName());
+                keep.add(f.getName());
+            }
+
             // newest photos first, up to the limit
             List<String> ids = new ArrayList<>();
             for (java.util.Iterator<String> it = photos.keys(); it.hasNext();) ids.add(it.next());
             Collections.reverse(ids);
             JSONObject files = new JSONObject();
-            List<String> keep = new ArrayList<>();
-            long bytes = 0;
-            int skipped = 0;
+            List<String> photoIds = new ArrayList<>();
             for (String id : ids) {
                 String v = photos.optString(id);
                 int comma = v.indexOf(',');
                 if (!v.startsWith("data:") || comma < 0) continue;
                 long size = (v.length() - comma) * 3L / 4;
-                if (bytes + size > MAX_PHOTOS) { skipped++; continue; }
+                if (bytes + size > max) { skipped++; continue; }
                 bytes += size;
                 files.put(id, id + (v.startsWith("data:image/png") ? ".png" : ".jpg"));
-                keep.add(id);
+                photoIds.add(id);
+                keep.add(files.getString(id));
             }
 
             Set<String> have = new HashSet<>();
             JSONArray a = call(c, url, key, new JSONObject().put("phone", phone).put("action", "photos")).getJSONArray("names");
             for (int i = 0; i < a.length(); i++) have.add(a.getString(i));
+            for (File f : Documents.all(c, app)) if (!f.isFile() && have.contains(f.getName())) { // only Drive has it: never remove that copy
+                docFiles.put(f.getName());
+                keep.add(f.getName());
+            }
             List<String> send = new ArrayList<>();
-            for (String id : keep) if (!have.contains(files.getString(id))) send.add(id);
-            int done = 0;
+            for (String id : photoIds) if (!have.contains(files.getString(id))) send.add(id);
+            for (java.util.Iterator<File> it = docs.iterator(); it.hasNext();) if (have.contains(it.next().getName())) it.remove();
+            int done = 0, total = docs.size() + send.size();
+            for (File f : docs) {
+                if (progress != null) progress.at(done++, total);
+                call(c, url, key, new JSONObject().put("phone", phone).put("action", "putPhoto").put("name", f.getName()).put("mime", Documents.mime(f)).put("data", Documents.base64(f)));
+            }
             for (String id : send) {
-                if (progress != null) progress.at(done++, send.size());
+                if (progress != null) progress.at(done++, total);
                 String v = photos.getString(id), mime = v.substring(5, Math.max(5, v.indexOf(';')));
                 call(c, url, key, new JSONObject().put("phone", phone).put("action", "putPhoto").put("name", files.getString(id)).put("mime", mime).put("data", v.substring(v.indexOf(',') + 1)));
             }
-            if (progress != null) progress.at(send.size(), send.size());
+            if (progress != null) progress.at(total, total);
 
             String now = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ", java.util.Locale.US).format(new java.util.Date());
             String json = "{\"app\":\"office-time-tracker\",\"format\":1,\"exportedAt\":\"" + now + "\",\"auto\":true,\"data\":" + data
-                + (files.length() > 0 ? ",\"photoFiles\":" + files : "") + "}";
+                + (files.length() > 0 ? ",\"photoFiles\":" + files : "") + (docFiles.length() > 0 ? ",\"docFiles\":" + docFiles : "") + "}";
             JSONObject r = call(c, url, key, new JSONObject().put("phone", phone).put("action", "putData").put("text", json));
             if (r.optInt("length") != json.length()) throw new Refused("Drive did not keep the whole backup");
             JSONArray names = new JSONArray();
-            for (String id : keep) names.put(files.getString(id));
+            for (String name : keep) names.put(name);
             call(c, url, key, new JSONObject().put("phone", phone).put("action", "tidy").put("keep", names));
 
             // disconnected or connected to another Drive meanwhile: leave the new state alone
             if (url.equals(p.getString("url", ""))) p.edit().putLong("last", System.currentTimeMillis()).putString("lastError", "").putInt("skipped", skipped)
-                .putInt("photos", keep.size()).putLong("bytes", bytes + json.length()).remove("old").commit();
+                .putInt("photos", photoIds.size()).putLong("bytes", bytes + json.length()).remove("old").commit();
         } catch (Exception e) {
             if (url.equals(p.getString("url", ""))) p.edit().putString("lastError", message(e)).commit();
             throw e;

@@ -22,7 +22,7 @@
 <div class="toc">
 <toc title="শুরু" ids="install,first-open,setup,permissions"><toc title="প্রতিদিনের কাজ" ids="punch,ring,fix,leave-today">
 <toc title="ছুটি আর report" ids="leaves,leave-form,holidays,report"><toc title="Class আর exam" ids="routine,people,duty,teacher,swap">
-<toc title="ফোন আর data" ids="notifications,widget,id-card,backup,drive,drive-restore"><toc title="আরও" ids="customise,help">
+<toc title="ফোন আর data" ids="notifications,widget,id-card,backup,drive,drive-restore"><toc title="আরও" ids="documents,customise,help">
 </div>
 <h2>গাইডটা কীভাবে পড়বেন</h2>
 <p>সূচিপত্রের যেকোনো লাইনে চাপলে সেই পাতায় যাবে। প্রতি পাতার উপরে <b>☰ সূচিপত্র</b> বা নিচে <b>← সূচিপত্র</b> চাপলে আবার এখানে ফিরবেন।</p>
@@ -225,10 +225,20 @@
 <p>Today-তে ID card বাটন না দেখলে আগে <b>Settings → Profile</b>-এ নিজের নাম বা Employee ID দিন।</p></div><shot img="id-edit" cap="<b>ঘ.</b> বদলানো বা মোছা"></div>
 </page>
 
+<page id="documents" title="দরকারি Documents রাখা">
+<p>Certificate, চিঠি, NID বা অন্য দরকারি কাগজ অ্যাপের ভেতরেই ছবি বা PDF হিসেবে রাখুন, নিজের দেওয়া নামের group-এ সাজিয়ে।</p>
+<div class="row" style="--w:43mm"><shot img="docs-today" cap="<b>ক.</b> Today-তে Documents"><shot img="docs-add" cap="<b>খ.</b> যোগ করা"><shot img="docs-list" cap="<b>গ.</b> Group-গুলো"><shot img="docs-one" cap="<b>ঘ.</b> একটা document"></div>
+<h2>Document যোগ করা</h2><p class="where">কোথায়: Today → Documents, অথবা Settings → Documents</p><ol><li>ছবি ক: {1} <b>Documents</b> চাপুন। তারপর ছবি গ: {1} <b>Add document</b>।</li><li>ছবি খ: {1} থেকে group বাছুন, অথবা <b>New group</b> বেছে নাম লিখুন। Group না দিলে <b>Others</b>-এ যাবে।</li><li>{2} Document-এর নাম লিখুন।</li><li>{3} ছবি তুলুন, gallery থেকে নিন, অথবা PDF বাছুন। কাগজের কয়েকটা পাতা থাকলে সব এখানেই যোগ করুন।</li><li>{4} <b>Save</b> চাপুন।</li></ol>
+<h2>Document দেখা</h2><ol><li><b>একটা:</b> ছবি গ-তে {4} document-এ চাপুন। ছবি ঘ-তে {1} <b>Next</b> চাপলে ওই group-এর পরেরটা আসবে।</li><li><b>পুরো group:</b> ছবি গ-তে group-এর পাশে {3} <b>View all</b> চাপুন।</li><li><b>সব একবারে:</b> ছবি গ-তে {2} <b>View all documents</b> চাপুন। নিচে নামলে একটার পর একটা দেখাবে। <b>＋</b> চাপলে বড় হয়।</li></ol>
+<h2>বদলানো, share করা বা মোছা</h2><ol><li>ছবি ঘ: {2} <b>Share</b> দিয়ে পাঠান, {3} <b>Change</b> দিয়ে নাম, group বা পাতা বদলান, {4} <b>Delete</b> দিয়ে মুছুন।</li><li>ছবি গ: {5} ✎ দিয়ে group-এর নাম বদলান বা group মুছুন। ভেতরের document মুছবে না, <b>Others</b>-এ চলে যাবে।</li></ol>
+<div class="tip">সব document প্রতিটা backup-এর ভেতরে থাকে। Google Drive connect করা থাকলে রোজ আপনার নিজের Drive-এও যায়: <a href="#drive">পাতা {p:drive}</a>। একটা PDF সর্বোচ্চ 20 MB, আর সব document মিলে সর্বোচ্চ 100 MB।</div>
+<div class="warn">Backup ফাইলের ভেতরে আপনার document-ও থাকে, তাই ওটা অন্য কাউকে পাঠাবেন না।</div>
+</page>
+
 <page id="backup" title="হাতে backup আর restore">
 <div class="side" style="--w:62mm"><div><h2>নিজে Google Drive-এ backup রাখা</h2><p class="where">কোথায়: Settings → Backup &amp; restore</p><ol><li>{1} <b>Backup now</b> চাপুন।</li><li>Share পাতা এলে <b>Drive</b> বাছুন। নিজের Google account আর folder বেছে <b>Save</b> দিন। (নিজের WhatsApp-এও পাঠাতে পারেন।)</li><li>Drive খুলে দেখুন আজকের তারিখের <b>FacultyDay-backup.json</b> আছে কি না।</li></ol>
 <p>হাতে যতবার রাখবেন, একই নামে একটা করে নতুন ফাইল হবে। নতুন দুইটা রেখে পুরোনোগুলো মুছুন, তারপর Drive-এর Bin খালি করুন। তাহলে জায়গা ভরবে না।</p>
-<h2>ওই ফাইল থেকে ফেরত আনা</h2><ol><li>নতুন ফোনে FacultyDay install করুন।</li><li>প্রথম পাতায় <b>I have a backup file</b> চাপুন, অথবা Settings-এ {2} <b>Restore</b>।</li><li>যে তালিকা খোলে সেখানে <b>☰ → Drive</b> চেপে সবচেয়ে নতুন <b>FacultyDay-backup.json</b> বাছুন। অথবা আগে Drive থেকে download করে <b>Downloads</b> থেকে বাছুন।</li><li><b>Restore</b> চাপুন। Punch, ছুটি, class, ছবি সব ফিরে আসবে।</li></ol>
+<h2>ওই ফাইল থেকে ফেরত আনা</h2><ol><li>নতুন ফোনে FacultyDay install করুন।</li><li>প্রথম পাতায় <b>I have a backup file</b> চাপুন, অথবা Settings-এ {2} <b>Restore</b>।</li><li>যে তালিকা খোলে সেখানে <b>☰ → Drive</b> চেপে সবচেয়ে নতুন <b>FacultyDay-backup.json</b> বাছুন। অথবা আগে Drive থেকে download করে <b>Downloads</b> থেকে বাছুন।</li><li><b>Restore</b> চাপুন। Punch, ছুটি, class, ছবি, document সব ফিরে আসবে।</li></ol>
 <div class="warn">Restore করলে ওই ফোনের এখনকার data <b>মুছে গিয়ে</b> backup-এর data বসে।</div></div><shot img="backup" cap="Backup &amp; restore"></div>
 <h2>রোজ নিজে নিজে ফোনে backup</h2><p><b>Daily auto-backup</b> চালু রাখুন। {3} সময় বদলানো যায় (default রাত ১১টা)। ফাইল থাকে <b>Documents/FacultyDay/FacultyDay-backup.json</b>-এ, রোজ ওটাই replace হয়। এটা <b>ফোনের ভেতরেই থাকে</b>, তাই ফোন হারালে এটাও যাবে। রোজ ফোনের বাইরে রাখতে {4} Google Drive connect করুন: <a href="#drive">পাতা {p:drive}</a>।</p>
 <h2>অন্য অ্যাপের পুরোনো data আনা</h2><ol><li><b>Import from another app</b> চাপুন।</li><li>Work Log-এর মতো অ্যাপের <b>.db, CSV, Excel</b> বা <b>JSON</b> ফাইল বাছুন।</li><li>কোন column কোনটা, সেটা মিলিয়ে তারিখ বেছে import দিন।</li></ol>
@@ -242,8 +252,8 @@
 <li>Google অনুমতি চাইবে। Google Drive-এর পাশে টিক দেওয়ার ঘর থাকলে টিক দিন, তারপর <b>Continue</b> বা <b>Allow</b> চাপুন।</li>
 <li>ব্যস, হয়ে গেল। প্রথম backup তখনই হয়ে যায়।</li></ol>
 <div class="tip">FacultyDay শুধু নিজের বানানো ফাইলগুলোই দেখতে পায়। আপনার Drive-এর আর কিছু দেখতে পায় না।</div></div><shot img="drive-login" cap="Connect Google Drive"></div>
-<h2>Drive-এ কী কী থাকে</h2><table><tr><th>“FacultyDay” folder-এ</th><th>এটা কী</th></tr><tr><td>FacultyDay-backup.json</td><td>আপনার সব data। রোজ <b>একই ফাইল replace</b> হয়, তাই ফাইল জমে না।</td></tr><tr><td>photos</td><td>ID card আর leave form-এর ছবি। প্রতিটা একবারই পাঠানো হয়।</td></tr></table>
-<div class="tip">Backup কখনো <b>500 MB</b>-র বেশি জায়গা নেয় না; সাধারণত কয়েক MB লাগে। ছবি কখনো ওই সীমায় পৌঁছালে সবচেয়ে পুরোনোগুলো বাদ যায়, আর অ্যাপ সেটা জানায়।</div>
+<h2>Drive-এ কী কী থাকে</h2><table><tr><th>“FacultyDay” folder-এ</th><th>এটা কী</th></tr><tr><td>FacultyDay-backup.json</td><td>আপনার সব data। রোজ <b>একই ফাইল replace</b> হয়, তাই ফাইল জমে না।</td></tr><tr><td>photos</td><td>ID card আর leave form-এর ছবি, আর আপনার সব document। প্রতিটা একবারই পাঠানো হয়।</td></tr></table>
+<div class="tip">Backup কখনো <b>500 MB</b>-র বেশি জায়গা নেয় না। বদলাতে চাইলে Drive-এর বাটনগুলোর নিচে <b>Google Drive limit</b> থেকে 200 MB থেকে 10 GB পর্যন্ত বাছুন। Document আগে যায়। ছবি কখনো ওই সীমায় পৌঁছালে সবচেয়ে পুরোনোগুলো বাদ যায়, আর অ্যাপ সেটা জানায়।</div>
 <h2>আগে script দিয়ে connect করেছিলেন?</h2><p>সেটা আগের মতোই চলবে, <b>FacultyDay backup</b> folder-এ। বদলাতে চাইলে একই জায়গায় <b>Change to Google login</b> চাপুন। নতুন প্রথম backup না হওয়া পর্যন্ত script-ই চলবে। তারপর পুরোনো folder মুছে দিতে পারেন।</p>
 <p>নিজের script-ই চান? <b>Use my own script instead</b> চেপে script নিজেকে পাঠান। Computer-এ <b>script.google.com → New project</b>-এ paste করে save দিন, <b>Deploy → New deployment → Web app</b> (Execute as: <b>Me</b>, Who has access: <b>Anyone</b>) দিয়ে অনুমতি দিন, আর /exec দিয়ে শেষ হওয়া link অ্যাপে paste করুন। Script-এ গোপন key থাকে, তাই কাউকে দেবেন না।</p>
 </page>
@@ -251,12 +261,12 @@
 <page id="drive-restore" title="Google Drive থেকে restore">
 <h2>নতুন ফোনে</h2>
 <div class="row" style="--w:46mm"><shot img="drive-login-new" cap="<b>A.</b> Login"><shot img="drive-found" cap="<b>B.</b> Restore"><shot img="drive-on" cap="<b>C.</b> Connect করা আছে"></div>
-<ol><li>FacultyDay install করুন। প্রথম পাতায় <b>আগের ফোনের backup আছে</b>, তারপর <b>My backup is in Google Drive</b> চাপুন। (ওই পাতা পার হয়ে গেলে: Settings → Connect Google Drive।)</li><li>ছবি A: {1} <b>Continue with Google</b> চেপে আগের <b>একই Google account</b> বাছুন।</li><li>ছবি B: তারিখ দেখে {1} <b>Restore it to this phone</b>, তারপর <b>Restore</b> চাপুন। ছবিসহ সব ফিরে আসবে, আর এখন থেকে এই ফোন থেকেই রোজ backup হবে।</li></ol>
+<ol><li>FacultyDay install করুন। প্রথম পাতায় <b>আগের ফোনের backup আছে</b>, তারপর <b>My backup is in Google Drive</b> চাপুন। (ওই পাতা পার হয়ে গেলে: Settings → Connect Google Drive।)</li><li>ছবি A: {1} <b>Continue with Google</b> চেপে আগের <b>একই Google account</b> বাছুন।</li><li>ছবি B: তারিখ দেখে {1} <b>Restore it to this phone</b>, তারপর <b>Restore</b> চাপুন। ছবি আর document-সহ সব ফিরে আসবে, আর এখন থেকে এই ফোন থেকেই রোজ backup হবে।</li></ol>
 <div class="warn">ছবি B-তে {2} <b>Keep this phone's data</b> উল্টো কাজ করে: এই ফোনে যা আছে তা দিয়ে <b>Drive-এর backup replace</b> করে। নতুন খালি ফোনে এটা চাপবেন না।</div>
-<h2>একই ফোনে</h2><p>ছবি C: {1} <b>Save now</b> তখনই backup পাঠায়, {2} <b>Restore</b> শেষ backup ফেরত আনে, {3} <b>Disconnect Drive</b> এটা বন্ধ করে। Drive-এ রাখা backup থেকে যায়।</p>
+<h2>একই ফোনে</h2><p>ছবি C: {1} <b>Save now</b> তখনই backup পাঠায়, {2} <b>Restore</b> শেষ backup ফেরত আনে, {3} <b>Disconnect Drive</b> এটা বন্ধ করে। Drive-এ রাখা backup থেকে যায়। {4} <b>Google Drive limit</b> হলো backup সর্বোচ্চ কতটা জায়গা নিতে পারবে।</p>
 <table><tr><th>লেখা এলে</th><th>কী করবেন</th></tr><tr><td>No connection to Google Drive</td><td>কিছু না। Internet এলে নিজেই চলে যাবে।</td></tr><tr><td>Log in to Google again</td><td>লেখার নিচের <b>Log in again</b> চাপুন।</td></tr><tr><td>Google Drive was not allowed</td><td>আবার <b>Continue with Google</b> চেপে Google Drive-এর অনুমতি দিন।</td></tr><tr><td>No FacultyDay backup in …</td><td>পুরোনো ফোনে যে account ছিল সেটা দিয়ে login করুন।</td></tr><tr><td>This Google Drive is full</td><td>ওই Google account-এ কিছু জায়গা খালি করুন।</td></tr><tr><td>Another phone now uses this backup</td><td>শেষে যে ফোন connect হয়েছে শুধু সেটাই save করতে পারে, তাই পুরোনো ফোন backup নষ্ট করতে পারে না। পুরোনোটা আবার চালাতে disconnect করে connect করুন।</td></tr></table>
 <h2>Backup script দিয়ে করা হয়ে থাকলে</h2><p>ছবি A-তে {2} <b>My backup was made with a script</b>, তারপর <b>Choose the link file</b> চাপুন। <b>☰ → Drive</b> থেকে <b>FacultyDay backup</b> খুলে <b>Link for a new phone.txt</b> বেছে <b>Connect</b> চাপুন।</p>
-<p>কিছুতেই না হলে Drive-এ backup-এর folder খুলে <b>FacultyDay-backup.json</b> download করে <b>Restore</b> দিন (<a href="#backup">পাতা {p:backup}</a>)। ছবি বাদে সব ফিরবে; ছবিগুলো <b>photos</b> folder-এ আছে।</p>
+<p>কিছুতেই না হলে Drive-এ backup-এর folder খুলে <b>FacultyDay-backup.json</b> download করে <b>Restore</b> দিন (<a href="#backup">পাতা {p:backup}</a>)। ছবি আর document বাদে সব ফিরবে; ওগুলো <b>photos</b> folder-এ আছে।</p>
 </page>
 
 <page id="customise" title="নিজের মতো সাজানো">
@@ -272,7 +282,7 @@
 <p>একবার খুললে পরে internet ছাড়াও পড়া যায়। Internet থাকলে সবসময় নতুনটাই আসে।</p>
 <h2>অ্যাপ নিজেই দেখিয়ে দেবে</h2><ol><li>উপরে হলুদ <b>?</b> বাটন চাপুন। কোথায় চাপতে হবে, এক এক করে দেখাবে। সেখানে <b>Full guide (PDF)</b> চাপলে এই গাইড খুলবে।</li></ol></div><shot img="guide" cap="Settings-এর একদম উপরে"></div>
 <h2>এক নজরে: কোন কাজ কোথায়</h2>
-<div class="tiles" style="margin-bottom:2mm"><div><b>Today</b>Punch In / Out, আজকের ছুটি, note, balance, Next day, ID card</div><div><b>Days</b>Calendar, আগের দিন ঠিক করা, holiday, Leave Management, report</div><div><b>Classes</b>Routine upload, CR/ACR আর teacher-এর নম্বর, Calendar, routine PDF</div><div><b>Exam Duty</b>Invigilator list, নিজের duty, search, CI, swap</div><div><b>Remind</b>Meeting, class test, deadline-এর reminder</div><div><b>Settings</b>Update, profile, notification, widget, backup, theme, গাইড</div></div>
+<div class="tiles" style="margin-bottom:2mm"><div><b>Today</b>Punch In / Out, আজকের ছুটি, note, balance, Next day, ID card, Documents</div><div><b>Days</b>Calendar, আগের দিন ঠিক করা, holiday, Leave Management, report</div><div><b>Classes</b>Routine upload, CR/ACR আর teacher-এর নম্বর, Calendar, routine PDF</div><div><b>Exam Duty</b>Invigilator list, নিজের duty, search, CI, swap</div><div><b>Remind</b>Meeting, class test, deadline-এর reminder</div><div><b>Settings</b>Update, profile, notification, widget, backup, theme, গাইড</div></div>
 <h2>Privacy</h2><p>অ্যাপ চালাতে login লাগে না, অ্যাপের কোনো server নেই। Data থাকে আপনার ফোনে, আর নিজে connect করলে আপনার নিজের Google Drive-এ। Internet লাগে শুধু সেটায়, আপডেটে আর এই গাইডে।</p>
 <div class="mini">{qr}<div><b>Colleague-কে দিতে চাইলে এই QR দেখান</b><br><a href="{apk}">Download FacultyDay.apk</a><br>Developed by Shovon Mandal, Lecturer, Department of CSE,<br>Northern University of Business and Technology Khulna · <a href="https://shovon-mandal.github.io/">shovon-mandal.github.io</a></div></div>
 </page>

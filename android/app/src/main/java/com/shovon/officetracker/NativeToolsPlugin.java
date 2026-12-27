@@ -397,6 +397,7 @@ public class NativeToolsPlugin extends Plugin {
                     String where = BackupScheduler.backupNow(getContext());
                     JSObject r = new JSObject();
                     r.put("where", where);
+                    r.put("uri", Uri.fromFile(BackupScheduler.readyFile(getContext())).toString());
                     call.resolve(r);
                 } catch (Exception e) {
                     call.reject(String.valueOf(e.getMessage()));
