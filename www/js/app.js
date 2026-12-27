@@ -1795,7 +1795,7 @@ function renderSettings() {
     ${s.dutyEndOn !== false ? `<label class="lbl">Minutes before exam ends (comma separated — add or remove)</label><input id="sDEM" inputmode="numeric" value="${(s.dutyEndMins || [10, 5, 1]).join(', ')}">` : ''}
     <div class="switch"><span><b>Class ends</b><br><span class="muted small">Notification before each class ends</span></span><input type="checkbox" id="sCE" ${s.classEndOn !== false ? 'checked' : ''}></div>
     ${s.classEndOn !== false ? `<label class="lbl">Minutes before class ends (comma separated — add or remove)</label><input id="sCEM" inputmode="numeric" value="${(s.classEndMins || [3]).join(', ')}">` : ''}
-    <div class="switch"><span><b>Punch reminders</b><br><span class="muted small">At office start, and 30 min after office start or your first class / duty / reminder if you have not punched in. If you have not punched out: after office time or your last class / duty ends, and late in the evening (times below). Also when today's need is complete.</span></span><input type="checkbox" id="sNP" ${s.notifyPunch ? 'checked' : ''}></div>
+    <div class="switch"><span><b>Punch reminders</b><br><span class="muted small">At office start. If you have not punched in: two more, starting 30 min after office start or your first class / duty / reminder. If you have not punched out: after office time or your last class / duty ends, and late in the evening (times below). Also when today's need is complete.</span></span><input type="checkbox" id="sNP" ${s.notifyPunch ? 'checked' : ''}></div>
     ${s.notifyPunch ? `<label class="lbl">Punch-out reminder: minutes after office time / duty ends (comma separated — add or remove, up to ${MAX_OUT})</label><input id="sOM" inputmode="numeric" placeholder="Off" value="${(s.outMins || []).join(', ')}">
     <label class="lbl">Still not punched out: remind me at</label>
     ${(s.outLate || []).map((t, i) => `<div class="row" style="margin-bottom:8px"><input type="time" class="grow" data-late="${i}" value="${esc(t)}"><button class="btn sm" data-late-x="${i}" aria-label="Remove ${m12(t2m(t))}">✕</button></div>`).join('')}
@@ -3641,14 +3641,17 @@ async function schedulePunchNotifications() {
     if (i === 0 && (S.active || recOf(k).in)) continue;
     const work = dayType(k) === 'work', officeM = work && sch && sch[0] ? t2m(sch[0]) : null;
     const task = work || recOf(k).present ? firstTaskOf(d, officeM) : null;
-    if (task && task.m !== officeM) { // at the same minute as office start, the office reminder below is enough
-      const at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, task.m + PUNCH_IN_AFTER).getTime();
-      if (at > Date.now()) list.push({ id: N_PUNCH_REMIND + 20 + i, title: '⏰ Did you punch in?', body: `${task.t} started at ${m12(task.m)} and you have not punched in today. Tap ▶ Punch In below.`, schedule: { at: new Date(at), allowWhileIdle: true }, channelId: 'classes', smallIcon: 'ic_stat_notify', actionTypeId: 'fdPunchIn' });
+    // "Forgot to punch in?" comes twice: 30 min after the day starts (office time or first task), then 30 min later, or 30 min after the later of the two if that is further away
+    const starts = [officeM == null ? null : { m: officeM, t: 'Your office time' }, task].filter(Boolean).sort((a, b) => a.m - b.m);
+    if (starts.length) {
+      const first = starts[0], last = starts[starts.length - 1];
+      [[first, first.m + PUNCH_IN_AFTER], [last, Math.max(first.m + 2 * PUNCH_IN_AFTER, last.m + PUNCH_IN_AFTER)]].forEach(([x, m], j) => {
+        const t = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, m).getTime();
+        if (t > Date.now()) list.push({ id: N_PUNCH_REMIND + 10 * (j + 1) + i, title: '⏰ Forgot to punch in?', body: `${x.t} started at ${m12(x.m)} and you have not punched in today. Tap ▶ Punch In below.`, schedule: { at: new Date(t), allowWhileIdle: true }, channelId: 'classes', smallIcon: 'ic_stat_notify', actionTypeId: 'fdPunchIn' });
+      });
     }
     if (officeM == null) continue;
-    const at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, t2m(sch[0])).getTime();
-    const late = at + 30 * 60000;
-    if (late > Date.now()) list.push({ id: N_PUNCH_REMIND + 10 + i, title: '⏰ Forgot to punch in?', body: `Your office time started at ${m12(t2m(sch[0]))} and you have not punched in today. Tap ▶ Punch In below.`, schedule: { at: new Date(late), allowWhileIdle: true }, channelId: isNative ? 'classes' : undefined, smallIcon: 'ic_stat_notify', actionTypeId: 'fdPunchIn' });
+    const at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, officeM).getTime();
     if (at > Date.now()) list.push({ id: N_PUNCH_REMIND + i, title: '🕘 Office time', body: `Office today ${m12(t2m(sch[0]))} – ${m12(t2m(sch[1]))}. Don't forget to punch in.`, schedule: { at: new Date(at), allowWhileIdle: true }, channelId: 'timer', smallIcon: 'ic_stat_notify', actionTypeId: 'fdPunchIn' });
   }
   if (list.length) await safe(() => LN.schedule({ notifications: list }));
@@ -3861,6 +3864,7 @@ async function permissionsScreen(first) {
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
   { id: 94, ver: '1.1.90', date: '27 Dec 2026', items: [
+    '⏰ "Forgot to punch in?" now comes twice if you have not punched in: 30 minutes after your office time or first class / duty / reminder starts, then once more.',
     '⏰ "Forgot to punch out?" now comes 30 minutes after your office time or your last class / exam duty ends, whichever is later.',
     '🌙 Still not punched out at 10 PM? A notification tells you. You can punch out, cancel, or set the time by hand.',
     '✎ Edit: you can now type the punch-out time while the timer is running.',
@@ -4205,7 +4209,7 @@ const HELP = {
   profile: ['Profile', 'Your name and routine initial. Choose yourself from the teacher list and your classes load from the routine automatically.'],
   job: ['Job settings', 'Office hours per week (36h → 6h per working day), weekend days, the month cycle (26 → 25) and which day the week starts. With "Weeks stay inside the month" on, a week is cut at the month start/end, so a short first week (e.g. Fri 26 → Mon) is counted on its own.'],
   schedule: ['Schedule & target', '<b>My target</b> = your office start → end for that weekday (e.g. Sat 4h, Thu 8h). Today\'s timer and Left/Extra use it.<br><b>Office average</b> = weekly office hours ÷ working days (36h ÷ 6 = 6h). Balance for the week, 10 days and month uses this average. If your day\'s target is not enough to keep the average, Today warns you (can be turned off).'],
-  notifications: ['Notifications', 'Class reminders before each class, punch-in reminder at office time and 30 minutes after your first task, punch-out reminders after office time or your last class / duty ends and at 10 PM (you can change and add times), and an alert when today\'s target is complete. Tap <b>Permissions</b> to allow exact alarms and battery Unrestricted so reminders arrive on time.'],
+  notifications: ['Notifications', 'Class reminders before each class, punch-in reminder at office time and two more if you have not punched in (from 30 minutes after office time or your first task), punch-out reminders after office time or your last class / duty ends and at 10 PM (you can change and add times), and an alert when today\'s target is complete. Tap <b>Permissions</b> to allow exact alarms and battery Unrestricted so reminders arrive on time.'],
   classNotif: ['Class reminders', 'Notification before each class showing Room → Section → Time → Course. Set the minutes (default 5 and 2). Skipped on leave and holidays.'],
   backup: ['Backup & restore', '<b>Backup now</b> saves all your data to a file — keep it in Drive/WhatsApp. After reinstalling, <b>Restore</b> that file to get everything back.<br><br><b>Daily auto-backup</b> runs every day at the set time (default 11:00 PM), even when the app is closed, and updates one file: <b>Documents/FacultyDay/FacultyDay-backup.json</b>. It is the same file every day (always the newest data). To restore, pick that file in Restore.<br><br><b>Google Drive auto-backup</b> (optional) sends the same data to your own Google Drive at that time. Log in with Google once and choose the account; FacultyDay sees only its own files there. It keeps one file, replaced each time, plus your photos, never more than 500 MB. If there is no internet it waits until there is.'],
   worklog: ['Import from another app', 'Bring in data from any other time-tracking app: its database (.db, e.g. worklog.db), CSV, Excel (.xlsx) or JSON export.<br><br>Columns (start, end, date, hours, note) are detected automatically and you can change them. Leave / holiday / weekend notes become day statuses. Choose the date range — days that already exist are updated.'],
