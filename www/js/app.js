@@ -876,20 +876,29 @@ async function punch() {
   schedulePunchNotifications(); scheduleMonthSummary(); scheduleWeekSummary();
 }
 
-// never punched out (an earlier day, or today from the late reminder) → ask when they left
+// punched in on an earlier day and never punched out → ask for that day's out time
 function forgotPunchOut() {
   const ak = dkey(new Date(S.active.in)), day = pkey(ak), sc = st().schedule[day.getDay()] || [];
-  const today = ak === todayKey(), nowM = new Date().getHours() * 60 + new Date().getMinutes(), we = today && workEndOf(day);
-  const inM = new Date(S.active.in).getHours() * 60 + new Date(S.active.in).getMinutes(), def0 = Math.max(inM + 1, (we ? we.m : t2m(sc[1])) || inM + dailyMin()), def = today ? Math.min(def0, nowM) : def0;
-  openModal(`<h2>Forgot to punch out?</h2><p class="muted">You punched in on <b>${fmtDL(day)}</b> at <b>${ts12(S.active.in)}</b> and did not punch out.<br>When did you leave${today ? '' : ' that day'}?${today ? ' Still in office? Cancel, and tap ■ Punch Out when you leave.' : ''}</p>
+  const inM = new Date(S.active.in).getHours() * 60 + new Date(S.active.in).getMinutes(), def = Math.max(inM + 1, t2m(sc[1]) || inM + dailyMin());
+  openModal(`<h2>Forgot to punch out?</h2><p class="muted">You punched in on <b>${fmtDL(day)}</b> at <b>${ts12(S.active.in)}</b> and did not punch out.<br>When did you leave that day?</p>
     <label class="lbl">Punch-out time on ${fmtD(day)}</label><input type="time" id="fpT" value="${m2t(Math.min(def, 1439))}">
     <div class="grid2" style="margin-top:14px"><button class="btn" id="fpNo">Cancel</button><button class="btn primary" id="fpOk">Save</button></div>`);
   $('#fpNo').onclick = closeModal;
   $('#fpOk').onclick = () => { const m = t2m($('#fpT').value); if (m == null || m <= inM) return toast('Choose a time after ' + ts12(S.active.in));
-    if (today && m > nowM) return toast('That time has not come yet');
     const r = dayRec(ak), out = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, m).getTime();
     r.in = S.active.in; r.out = out; r.outs = [...(r.outs || []), { at: out, type: 'edit' }]; S.active = null; save(); closeModal();
-    toast(`Saved: out at ${ts12(out)} ${today ? 'today ✓' : `on ${fmtD(day)}. Now you can punch in for today.`}`, 4000); renderHome(); schedulePunchNotifications(); };
+    toast(`Saved: out at ${ts12(out)} on ${fmtD(day)}. Now you can punch in for today.`, 4000); renderHome(); schedulePunchNotifications(); };
+}
+// from the 10 PM reminder: only a box, which can be cancelled. The time by hand is set in Edit.
+function latePunchBox() {
+  const k = dkey(new Date(S.active.in));
+  if (k !== todayKey()) return forgotPunchOut();
+  openModal(`<h2>🌙 You have not punched out</h2><p class="muted">Punched in today at <b>${ts12(S.active.in)}</b>.<br>If you forgot, you can set the time by hand in Edit.</p>
+    <button class="btn block" id="lpEdit" style="margin-top:14px">✎ Edit</button>
+    <div class="grid2" style="margin-top:8px"><button class="btn" id="lpNo">Cancel</button><button class="btn bad" id="lpOut">■ Punch Out</button></div>`);
+  $('#lpNo').onclick = closeModal;
+  $('#lpEdit').onclick = () => editDay(k);
+  $('#lpOut').onclick = () => { closeModal(); punch(); };
 }
 async function setStatus(s) {
   const k = todayKey(), r = dayRec(k);
@@ -955,7 +964,7 @@ function editDay(k) {
     <label class="lbl">${['cl', 'ml', 'ol'].includes(status) ? 'Leave reason' : 'Reason / Holiday name'}</label><input id="edReason" value="${esc(reason)}" placeholder="optional">
     ${['cl', 'ml', 'ol', 'holiday', 'weekend'].includes(status) && !vIn && !vOut && !isActive && !showPunch ? `<button class="btn sm" id="edShowPunch" style="margin-top:10px">🕘 Add punch time / target (optional)</button>` : `
     <div class="grid2"><div><label class="lbl">Punch in${['cl', 'ml', 'ol'].includes(status) ? ' <span class="muted">(optional)</span>' : ''}</label><input type="time" id="edIn" value="${vIn}"></div>
-    <div><label class="lbl">Punch out ${isActive ? '(running)' : ''}</label><input type="time" id="edOut" value="${vOut}" ${isActive ? 'disabled' : ''}></div></div>
+    <div><label class="lbl">Punch out ${isActive ? '(running)' : ''}</label><input type="time" id="edOut" value="${vOut}"></div></div>
     ${k === todayKey() ? outHistoryHTML(r) : ''}
     <label class="lbl">Target for this day (h:mm) — leave empty for default ${hm(weekdayTarget(d.getDay()))}</label><input ${DUR_ATTR} id="edTarget" value="${vTarget}" placeholder="${(weekdayTarget(d.getDay()) / 60).toFixed(2).replace(/\.?0+$/, '')}">
     ${vIn || vOut ? '<button class="btn sm" id="edClear" style="margin-top:8px">Clear time</button>' : ''}`}
@@ -973,11 +982,12 @@ function editDay(k) {
       collect();
       const base = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
       const nIn = vIn ? base + t2m(vIn) * 60000 : null;
-      let nOut = !isActive && vOut ? base + t2m(vOut) * 60000 : null;
+      let nOut = vOut ? base + t2m(vOut) * 60000 : null;
       if (nIn && nOut && nOut < nIn) nOut += 86400000;
+      if (isActive && nOut && (!nIn || nOut > Date.now())) return toast(nIn ? 'Punch out must be after punch in and not later than now' : 'Enter the punch-in time too');
       const changes = [];
       if ((nIn || null) !== (origIn || null)) changes.push(`Punch in: ${origIn ? ts12(origIn) : '—'} → <b>${nIn ? ts12(nIn) : '—'}</b>`);
-      if (!isActive && (nOut || null) !== (origOut || null)) changes.push(`Punch out: ${origOut ? ts12(origOut) : '—'} → <b>${nOut ? ts12(nOut) : '—'}</b>`);
+      if ((nOut || null) !== (origOut || null)) changes.push(`Punch out: ${origOut ? ts12(origOut) : '—'} → <b>${nOut ? ts12(nOut) : '—'}</b>`);
       if (status !== dayType(k)) changes.push(`Status: ${TYPE_LABEL[dayType(k)]} → <b>${TYPE_LABEL[status]}</b>`);
       { const tm0 = parseDur(vTarget); if ((tm0 == null ? null : tm0) !== (r.target == null ? null : r.target)) changes.push(`Target: → <b>${tm0 == null ? 'default' : hm(tm0)}</b>`); }
       if (reason.trim() !== (reasonOf(k) || '')) changes.push(`Reason: <b>${esc(reason.trim()) || '—'}</b>`);
@@ -995,8 +1005,9 @@ function editDay(k) {
       rec.status = status === auto ? 'auto' : status;
       rec.reason = holidayOf(k) && reason.trim() === holidayOf(k).name ? '' : reason.trim(); rec.note = note;
       { const tm = parseDur(vTarget); if (tm != null) rec.target = tm; else delete rec.target; }
-      if (isActive) { if (nIn) { S.active.in = nIn; rec.in = nIn; } else { S.active = null; delete rec.in; } }
+      if (isActive && !nOut) { if (nIn) { S.active.in = nIn; rec.in = nIn; } else { S.active = null; delete rec.in; } }
       else {
+        if (isActive) S.active = null; // the time by hand ends the running timer
         if (nIn) rec.in = nIn; else delete rec.in;
         if (nOut && nOut !== origOut) rec.outs = [...(rec.outs || []), { at: nOut, type: 'edit', when: Date.now() }];
         if (nOut) rec.out = nOut; else { delete rec.out; rec.outs = []; }
@@ -3622,8 +3633,8 @@ async function schedulePunchNotifications() {
     const d = new Date(S.active.in), end = workEndOf(d);
     const at = m => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, m).getTime(), ok = t => t > Date.now() && t > S.active.in;
     const n = { channelId: 'classes', smallIcon: 'ic_stat_notify' };
-    if (end && S.active.in < at(end.m)) (st().outMins || []).slice(0, MAX_OUT).forEach((m, i) => { if (ok(at(end.m + m))) list.push({ ...n, id: N_PUNCH_OUT + i, title: '⏰ Forgot to punch out?', body: `Your ${end.t} ended at ${m12(end.m)} and you have not punched out. Leaving? Tap ■ Punch Out below.`, schedule: { at: new Date(at(end.m + m)), allowWhileIdle: true }, actionTypeId: 'fdPunchOut' }); });
-    (st().outLate || []).slice(0, MAX_OUT).forEach((t, i) => { if (ok(at(t2m(t)))) list.push({ ...n, id: N_PUNCH_OUT + MAX_OUT + i, title: '🌙 You have not punched out', body: `Punched in at ${ts12(S.active.in)}, still no punch out. Forgot? Tap ✎ Set time and enter when you left.`, schedule: { at: new Date(at(t2m(t))), allowWhileIdle: true }, actionTypeId: 'fdPunchLate', extra: { setOut: 1 } }); });
+    if (end && S.active.in < at(end.m)) (st().outMins || []).slice(0, MAX_OUT).forEach((m, i) => { if (ok(at(end.m + m))) list.push({ ...n, id: N_PUNCH_OUT + i, title: '⏰ Forgot to punch out?', body: `Your ${end.t} ended at ${m12(end.m)} and you have not punched out. To set the time by hand, use ✎ Edit on Today.`, schedule: { at: new Date(at(end.m + m)), allowWhileIdle: true }, actionTypeId: 'fdPunchOut' }); });
+    (st().outLate || []).slice(0, MAX_OUT).forEach((t, i) => { if (ok(at(t2m(t)))) list.push({ ...n, id: N_PUNCH_OUT + MAX_OUT + i, title: '🌙 You have not punched out', body: `Punched in at ${ts12(S.active.in)}, still no punch out. Forgot? You can set the time by hand in Edit.`, schedule: { at: new Date(at(t2m(t))), allowWhileIdle: true }, actionTypeId: 'fdPunchOut', extra: { late: 1 } }); });
   }
   for (let i = 0; i < 7; i++) {
     const d = addDays(new Date(), i), k = dkey(d), sch = st().schedule[d.getDay()];
@@ -3760,14 +3771,14 @@ function onNotifAction(a) {
     if (isIn ? (S.active || recOf(tk).in) : !S.active) { closeModal(); homeView = 'today'; if (tab !== 'home') go('home'); else renderHome(); return toast(isIn ? 'Already punched in today ✓' : 'Not punched in now'); }
     return setTimeout(() => handleDeep('facultyday://punch'), 300);
   }
-  if (act === 'setOut' || ex.setOut) return setTimeout(() => { closeModal(); homeView = 'today'; if (tab !== 'home') go('home'); else renderHome(); if (S.active) forgotPunchOut(); else toast('Already punched out ✓'); }, 300);
+  if (ex.late) return setTimeout(() => { closeModal(); homeView = 'today'; if (tab !== 'home') go('home'); else renderHome(); if (S.active) latePunchBox(); else toast('Already punched out ✓'); }, 300);
   if (ex.month) return setTimeout(() => monthSummaryOpen(ex.month), 300);
   if (ex.week) return setTimeout(() => monthSummaryOpen(ex.week, 'week'), 300);
   if (act === 'backup' || ex.backup) return setTimeout(() => { closeModal(); go('settings'); backupNow(); }, 300);
 }
 async function setupChannels() {
   if (!isNative || !LN) return;
-  await safe(() => LN.registerActionTypes({ types: [{ id: 'fdPunchIn', actions: [{ id: 'punchIn', title: '▶ Punch In' }] }, { id: 'fdPunchOut', actions: [{ id: 'punchOut', title: '■ Punch Out' }] }, { id: 'fdPunchLate', actions: [{ id: 'setOut', title: '✎ Set time' }, { id: 'punchOut', title: '■ Punch Out' }] }, { id: 'fdBackup', actions: [{ id: 'backup', title: '📤 Save backup now' }] }] }));
+  await safe(() => LN.registerActionTypes({ types: [{ id: 'fdPunchIn', actions: [{ id: 'punchIn', title: '▶ Punch In' }] }, { id: 'fdPunchOut', actions: [{ id: 'punchOut', title: '■ Punch Out' }] }, { id: 'fdBackup', actions: [{ id: 'backup', title: '📤 Save backup now' }] }] }));
   await safe(() => LN.createChannel({ id: 'classes', name: 'Class reminders', importance: 5, vibration: true, visibility: 1 }));
   await safe(() => LN.createChannel({ id: 'timer', name: 'Office timer', importance: 3, vibration: false, visibility: 1 }));
 }
@@ -3851,7 +3862,8 @@ async function permissionsScreen(first) {
 const CHANGELOG = [
   { id: 94, ver: '1.1.90', date: '27 Dec 2026', items: [
     '⏰ "Forgot to punch out?" now comes 30 minutes after your office time or your last class / exam duty ends, whichever is later.',
-    '🌙 Still not punched out at 10 PM? A notification tells you. Tap Set time to enter when you left, or Punch Out as usual.',
+    '🌙 Still not punched out at 10 PM? A notification tells you. You can punch out, cancel, or set the time by hand.',
+    '✎ Edit: you can now type the punch-out time while the timer is running.',
     '🕙 Change these times or add more in Settings → Notifications, under Punch reminders.'] },
   { id: 93, ver: '1.1.89', date: '27 Dec 2026', items: [
     '⏰ "Did you punch in?" comes 30 minutes after the first class, exam duty or reminder of the day starts, if you have not punched in. If you have, nothing comes.',
