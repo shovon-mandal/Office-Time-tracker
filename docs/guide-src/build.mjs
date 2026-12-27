@@ -27,7 +27,7 @@ const CROP = {
   undo: [.662, 1], 'punch-again': [.662, 1], forgot: [.662, 1], 'edit-day': [.238, 1], 'holiday-today': [.242, .52], 'leave-today': [.06, .795], 'leave-mgmt': [.077, 1],
   'leave-form': [.077, 1], 'leave-preview': [.166, 1], holidays: [.077, 1], 'next-day': [0, .832], 'download-data': [.309, 1], 'routine-empty': [0, .906], routine: [0, .906],
   'add-class': [.392, 1], people: [.09, .91], 'class-buttons': [.058, .5], 'duty-empty': [0, .665], 'my-duties': [0, .925], 'teacher-profile': [.54, 1], 'duty-by-date': [0, .906], swap: [.592, 1],
-  reminders: [0, .546], 'new-reminder': [.456, 1], notifications: [.078, .903], widget: [.088, .478], 'id-today': [0, .355], 'id-add': [.304, 1], 'id-view': [0, .666], 'id-edit': [.304, 1],
+  reminders: [0, .546], 'new-reminder': [.456, 1], notifications: [.078, .74], widget: [.088, .478], 'id-today': [0, .355], 'id-add': [.304, 1], 'id-view': [0, .666], 'id-edit': [.304, 1],
   'docs-today': [0, .355], 'docs-add': [.455, 1], 'docs-list': [.09, 1], 'docs-one': [.07, 1],
   backup: [.078, .905], 'drive-login': [.5, 1], 'drive-on': [.07, .7], 'drive-login-new': [.5, 1], 'drive-found': [.53, 1], 'job-settings': [.078, .904], schedule: [.078, .904], dark: [0, .827], guide: [0, .238],
 };
