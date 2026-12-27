@@ -73,7 +73,7 @@ const DEFAULTS = {
     name: '', initial: '', weekend: [1], weeklyHours: 36, cycleStart: 26, cycleEnd: 25, showManFlag: true, showHelp: true, autoUpdate: false, fontSize: 'n', cz: {}, hintOpen: false, animations: true, animStyle: 'tab', animSpeed: 'normal', swipeTabs: true, scrollReveal: true, splash: true, timerNotif: true, payMode: 'month', payDays: 15, payAnchor: '', segMode: 'default', segEvery: 10, segStarts: [],
     weekStartMode: 'auto', weekStart: 2, schedule: DEFAULT_SCHEDULE, theme: 'auto', countAll: false, countWeekend: false, countLeave: false, countHoliday: false, leaveCL: 15, leaveML: 10, leaveStart: '12-26',
     notifyClass: true, notifyMins: [5, 2], classEndOn: true, classEndMins: [3], tnNow: true, tnNext: true, nbNow: true, nbNext: true, nbAlways: false, nbNeed: true, nbFinish: false, nbBal: false, dutyEndOn: true, dutyEndMins: [10, 5, 1], notifyPunch: true, outMins: [30], outLate: ['22:00'], remMins: 5, invigOn: true, invigNotify: true, classesOn: true, showPct: false, balKind: 'auto', targetFromSchedule: false, needHint: true, hintKind: 'seg', nightSummary: true, nightTime: '21:00', monthSummary: true, dayTargets: {}, progressShow: { today: true, week: true, seg: true, month: true }, contactGroup: 'NUBTK', semester: '', semesterEnd: '',
-    autoBackup: true, backupTime: '23:00',
+    autoBackup: true, backupTime: '23:00', driveMaxMB: 500,
   },
   days: {},          // 'YYYY-MM-DD' -> { status, reason, note, in, out, outs:[{at,type,when}], ins:[...] }
   reminders: [],     // { id, title, note, date, time, done }
@@ -83,6 +83,7 @@ const DEFAULTS = {
   active: null,      // { in: ms }  (persisted, so killing the app never stops the timer)
   classes: [],       // { id, day, start, end, room, section, course, program, source }
   routine: null,     // { semester, effective, faculty, crs, classes, importedAt }
+  docs: { groups: [], items: [] }, // documents: groups { id, name }, items { id, g, name, at, files: [{ f, size, w, h, label }] }
   calendarIds: [],
   meta: { created: Date.now(), lastAutoBackup: '', lastUpdateCheck: 0, notifiedVersion: 0, update: null },
 };
@@ -118,6 +119,7 @@ function normalize(d) {
     if (!out.meta.since) out.meta.since = ks[0] || dkey(new Date());
     else if (ks[0] && ks[0] < out.meta.since) out.meta.since = ks[0]; }
   if (out.settings.initial) out.settings.initial = String(out.settings.initial).toUpperCase();
+  { const D = out.docs || {}; out.docs = { groups: Array.isArray(D.groups) ? D.groups : [], items: (Array.isArray(D.items) ? D.items : []).filter(d => d && Array.isArray(d.files)) }; }
   out.days = out.days || {}; out.classes = out.classes || []; out.reminders = out.reminders || []; out.holidays = out.holidays || [];
   // migrate old multi-session format -> first in / last out
   for (const k of Object.keys(out.days)) {
@@ -594,6 +596,7 @@ function czPeek(id, c) {
   const leaveY = (() => { const [m, d] = (s.leaveStart || '12-26').split('-').map(Number); return `${d} ${MON[m - 1]}`; })();
   const fixed = {
     'settings:profile': `${esc(s.name || '—')} · ${esc(s.initial || '—')}${s.designation ? ' · ' + esc(s.designation) : ''}${s.dept ? ', ' + esc(s.dept) : ''}${s.empId ? ' · ID ' + esc(s.empId) : ''}`,
+    'settings:documents': S.docs.items.length ? `${S.docs.items.length} saved` : 'Nothing saved yet',
     'settings:job-settings': `${hm(dailyMin())}/day · ${s.weeklyHours || 36}h/week · weekend ${(s.weekend || []).map(d => DOW[d]).join(', ') || '—'}`,
     'settings:text-size': FS[s.fontSize || 'n'],
     'settings:animations': s.animations === false ? 'Off' : `On · ${s.animStyle || 'tab'}`,
@@ -676,7 +679,7 @@ function renderHome() {
   const updBanner = '' && upd ? `<div class="banner" style="background:var(--primary-soft);color:var(--primary);display:flex;align-items:center;gap:8px"><span class="grow">🆕 New version <b>${esc(upd.tag)}</b> available</span><button class="btn sm primary" data-act="doUpdate">Update</button></div>` : '';
   const isLeave = ['cl', 'ml', 'ol'].includes(status), showPhoto = isLeave || (status !== 'work' && (rec.present || rec.in || S.active));
   const punchedOut = rec.out && !S.active;
-   const idStrip = st().name || st().empId ? `<div class="idstrip"><div class="idav">${esc(((st().name || st().initial || '?').match(/\b\w/g) || ['?']).slice(0, 2).join('').toUpperCase())}</div><div class="grow"><div class="idname">${esc(st().name || '')}${st().initial ? ` <span class="muted">(${esc(st().initial)})</span>` : ''}</div>${st().designation || st().dept ? `<div class="idsub">${esc([st().designation, st().dept].filter(Boolean).join(' · '))}</div>` : ''}<div class="idsub">${st().empId ? `🪪 Employee ID: <b>${esc(st().empId)}</b>` : `<a data-act="goSettings" class="linkbtn">＋ Add your employee ID</a>`}</div></div><button class="btn sm" data-act="idCard">🪪 ID card${idPages().length ? '' : ' ＋'}</button></div>` : '';
+   const idStrip = st().name || st().empId ? `<div class="idstrip"><div class="idav">${esc(((st().name || st().initial || '?').match(/\b\w/g) || ['?']).slice(0, 2).join('').toUpperCase())}</div><div class="grow"><div class="idname">${esc(st().name || '')}${st().initial ? ` <span class="muted">(${esc(st().initial)})</span>` : ''}</div>${st().designation || st().dept ? `<div class="idsub">${esc([st().designation, st().dept].filter(Boolean).join(' · '))}</div>` : ''}<div class="idsub">${st().empId ? `🪪 Employee ID: <b>${esc(st().empId)}</b>` : `<a data-act="goSettings" class="linkbtn">＋ Add your employee ID</a>`}</div></div><div class="idbtns"><button class="btn sm" data-act="idCard">🪪 ID card${idPages().length ? '' : ' ＋'}</button><button class="btn sm" data-act="docs">📁 Documents</button></div></div>` : '';
   view.innerHTML = `${updBanner}${banner}${idStrip}
   <div class="card punch" style="position:relative">
     <div class="topline"><span class="tl-st ${status}">${{ work: '🏢', cl: '😄', ml: '🩺', ol: '🌴', holiday: '🔐', weekend: '😊' }[status] || ''} <b>${TYPE_LABEL[status]}${reasonOf(k) ? ' · ' + esc(reasonOf(k)) : ''}${rec.present && status !== 'work' ? ' · Present' : ''}</b></span>${sch[0] && status === 'work' ? `<span class="tl-dot">·</span><span>Your target ${m12(t2m(sch[0]))} – ${m12(t2m(sch[1]))} ${ib('myTarget')}</span>` : ''}<span class="tl-i">${ib('punch')}</span></div>
@@ -1543,9 +1546,9 @@ function periodSettingsHTML(s) {
 }
 // ---- Settings: groups, a short "what's inside" line on each card, and your own order ----
 const SET_GROUPS = [['top', '⭐ Most used'], ['phone', '📱 Phone, alerts & backup'], ['look', '🎨 Look & help'], ['more', '⚙️ More']];
-const SET_DEFAULT = { top: ['profile', 'features', 'job-settings', 'schedule-target', 'leave-per-year', 'leave-form', 'holiday-list', 'notifications'], phone: ['widget-shortcuts', 'notification-bar-now-next', 'permissions', 'backup-restore'], look: ['text-size', 'animations', 'tutorial'], more: ['manual-changes', 'share-this-app'] };
+const SET_DEFAULT = { top: ['profile', 'documents', 'features', 'job-settings', 'schedule-target', 'leave-per-year', 'leave-form', 'holiday-list', 'notifications'], phone: ['widget-shortcuts', 'notification-bar-now-next', 'permissions', 'backup-restore'], look: ['text-size', 'animations', 'tutorial'], more: ['manual-changes', 'share-this-app'] };
 const SET_DESC = {
-  'profile': 'Name, initial, designation, department, employee ID', 'job-settings': 'Office hours a day / week, weekend, pay month',
+  'profile': 'Name, initial, designation, department, employee ID', 'documents': 'Certificates, letters, NID and other papers', 'job-settings': 'Office hours a day / week, weekend, pay month',
   'schedule-target': 'Your own office time for each weekday', 'leave-per-year': 'CL / ML quota and when the leave year starts', 'leave-form': 'NUBTK form, or upload your own Word form',
   'holiday-list': 'Add holidays one by one or paste many', 'notifications': 'Class, exam / class end, punch, night and month-end reminders',
   'widget-shortcuts': 'Home-screen widget, timer in the notification bar', 'notification-bar-now-next': 'What the notification bar and the Now / Next boxes show', 'permissions': 'Notifications, exact alarm, battery saver',
@@ -1602,11 +1605,11 @@ function setStar(k) {
 // ---- Settings search: finds a setting by its title, by what is written in it, or by these other words for it (English / Bangla) ----
 const SET_WORDS = {
   'user-guide': 'manual help pdf how to tutorial bangla english গাইড সাহায্য নিয়ম', 'app-update': 'new version upgrade download install latest আপডেট নতুন ভার্সন',
-  'profile': 'teacher photo picture id card নাম প্রোফাইল পদবি আইডি কার্ড ছবি', 'job-settings': 'salary pay period month cycle block week percent off day friday অফিস সময় ঘণ্টা মাস সাপ্তাহিক ছুটি বেতন',
+  'profile': 'teacher photo picture id card নাম প্রোফাইল পদবি আইডি কার্ড ছবি', 'documents': 'certificate paper file pdf nid passport letter photo group ডকুমেন্ট কাগজ সার্টিফিকেট ফাইল', 'job-settings': 'salary pay period month cycle block week percent off day friday অফিস সময় ঘণ্টা মাস সাপ্তাহিক ছুটি বেতন',
   'schedule-target': 'office time start end hours weekday routine অফিস সময় শুরু শেষ', 'leave-per-year': 'casual medical sick vacation quota ছুটি বছর', 'leave-form': 'application docx word template ছুটি আবেদন ফর্ম',
   'holiday-list': 'vacation off day calendar festival ছুটি বন্ধ', 'notifications': 'alert alarm reminder sound summary minutes contact group নোটিফিকেশন এলার্ম রিমাইন্ডার',
   'widget-shortcuts': 'home screen icon timer punch উইজেট টাইমার', 'notification-bar-now-next': 'timer status bar নোটিফিকেশন বার', 'permissions': 'allow alarm battery autostart পারমিশন অনুমতি ব্যাটারি',
-  'backup-restore': 'save data google drive login gmail account cloud whatsapp export import reset delete new phone recover ব্যাকআপ ডাটা মুছে ফেরত', 'text-size': 'font big small large zoom letter লেখা বড় ছোট',
+  'backup-restore': 'save data google drive limit space mb gb size login gmail account cloud whatsapp export import reset delete new phone recover ব্যাকআপ ডাটা মুছে ফেরত', 'text-size': 'font big small large zoom letter লেখা বড় ছোট',
   'animations': 'motion effect speed swipe opening style slide এনিমেশন', 'tutorial': 'help tour question how to use শেখা সাহায্য', 'features': 'classes exam duty tab invigilation hide show ক্লাস পরীক্ষা ডিউটি',
   'manual-changes': 'edited added tag label', 'share-this-app': 'send link colleague invite friend শেয়ার লিংক', 'app': 'offline privacy about data'
 };
@@ -1688,6 +1691,10 @@ function renderSettings() {
     <datalist id="deptList">${['CSE', 'EEE', 'Civil Engineering', 'BBA', 'English', 'Law', 'Economics', 'Mathematics', 'Registrar Office', 'Accounts', 'Library'].map(x => `<option value="${x}">`).join('')}</datalist>
     <label class="lbl">Employee ID</label><input id="sEmpId" value="${esc(s.empId || '')}" placeholder="e.g. NUBTK-0123" autocorrect="off" spellcheck="false">
     <div class="muted small" style="margin-top:4px">Shown on Today under your name, on PDFs and on the leave form.</div>
+  </div>
+  <div class="card"><h3><span>Documents ${ib('documents')}</span></h3>
+    <p class="muted small" style="margin-top:0">Keep important papers as photos or PDF, in groups with your own names. Also on Today, beside your name.</p>
+    <button class="btn primary block" data-act="docs">📁 Open Documents</button>
   </div>
   <div class="card"><h3><span>Job settings ${ib('job')}</span></h3>
     <div class="grid2"><div><label class="lbl">Office hours / week (h:mm)</label><input ${DUR_ATTR} id="sWeekly" value="${hmc(s.weeklyHours * 60)}"></div>
@@ -1813,6 +1820,8 @@ function renderSettings() {
     <div class="muted small" id="bkInfo" style="margin-bottom:10px">${backupInfoHTML()}</div>
     <div style="margin-bottom:4px"><b>☁️ Google Drive auto-backup</b></div>
     <div id="drInfo" style="margin-bottom:12px">${driveInfoHTML()}</div>
+    <div class="row"><span class="grow small"><b>Google Drive limit</b></span><select id="sDrMax" style="width:120px">${DRIVE_MAX.map(m => `<option value="${m}" ${m === (s.driveMaxMB || 500) ? 'selected' : ''}>${driveMaxTxt(m)}</option>`).join('')}</select></div>
+    <div class="muted small" style="margin:4px 0 12px">The most space the backup may take in your Drive. Documents go first, then the newest photos.</div>
     <div class="row" style="margin-bottom:8px"><button class="btn grow" data-act="importOther">📥 Import from another app</button>${ib('worklog')}</div>
     <button class="btn sm bad" data-act="resetAll">Delete all data</button>
   </div>
@@ -1876,6 +1885,7 @@ function renderSettings() {
   bind('sInvig', e => { s.invigOn = e.target.checked; save(); render(); scheduleDutyNotifications(); toast(s.invigOn ? 'Exam Duty tab on' : 'Exam Duty tab off'); });
   bind('sNight', e => { s.nightSummary = e.target.checked; save(); renderSettings(); scheduleAll(); });
   bind('sWeekSum', e => { s.weekSummary = e.target.checked; save(); scheduleWeekSummary(); });
+  bind('sDrMax', e => { s.driveMaxMB = +e.target.value; save(); toast(`Google Drive limit: ${driveMaxTxt()} ✓ Used from the next backup`, 3500); });
   bind('sBkRem', e => { s.bkRemind = e.target.checked; save(); scheduleBackupNudge(); });
   bind('sMonthSum', e => { s.monthSummary = e.target.checked; save(); scheduleMonthSummary(); });
   bind('sNightT', e => { s.nightTime = e.target.value || '21:00'; save(); scheduleNightSummary(); toast(`Summary at ${m12(t2m(s.nightTime))}`); });
@@ -2956,14 +2966,15 @@ async function phSave() {
 }
 const photosOf = k => (S.days[k] && S.days[k].photos) || [];
 // shrink to max 1400 px JPEG (~100–250 KB) so backups stay small
-function shrinkImage(file) {
+function drawImage(file, m, white) {
   return new Promise((res, rej) => {
     const url = URL.createObjectURL(file), img = new Image();
-    img.onload = () => { const m = 1400, sc = Math.min(1, m / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', 0.72)); };
+    img.onload = () => { const sc = Math.min(1, m / Math.max(img.width, img.height)), c = document.createElement('canvas'), x = c.getContext('2d'); c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc); if (white) { x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); } x.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); res(c); };
     img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('Could not read this image')); };
     img.src = url;
   });
 }
+const shrinkImage = async file => (await drawImage(file, 1400)).toDataURL('image/jpeg', 0.72);
 function pickImage(camera) {
   return new Promise(res => {
     const fp = document.createElement('input'); fp.type = 'file'; fp.accept = 'image/*'; if (camera) fp.setAttribute('capture', 'environment');
@@ -3073,6 +3084,231 @@ function photoView(k, id, back) {
     const r = dayRec(k); r.photos = (r.photos || []).filter(x => x.id !== id); if (!r.photos.length) delete r.photos; save();
     delete PH[id]; await phSave(); toast('Deleted'); photosModal(k, back);
   };
+}
+
+// ---------------- Documents (certificates, letters, NID…) ----------------
+// S.docs holds only names and groups; every picture / PDF is its own file in app storage (documents/), so a big PDF never slows the app.
+// The files go into the backup file and into Google Drive too (Documents.java).
+const DOC_DIR = 'documents', DOC_WEB = 'ott_doc_', DOC_FILE = /^[a-z0-9]+\.(jpg|pdf)$/, DOC_MAX = 20 * 1048576, DOC_ALL = 100 * 1048576, DOC_OTHERS = 'Others';
+const docMime = f => f.endsWith('.pdf') ? 'application/pdf' : 'image/jpeg';
+const docKB = n => n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
+const docSize = d => d.files.reduce((a, x) => a + (x.size || 0), 0);
+const docGid = d => S.docs.groups.some(g => g.id === d.g) ? d.g : '';
+const docsIn = gid => S.docs.items.filter(d => docGid(d) === gid);
+const docGroups = () => [...S.docs.groups, ...(docsIn('').length ? [{ id: '', name: DOC_OTHERS }] : [])];
+const docsAll = () => docGroups().flatMap(g => docsIn(g.id));
+const docGName = gid => (S.docs.groups.find(g => g.id === gid) || { name: DOC_OTHERS }).name;
+const blobB64 = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = () => rej(r.error); r.readAsDataURL(b); });
+async function docWrite(f, b64) {
+  if (!isNative || !FS) return localStorage.setItem(DOC_WEB + f, b64);
+  const path = `${DOC_DIR}/${f}`, step = 4 * 1048576; // in parts, so a big PDF does not fill the memory
+  await FS.writeFile({ path, data: b64.slice(0, step), directory: 'DATA', recursive: true });
+  for (let i = step; i < b64.length; i += step) await FS.appendFile({ path, data: b64.slice(i, i + step), directory: 'DATA' });
+}
+async function docBlob(f) { // null = the file is not on this phone
+  if (!isNative || !FS) { const t = localStorage.getItem(DOC_WEB + f); return t ? new Blob([Uint8Array.from(atob(t), c => c.charCodeAt(0))], { type: docMime(f) }) : null; }
+  const b = await safe(async () => { const { uri } = await FS.getUri({ path: `${DOC_DIR}/${f}`, directory: 'DATA' }), r = await fetch(window.Capacitor.convertFileSrc(uri)); return r.ok ? r.blob() : null; });
+  return b && b.size ? new Blob([b], { type: docMime(f) }) : null;
+}
+async function docErase(f) { if (isNative && FS) await safe(() => FS.deleteFile({ path: `${DOC_DIR}/${f}`, directory: 'DATA' })); else localStorage.removeItem(DOC_WEB + f); }
+// remove files that no document uses any more (after a restore or "Delete all data")
+async function docSweep() {
+  const used = new Set(S.docs.items.flatMap(d => d.files.map(x => x.f)));
+  const all = isNative && FS ? ((await safe(() => FS.readdir({ path: DOC_DIR, directory: 'DATA' }))) || { files: [] }).files.map(x => x.name) : Object.keys(localStorage).filter(k => k.startsWith(DOC_WEB)).map(k => k.slice(DOC_WEB.length));
+  for (const f of all) if (!used.has(f)) await docErase(f);
+}
+async function docsForBackup() { const o = {}; for (const d of S.docs.items) for (const x of d.files) { const b = await docBlob(x.f); if (b) o[x.f] = await blobB64(b); } return Object.keys(o).length ? o : undefined; }
+
+function docDriveLine() {
+  if (!isNative) return '';
+  const d = (backupInfoCache && backupInfoCache.drive) || {};
+  return d.on ? `<div class="banner okb" style="margin:10px 0 0">☁️ Documents are saved in your Google Drive too, every day at ${m12(t2m(st().backupTime || '23:00'))}.</div>`
+    : `<div class="banner" style="margin:10px 0 0">☁️ Google Drive is not connected, so these are only on this phone. <button class="linkbtn" id="dcDrive">Connect Google Drive</button></div>`;
+}
+function docsModal() {
+  const gs = docGroups(), n = S.docs.items.length;
+  openModal(`<div class="row between"><h2 style="margin:0">📁 Documents</h2><button class="btn sm ghost" id="dcX" aria-label="Close">✕</button></div>
+    <div class="muted small">Keep certificates, letters, NID and other papers here, as photos or PDF.</div>
+    <div class="grid2" style="margin-top:10px"><button class="btn primary" id="dcAdd">＋ Add document</button><button class="btn" id="dcGrp">＋ New group</button></div>
+    ${n > 1 ? `<button class="btn block" id="dcAll" style="margin-top:8px">👁 View all documents (${n})</button>` : ''}
+    ${gs.map(g => { const ds = docsIn(g.id); return `<div class="dcgroup"><div class="dchead"><b class="grow">${esc(g.name)} <span class="muted small">${ds.length}</span></b>
+        ${ds.length ? `<button class="btn sm" data-gview="${g.id}">👁 View all</button>` : ''}<button class="btn sm" data-gadd="${g.id}" aria-label="Add to ${esc(g.name)}">＋</button>${g.id ? `<button class="btn sm" data-gedit="${g.id}" aria-label="Change group ${esc(g.name)}">✎</button>` : ''}</div>
+      ${ds.map(d => `<button class="dcrow" data-doc="${d.id}"><span class="dcico">${d.files.some(x => x.f.endsWith('.pdf')) ? '📄' : '🖼'}</span><span class="grow"><b>${esc(d.name)}</b><span class="muted small">${d.files.length > 1 ? d.files.length + ' files · ' : ''}${docKB(docSize(d))} · ${fmtD(new Date(d.at))} ${new Date(d.at).getFullYear()}</span></span><span class="muted">›</span></button>`).join('') || '<div class="muted small" style="padding:8px 2px">Nothing in this group yet</div>'}</div>`; }).join('') || '<div class="empty" style="padding:18px">No document yet</div>'}
+    ${docDriveLine()}
+    <button class="btn ghost block" id="dcClose" style="margin-top:10px">Close</button>`, () => { if (tab === 'settings' || tab === 'home') render(); });
+  $('#dcX').onclick = $('#dcClose').onclick = closeModal;
+  $('#dcAdd').onclick = () => docForm(null, '');
+  $('#dcGrp').onclick = () => docGroupForm(null);
+  if ($('#dcAll')) $('#dcAll').onclick = () => docView(docsAll(), 'All documents');
+  if ($('#dcDrive')) $('#dcDrive').onclick = () => { closeModal(); driveConnect(); };
+  $$('#sheet [data-gview]').forEach(b => b.onclick = () => docView(docsIn(b.dataset.gview), docGName(b.dataset.gview)));
+  $$('#sheet [data-gadd]').forEach(b => b.onclick = () => docForm(null, b.dataset.gadd));
+  $$('#sheet [data-gedit]').forEach(b => b.onclick = () => docGroupForm(b.dataset.gedit));
+  $$('#sheet [data-doc]').forEach(b => b.onclick = () => { const d = S.docs.items.find(x => x.id === b.dataset.doc); docView([d], d.name, true); });
+}
+// the group with this name, made if it is new ("" or "Others" = no group)
+function docGroupId(name) {
+  name = name.trim().replace(/\s+/g, ' '); const lc = name.toLowerCase();
+  if (!name || lc === DOC_OTHERS.toLowerCase()) return '';
+  let g = S.docs.groups.find(x => x.name.toLowerCase() === lc);
+  if (!g) S.docs.groups.push(g = { id: uid(), name });
+  return g.id;
+}
+function docGroupForm(gid) {
+  const g = gid ? S.docs.groups.find(x => x.id === gid) : null;
+  openModal(`<h2>${g ? '✎ Change group' : '＋ New group'}</h2><label class="lbl">Group name</label><input id="dgName" maxlength="60" value="${esc(g ? g.name : '')}" placeholder="e.g. Certificates">
+    <div class="grid2" style="margin-top:12px"><button class="btn" id="dgNo">Cancel</button><button class="btn primary" id="dgOk">Save</button></div>
+    ${g ? '<button class="btn bad block" id="dgDel" style="margin-top:8px">🗑 Delete group</button>' : ''}`, docsModal);
+  $('#dgNo').onclick = closeModal;
+  $('#dgOk').onclick = () => {
+    const v = $('#dgName').value.trim().replace(/\s+/g, ' '), lc = v.toLowerCase(); if (!v) return toast('Write a group name');
+    if (lc === DOC_OTHERS.toLowerCase() || S.docs.groups.some(x => x !== g && x.name.toLowerCase() === lc)) return toast('There is already a group with this name');
+    if (g) g.name = v; else docGroupId(v);
+    save(); docsModal();
+  };
+  if (g) $('#dgDel').onclick = async () => {
+    const n = docsIn(g.id).length;
+    if (await confirmBox('Delete group?', `The group <b>${esc(g.name)}</b> is removed. ${n ? `Its ${n} document${n > 1 ? 's are' : ' is'} kept and moved to <b>${DOC_OTHERS}</b>.` : ''}`, 'Delete', true)) { S.docs.groups = S.docs.groups.filter(x => x !== g); S.docs.items.forEach(d => { if (d.g === g.id) d.g = ''; }); save(); toast('Group deleted'); }
+    docsModal();
+  };
+}
+function pickMany(accept, camera) {
+  return new Promise(res => {
+    const fp = document.createElement('input'); fp.type = 'file'; fp.accept = accept; if (camera) fp.setAttribute('capture', 'environment'); else fp.multiple = true;
+    fp.style.display = 'none'; document.body.appendChild(fp);
+    const end = () => { res([...fp.files]); fp.remove(); };
+    fp.onchange = end; fp.oncancel = end; fp.click();
+  });
+}
+// add (doc = null) or change a document: group, name, files
+function docForm(doc, gid) {
+  const v = { g: doc ? docGid(doc) : gid, ng: '', name: doc ? doc.name : '', files: doc ? doc.files.map(x => ({ ...x })) : [] };
+  const collect = () => { v.name = $('#dfName').value; v.g = $('#dfGrp').value; v.ng = $('#dfNew').value; };
+  const draw = () => {
+    openModal(`<h2>${doc ? '✎ Change document' : '＋ Add document'}</h2>
+      <label class="lbl">Group</label><select id="dfGrp"><option value="">${DOC_OTHERS} (no group)</option>${S.docs.groups.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('')}<option value="+">＋ New group…</option></select>
+      <input id="dfNew" maxlength="60" class="${v.g === '+' ? '' : 'hidden'}" style="margin-top:6px" value="${esc(v.ng)}" placeholder="Name of the new group">
+      <label class="lbl">Document name</label><input id="dfName" maxlength="100" value="${esc(v.name)}" placeholder="e.g. MSc certificate">
+      <label class="lbl">Photo or PDF</label>
+      ${v.files.map((x, i) => `<div class="dcfile"><span class="grow">${x.pdf || (x.f || '').endsWith('.pdf') ? '📄' : '🖼'} ${esc(x.label || `File ${i + 1}`)} <span class="muted small">${docKB(x.size)}</span></span><button class="btn sm" data-rm="${i}" aria-label="Remove file ${i + 1}">✕</button></div>`).join('')}
+      <div class="grid3" style="margin-top:6px"><button class="btn sm" data-src="cam">📷 Camera</button><button class="btn sm" data-src="gal">🖼 Gallery</button><button class="btn sm" data-src="pdf">📄 PDF</button></div>
+      <div class="muted small" style="margin-top:6px">More than one page? Add them all here; they stay together as one document.</div>
+      <div class="grid2" style="margin-top:14px"><button class="btn" id="dfNo">Cancel</button><button class="btn primary" id="dfOk">Save</button></div>`, docsModal);
+    $('#dfGrp').value = v.g;
+    $('#dfGrp').onchange = e => { const nw = e.target.value === '+'; $('#dfNew').classList.toggle('hidden', !nw); if (nw) $('#dfNew').focus(); };
+    $('#dfNo').onclick = closeModal;
+    $$('#sheet [data-rm]').forEach(b => b.onclick = () => { collect(); v.files.splice(+b.dataset.rm, 1); draw(); });
+    $$('#sheet [data-src]').forEach(b => b.onclick = async () => {
+      const form = $('#dfOk'), src = b.dataset.src, list = await pickMany(src === 'pdf' ? 'application/pdf' : 'image/*', src === 'cam');
+      if (!list.length || !form.isConnected) return;
+      collect(); toast('Adding…');
+      const add = [];
+      for (const f of list) {
+        try {
+          if (src === 'pdf') {
+            if (!(await f.slice(0, 1024).text()).includes('%PDF')) throw new Error(`${f.name} is not a PDF`);
+            if (f.size > DOC_MAX) throw new Error(`${f.name} is ${docKB(f.size)}. One PDF can be up to ${docKB(DOC_MAX)}`);
+            add.push({ pdf: true, blob: f, size: f.size, label: f.name });
+          } else {
+            const c = await drawImage(f, 2200, true), blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.82));
+            if (!blob) throw new Error('Could not read this image');
+            add.push({ blob, size: blob.size, w: c.width, h: c.height });
+          }
+        } catch (e) { toast(e.message, 5000); }
+      }
+      if (!form.isConnected) return;
+      collect(); v.files.push(...add);
+      if (!v.name.trim() && add[0] && add[0].pdf) v.name = add[0].label.replace(/\.pdf$/i, '').slice(0, 100);
+      draw();
+    });
+    $('#dfOk').onclick = async () => {
+      collect(); const ok = $('#dfOk'), name = v.name.trim();
+      if (!v.files.length) return toast('Add a photo or PDF first');
+      if (!name) { $('#dfName').focus(); return toast('Write a name for the document'); }
+      if (v.g === '+' && !v.ng.trim()) { $('#dfNew').focus(); return toast('Write a name for the new group'); }
+      const others = S.docs.items.filter(d => d !== doc).reduce((a, d) => a + docSize(d), 0);
+      if (others + docSize(v) > DOC_ALL) return toast(`Documents can be up to ${docKB(DOC_ALL)} in all. Delete some first.`, 5000);
+      ok.disabled = true; ok.textContent = 'Saving…'; $$('#sheet [data-rm], #sheet [data-src]').forEach(b => { b.disabled = true; });
+      const done = [], files = [];
+      try {
+        for (const x of v.files) {
+          let f = x.f;
+          if (!f) { f = uid() + uid() + (x.pdf ? '.pdf' : '.jpg'); done.push(f); await docWrite(f, await blobB64(x.blob)); }
+          files.push({ f, size: x.size, ...(x.w ? { w: x.w, h: x.h } : {}), ...(x.label ? { label: x.label } : {}) });
+        }
+      } catch (e) { for (const f of done) await docErase(f); toast('Not saved. The phone may be out of space.', 5000); if (ok.isConnected) draw(); return; }
+      const g = v.g === '+' ? docGroupId(v.ng) : v.g, gone = doc ? doc.files.filter(x => !files.some(y => y.f === x.f)) : [];
+      if (doc) Object.assign(doc, { g, name, files }); else S.docs.items.push({ id: uid(), g, name, at: Date.now(), files });
+      save(); for (const x of gone) await docErase(x.f);
+      toast('📁 Saved'); if (ok.isConnected) docsModal();
+    };
+  };
+  draw();
+}
+// Documents one after another in one scrolling view. one = a single document, with Share / Change / Delete and the next one of its group
+function docView(docs, title, one) {
+  const d0 = docs[0], sibs = one ? docsIn(docGid(d0)) : [], at = sibs.indexOf(d0), many = new Set(docs.map(docGid)).size > 1;
+  const urls = [], pdfs = [], zooms = []; let zoom = 1, io = null;
+  const free = () => { if (io) io.disconnect(); urls.forEach(u => URL.revokeObjectURL(u)); pdfs.forEach(p => p.destroy()); };
+  const leave = fn => { free(); fn(); };
+  let lastG = null;
+  openModal(`<div class="row between"><h2 class="grow" style="margin:0;overflow-wrap:anywhere">${esc(title)}</h2><button class="btn sm" id="dvOut" aria-label="Smaller">−</button><button class="btn sm" id="dvIn" aria-label="Bigger">＋</button><button class="btn sm ghost" id="dvX" aria-label="Close">✕</button></div>
+    ${one ? `<div class="muted small">${esc(docGName(docGid(d0)))}</div>` : `<div class="muted small">${docs.length} document${docs.length > 1 ? 's' : ''} · scroll down to see them all</div>`}
+    <div id="dvBox" class="pdfview docview">${docs.map((d, i) => { const g = docGid(d), gh = many && g !== lastG ? `<div class="dvgroup">📁 ${esc(docGName(g))}</div>` : ''; lastG = g;
+      return `${gh}<section>${one ? '' : `<div class="dvname">${i + 1}. ${esc(d.name)}</div>`}${d.files.map(x => `<div class="dvfile" data-f="${x.f}"${x.w ? ` style="aspect-ratio:${x.w}/${x.h}"` : ''}><div class="muted small dvwait">Loading…</div></div>`).join('')}</section>`; }).join('')}</div>
+    ${one && sibs.length > 1 ? `<div class="row between" style="margin-top:8px"><button class="btn sm" id="dvPrev" ${at ? '' : 'disabled'}>‹ Previous</button><span class="muted small">${at + 1} of ${sibs.length}</span><button class="btn sm" id="dvNext" ${at < sibs.length - 1 ? '' : 'disabled'}>Next ›</button></div>` : ''}
+    ${one ? '<div class="grid3" style="margin-top:10px"><button class="btn sm" id="dvShare">📤 Share</button><button class="btn sm" id="dvEdit">✎ Change</button><button class="btn sm bad" id="dvDel">🗑 Delete</button></div>' : ''}
+    <button class="btn ghost block" id="dvBack" style="margin-top:8px">← Back</button>`, () => leave(docsModal));
+  const box = $('#dvBox');
+  $('#dvX').onclick = $('#dvBack').onclick = closeModal;
+  const setZoom = z => { z = Math.min(3, Math.max(1, z)); if (z === zoom) return; const k = z / zoom, top = box.scrollTop * k; zoom = z; $$('.dvfile', box).forEach(e => { e.style.width = z * 100 + '%'; }); zooms.forEach(f => f(z)); box.scrollTop = top; };
+  $('#dvIn').onclick = () => setZoom(zoom + 0.5); $('#dvOut').onclick = () => setZoom(zoom - 0.5);
+  if (one) {
+    const to = i => leave(() => docView([sibs[i]], sibs[i].name, true));
+    if ($('#dvPrev')) { $('#dvPrev').onclick = () => to(at - 1); $('#dvNext').onclick = () => to(at + 1); }
+    $('#dvShare').onclick = () => docShare(d0);
+    $('#dvEdit').onclick = () => leave(() => docForm(d0));
+    $('#dvDel').onclick = async () => {
+      free();
+      if (!(await confirmBox('Delete document?', `<b>${esc(d0.name)}</b> will be removed from the app, and from the next backups.`, 'Delete', true))) return docView(docs, title, one);
+      S.docs.items = S.docs.items.filter(x => x !== d0); save(); for (const x of d0.files) await docErase(x.f);
+      toast('Deleted'); docsModal();
+    };
+  }
+  const fail = (el, t) => { el.style.aspectRatio = ''; el.innerHTML = `<div class="muted small dvwait">${t}</div>`; };
+  const LOST = 'This file is not on this phone. Restore your backup to get it back.';
+  // pictures: loaded only near the screen, so many of them do not fill the memory
+  io = new IntersectionObserver(es => es.forEach(async e => {
+    const el = e.target; el._near = e.isIntersecting;
+    if (!el._near) { if (el._u) { URL.revokeObjectURL(el._u); el._u = null; el.innerHTML = ''; } return; }
+    if (el._u || el._busy) return; el._busy = true; const b = await docBlob(el.dataset.f); el._busy = false;
+    if (!box.isConnected || !el._near) return;
+    if (!b) return fail(el, LOST);
+    el._u = URL.createObjectURL(b); urls.push(el._u); const im = new Image(); im.alt = ''; im.src = el._u; el.innerHTML = ''; el.appendChild(im);
+  }), { root: box, rootMargin: '1000px 0px' });
+  const els = $$('.dvfile', box); els.filter(e => !e.dataset.f.endsWith('.pdf')).forEach(e => io.observe(e));
+  (async () => {
+    for (const el of els.filter(e => e.dataset.f.endsWith('.pdf'))) {
+      const b = await docBlob(el.dataset.f); if (!box.isConnected) return;
+      if (!b) { fail(el, LOST); continue; }
+      try {
+        const pdf = await (await loadPdfJs()).getDocument({ data: new Uint8Array(await b.arrayBuffer()) }).promise;
+        if (!box.isConnected) return pdf.destroy();
+        pdfs.push(pdf); const z = await pdfPages(pdf, el, box); if (!box.isConnected) return; if (z) { zooms.push(z); z(zoom); }
+      } catch (e) { if (!box.isConnected) return; fail(el, e && e.name === 'PasswordException' ? 'This PDF has a password. Open the document and tap Share to open it in another app.' : 'This PDF cannot be shown here. Open the document and tap Share to open it in another app.'); }
+    }
+  })();
+}
+async function docShare(d) {
+  const base = d.name.replace(/[\\/:*?"<>|\n]+/g, ' ').trim().slice(0, 60) || 'Document', nm = (x, i) => `${base}${d.files.length > 1 ? '-' + (i + 1) : ''}${x.f.slice(x.f.lastIndexOf('.'))}`;
+  if (isNative && FS && ShareP) {
+    try {
+      const files = []; for (let i = 0; i < d.files.length; i++) files.push((await FS.copy({ from: `${DOC_DIR}/${d.files[i].f}`, to: nm(d.files[i], i), directory: 'DATA', toDirectory: 'CACHE' })).uri);
+      await ShareP.share({ title: d.name, files, dialogTitle: 'Save / send document' });
+    } catch (e) { if (!/cancel/i.test(e.message || '')) toast('Share failed: ' + e.message); }
+    return;
+  }
+  for (let i = 0; i < d.files.length; i++) { const b = await docBlob(d.files[i].f); if (b) await shareBinary(nm(d.files[i], i), await blobB64(b), b.type); }
 }
 
 // ---------------- Personal PDF (class routine / exam duties) ----------------
@@ -3202,10 +3438,11 @@ async function pdfViewer(b64, base, title, opts = {}) {
   } catch (e) { const box = $('#pvPages'); if (box) box.innerHTML = `<div class="muted small" style="padding:16px">Preview not available — tap Download now.</div>`; }
 }
 // Pages keep their size from the start and are drawn only when near the screen, so a long PDF opens fast and links can jump to any page.
-async function pdfPages(pdf, box) {
+// root: the scrolling element, when it is not box itself; then the caller has the zoom buttons and gets the function that sets the zoom
+async function pdfPages(pdf, box, root = box) {
   box.innerHTML = ''; let zoom = 1;
   const wraps = [], dpr = Math.min(2.5, window.devicePixelRatio || 2);
-  const jump = i => { const w = wraps[i]; if (w) box.scrollTop = w.offsetTop - 6; };
+  const jump = i => { const w = wraps[i]; if (w) root.scrollTop += w.getBoundingClientRect().top - root.getBoundingClientRect().top - 6; };
   const goDest = async dest => { const d = typeof dest === 'string' ? await pdf.getDestination(dest) : dest; if (!d) return; jump(typeof d[0] === 'object' ? await pdf.getPageIndex(d[0]) : d[0]); };
   const draw = async w => {
     if (w._z === zoom) return; w._z = zoom;
@@ -3217,7 +3454,7 @@ async function pdfPages(pdf, box) {
   const io = new IntersectionObserver(es => es.forEach(e => {
     const w = e.target; w._near = e.isIntersecting;
     if (w._near) draw(w).catch(() => { w._z = 0; }); else { w._z = 0; const c = w.querySelector('canvas'); if (c) c.remove(); }
-  }), { root: box, rootMargin: '800px 0px' });
+  }), { root, rootMargin: '800px 0px' });
   for (let n = 1; n <= pdf.numPages; n++) {
     const pg = await pdf.getPage(n), vp = pg.getViewport({ scale: 1 }), w = document.createElement('div');
     if (!box.isConnected) return io.disconnect();
@@ -3231,6 +3468,7 @@ async function pdfPages(pdf, box) {
     }
     io.observe(w);
   }
+  if (root !== box) return z => { zoom = z; wraps.filter(w => w._near).forEach(w => draw(w).catch(() => {})); };
   const setZoom = z => {
     z = Math.min(2.5, Math.max(1, z)); if (z === zoom) return;
     const top = box.scrollTop / zoom; zoom = z; wraps.forEach(w => { w.style.width = z * 100 + '%'; });
@@ -3298,7 +3536,7 @@ async function shareBinary(name, b64, mime) {
 }
 
 // ---------------- Backup ----------------
-async function backupJSON() { const ph = await phLoad(); return JSON.stringify({ app: 'office-time-tracker', format: 1, exportedAt: new Date().toISOString(), data: S, photos: Object.keys(ph).length ? ph : undefined }, null, 1); }
+async function backupJSON() { const ph = await phLoad(), docs = await docsForBackup(); return JSON.stringify({ app: 'office-time-tracker', format: 1, exportedAt: new Date().toISOString(), data: S, photos: Object.keys(ph).length ? ph : undefined, docs }, null, 1); }
 async function shareFile(name, text, mime = 'application/json') {
   if (isNative && FS && ShareP) {
     try {
@@ -3312,7 +3550,13 @@ async function shareFile(name, text, mime = 'application/json') {
 async function backupNow() {
   const name = `FacultyDay-backup-${dkey(new Date())}.json`;
   S.meta.bkShared = Date.now(); S.meta.bkNagAt = 0; save(); scheduleBackupNudge();
-  if (isNative && NT) { await mirrorToFile(); const r = await safe(() => NT.backupToDocuments()); if (r) toast('Saved to ' + r.where, 3500); configureBackup(); }
+  if (isNative && NT) {
+    await mirrorToFile(); const r = await safe(() => NT.backupToDocuments()); if (r) toast('Saved to ' + r.where, 3500); configureBackup();
+    if (r && r.uri && ShareP) { // the finished file itself is shared, so a big backup does not have to fit in memory
+      try { await ShareP.share({ title: 'FacultyDay-backup.json', files: [r.uri], dialogTitle: 'Save / send file' }); } catch (e) { if (!/cancel/i.test(e.message || '')) toast('Share failed: ' + e.message); }
+      return;
+    }
+  }
   await shareFile('FacultyDay-backup.json', await backupJSON());
 }
 async function configureBackup() {
@@ -3407,12 +3651,14 @@ function driveLink(text) {
 }
 const driveErr = e => (e && e.message) || 'Google Drive did not answer';
 const whenTxt = t => new Date(t).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
+const DRIVE_MAX = [200, 500, 1024, 2048, 5120, 10240];
+const driveMaxTxt = (mb = st().driveMaxMB || 500) => mb < 1024 ? mb + ' MB' : mb / 1024 + ' GB';
 function driveInfoHTML() {
   const d = (backupInfoCache && backupInfoCache.drive) || {};
-  if (!d.on) return `<div class="muted small" style="margin-bottom:8px">Saves to your own Google Drive every day at the backup time, even if the app is closed. The same file is replaced each time, and it never takes more than 500 MB. Off until you connect it.</div>
+  if (!d.on) return `<div class="muted small" style="margin-bottom:8px">Saves to your own Google Drive every day at the backup time, even if the app is closed. The same file is replaced each time, and it never takes more than the limit below. Off until you connect it.</div>
     <button class="btn primary block" data-act="driveConnect">☁️ Connect Google Drive</button>`;
   return `<div class="banner ${d.lastError ? '' : 'okb'}" style="margin-bottom:8px">☁️ ${d.last ? `Saved in Drive: <b>${whenTxt(d.last)}</b> · ${d.bytes < 1048576 ? Math.ceil(d.bytes / 1024) + ' KB' : (d.bytes / 1048576).toFixed(1) + ' MB'}` : 'Connected, <b>nothing saved yet</b>'}${d.account ? `<br><span class="small">${esc(d.account)}</span>` : ''}
-      ${d.lastError ? `<br><span style="color:var(--bad)">Last try failed: ${esc(d.lastError)}</span>` : ''}${d.google && /^Log in/.test(d.lastError || '') ? '<br><button class="btn sm primary" data-act="driveLoginAgain" style="margin-top:6px">Log in again</button>' : ''}${d.skipped ? `<br><span style="color:var(--bad)">${d.skipped} oldest photos left out (500 MB limit)</span>` : ''}</div>
+      ${d.lastError ? `<br><span style="color:var(--bad)">Last try failed: ${esc(d.lastError)}</span>` : ''}${d.google && /^Log in/.test(d.lastError || '') ? '<br><button class="btn sm primary" data-act="driveLoginAgain" style="margin-top:6px">Log in again</button>' : ''}${d.skipped ? `<br><span style="color:var(--bad)">${d.skipped} files left out (${driveMaxTxt()} limit)</span>` : ''}</div>
     <div class="grid2"><button class="btn primary" data-act="driveNow">☁️ Save now</button><button class="btn" data-act="driveRestore">⇧ Restore</button></div>
     <div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap">${d.google ? '' : '<button class="btn sm" data-act="driveConnect">Change to Google login</button>'}<button class="btn sm" data-act="driveOff">Disconnect Drive</button></div>`;
 }
@@ -3521,7 +3767,7 @@ function driveWait(title) {
 async function driveNow() {
   const w = driveWait('Saving to Google Drive');
   let ok = false;
-  const lis = await safe(() => NT.addListener('driveProgress', p => w.say(p.total && p.done < p.total ? `Photo ${p.done + 1} of ${p.total}` : 'Saving the data…')));
+  const lis = await safe(() => NT.addListener('driveProgress', p => w.say(p.total && p.done < p.total ? `File ${p.done + 1} of ${p.total}` : 'Saving the data…')));
   try { await mirrorToFile(); await NT.driveBackup(); ok = true; toast('Saved in Google Drive ✓', 3000); }
   catch (e) { toast('Not saved in Drive: ' + driveErr(e), 5000); }
   if (lis && lis.remove) lis.remove();
@@ -3537,6 +3783,8 @@ async function driveRestore(c) {
     const files = Object.entries(obj.photoFiles || {}), photos = {}; let n = 0;
     for (const [id, name] of files) { w.say(`Photo ${++n} of ${files.length}`); const p = await ask({ action: 'getPhoto', name }); if (p.data) photos[id] = `data:${p.mime};base64,${p.data}`; }
     if (files.length) obj.photos = photos;
+    const docs = obj.docFiles || []; n = 0; obj.docs = {};
+    for (const name of docs) { w.say(`Document ${++n} of ${docs.length}`); const p = await ask({ action: 'getPhoto', name }); if (p.data) obj.docs[name] = p.data; }
   } catch (e) { w.end(); toast('Not restored: ' + driveErr(e), 5000); return false; }
   w.end();
   return applyBackup(obj);
@@ -3553,9 +3801,13 @@ async function restore() {
 async function applyBackup(obj) {
   const data = obj && obj.data ? obj.data : obj;
   if (!data || !data.settings) return toast('This is not an FacultyDay backup');
-  const nDays = Object.keys(data.days || {}).length;
-  if (!(await confirmBox('Restore backup?', `${nDays} days, ${(data.classes || []).length} classes. Current data will be replaced.`, 'Restore', true))) return;
-  S = normalize(data); save();
+  const nDays = Object.keys(data.days || {}).length, nDocs = data.docs && data.docs.items ? data.docs.items.length : 0;
+  if (!(await confirmBox('Restore backup?', `${nDays} days, ${(data.classes || []).length} classes${nDocs ? `, ${nDocs} document${nDocs > 1 ? 's' : ''}` : ''}. Current data will be replaced.`, 'Restore', true))) return;
+  if (data.docs) { // the files first: if they do not fit, nothing on the phone has changed yet
+    const fs = Object.entries(obj.docs || {}).filter(([f]) => DOC_FILE.test(f));
+    try { for (const [f, b64] of fs) await docWrite(f, b64); } catch (e) { await docSweep(); toast('Not restored. The phone may be out of space.', 5000); return; }
+  } else data.docs = S.docs; // a backup from before Documents existed: keep the documents on this phone
+  S = normalize(data); save(); await docSweep();
   if (obj && obj.photos && typeof obj.photos === 'object') { PH = obj.photos; await phSave(); }
   applyTheme(); go('home'); scheduleAll(); toast(`Restored ✓${obj && obj.photos ? ` · ${Object.keys(obj.photos).length} photos` : ''}`);
   return true;
@@ -3869,6 +4121,11 @@ const CHANGELOG = [
     '🌙 Still not punched out at 10 PM? A notification tells you. You can punch out, cancel, or set the time by hand.',
     '✎ Edit: you can now type the punch-out time while the timer is running.',
     '🕙 Change these times or add more in Settings → Notifications, under Punch reminders.'] },
+  { id: 94, ver: '1.1.90', date: '27 Dec 2026', items: [
+    '📁 New: Documents. Keep certificates, letters, NID and other papers as photos or PDF, in groups with your own names. Without a group they go to Others. Open it on Today, beside your name, or in Settings.',
+    '👁 See one document, a whole group, or all documents one after another in one view.',
+    '☁️ Documents are saved in every backup, and in your Google Drive if it is connected.',
+    '📏 New: choose how much space the Google Drive backup may take, from 200 MB to 10 GB (500 MB if you do not change it): Settings → Backup & restore → Google Drive limit.'] },
   { id: 93, ver: '1.1.89', date: '27 Dec 2026', items: [
     '⏰ "Did you punch in?" comes 30 minutes after the first class, exam duty or reminder of the day starts, if you have not punched in. If you have, nothing comes.',
     '⏰ "Forgot to punch out?" comes 15 minutes after your office time ends, if you are still punched in. Both have a button to punch right away. Turn them off in Settings → Notifications → Punch reminders.'] },
@@ -4207,11 +4464,12 @@ const HELP = {
   crs: ['CR / ACR', 'Class representatives of your sections (or all sections). 📞 call, ＋👤 save to Contacts, ✎ edit name/phone. Upload a new CR/ACR list PDF to replace the whole list.'],
   teachers: ['Teachers', 'Faculty list with phone numbers. Search, tap a name to see the profile, 📞 call, ＋👤 save to Contacts (as "Name (Initial) NUBTK"), ✎ edit. Upload a new teacher list PDF to replace it; a routine or invigilator file without a full teacher list keeps this one.'],
   profile: ['Profile', 'Your name and routine initial. Choose yourself from the teacher list and your classes load from the routine automatically.'],
+  documents: ['Documents', 'Keep certificates, letters, NID and other important papers as photos or PDF.<br><br>Make a <b>group</b> and give it a name, then add documents with their own names. A document without a group goes to <b>Others</b>.<br><br>Tap a document to see it alone, <b>View all</b> beside a group to see that whole group, or <b>View all documents</b> to see everything one after another.<br><br>Documents are inside every backup file, and in your Google Drive if you connect it. One PDF can be up to 20 MB, all documents together up to 100 MB.'],
   job: ['Job settings', 'Office hours per week (36h → 6h per working day), weekend days, the month cycle (26 → 25) and which day the week starts. With "Weeks stay inside the month" on, a week is cut at the month start/end, so a short first week (e.g. Fri 26 → Mon) is counted on its own.'],
   schedule: ['Schedule & target', '<b>My target</b> = your office start → end for that weekday (e.g. Sat 4h, Thu 8h). Today\'s timer and Left/Extra use it.<br><b>Office average</b> = weekly office hours ÷ working days (36h ÷ 6 = 6h). Balance for the week, 10 days and month uses this average. If your day\'s target is not enough to keep the average, Today warns you (can be turned off).'],
   notifications: ['Notifications', 'Class reminders before each class, punch-in reminder at office time and two more if you have not punched in (from 30 minutes after office time or your first task), punch-out reminders after office time or your last class / duty ends and at 10 PM (you can change and add times), and an alert when today\'s target is complete. Tap <b>Permissions</b> to allow exact alarms and battery Unrestricted so reminders arrive on time.'],
   classNotif: ['Class reminders', 'Notification before each class showing Room → Section → Time → Course. Set the minutes (default 5 and 2). Skipped on leave and holidays.'],
-  backup: ['Backup & restore', '<b>Backup now</b> saves all your data to a file — keep it in Drive/WhatsApp. After reinstalling, <b>Restore</b> that file to get everything back.<br><br><b>Daily auto-backup</b> runs every day at the set time (default 11:00 PM), even when the app is closed, and updates one file: <b>Documents/FacultyDay/FacultyDay-backup.json</b>. It is the same file every day (always the newest data). To restore, pick that file in Restore.<br><br><b>Google Drive auto-backup</b> (optional) sends the same data to your own Google Drive at that time. Log in with Google once and choose the account; FacultyDay sees only its own files there. It keeps one file, replaced each time, plus your photos, never more than 500 MB. If there is no internet it waits until there is.'],
+  backup: ['Backup & restore', '<b>Backup now</b> saves all your data to a file — keep it in Drive/WhatsApp. After reinstalling, <b>Restore</b> that file to get everything back.<br><br><b>Daily auto-backup</b> runs every day at the set time (default 11:00 PM), even when the app is closed, and updates one file: <b>Documents/FacultyDay/FacultyDay-backup.json</b>. It is the same file every day (always the newest data). To restore, pick that file in Restore.<br><br><b>Google Drive auto-backup</b> (optional) sends the same data to your own Google Drive at that time. Log in with Google once and choose the account; FacultyDay sees only its own files there. It keeps one file, replaced each time, plus your photos and documents, never more than the limit you choose (500 MB if you do not change it). If there is no internet it waits until there is.'],
   worklog: ['Import from another app', 'Bring in data from any other time-tracking app: its database (.db, e.g. worklog.db), CSV, Excel (.xlsx) or JSON export.<br><br>Columns (start, end, date, hours, note) are detected automatically and you can change them. Leave / holiday / weekend notes become day statuses. Choose the date range — days that already exist are updated.'],
   app: ['App', 'Shows the version. When a new version is released, the app tells you on opening — tap Download and install it over the old one; data is kept.'],
 };
@@ -4381,6 +4639,7 @@ document.addEventListener('click', async e => {
     case 'examContacts': return examContactsModal();
     case 'idCard': return idCardShow();
     case 'idCardEdit': return idCardModal();
+    case 'docs': return docsModal();
     case 'tnHide': { st()[el.dataset.k] = false; save(); taskNowTick(true); return toast('Hidden — turn it on again in Settings → Notification bar & Now / Next', 3500); }
     case 'needHelp': { const h = $('#helpCard'); if (h) { h.classList.remove('closed'); h.scrollIntoView({ behavior: 'smooth', block: 'start' }); } return; }
     case 'saveCRs': return saveContacts(myCRs().map(contactForCR), 'CR/ACR');
@@ -4421,7 +4680,7 @@ document.addEventListener('click', async e => {
     case 'driveNow': return driveNow();
     case 'driveRestore': return driveRestore();
     case 'driveOff': return driveOff();
-    case 'resetAll': if (await confirmBox('Delete everything?', `All punches, leaves, classes and settings will be deleted. Take a backup first.${backupInfoCache && backupInfoCache.drive && backupInfoCache.drive.on ? ' Google Drive is disconnected too, so the backup in your Drive stays as it is.' : ''}`, 'Delete', true)) { if (isNative && NT) { await safe(() => NT.driveDisconnect()); refreshDrive(); } localStorage.removeItem(KEY); S = normalize(null); save(); go('home'); } return;
+    case 'resetAll': if (await confirmBox('Delete everything?', `All punches, leaves, classes and settings will be deleted. Take a backup first.${backupInfoCache && backupInfoCache.drive && backupInfoCache.drive.on ? ' Google Drive is disconnected too, so the backup in your Drive stays as it is.' : ''}`, 'Delete', true)) { if (isNative && NT) { await safe(() => NT.driveDisconnect()); refreshDrive(); } localStorage.removeItem(KEY); S = normalize(null); save(); docSweep(); go('home'); } return;
     case 'checkUpdate': return checkUpdate();
     case 'doUpdate': return doUpdate();
     case 'hideUpd': { if (autoInstT) { clearTimeout(autoInstT); autoInstT = null; } if (S.meta.update) sessionStorage.setItem('updHidden', String(S.meta.update.code)); const b = $('#updBar'); if (b) b.remove(); return; }
