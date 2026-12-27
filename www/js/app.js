@@ -4115,6 +4115,8 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 96, ver: '1.1.92', date: '27 Dec 2026', items: [
+    '☁️ Deleted the FacultyDay folder in Google Drive? The next backup now makes it again and sends everything again: data, photos and documents. Before, it stopped until you connected again.'] },
   { id: 95, ver: '1.1.91', date: '27 Dec 2026', items: [
     '⏰ "Forgot to punch in?" now comes twice if you have not punched in: 30 minutes after your office time or first class / duty / reminder starts, then once more.',
     '⏰ "Forgot to punch out?" now comes 30 minutes after your office time or your last class / exam duty ends, whichever is later.',
