@@ -13,10 +13,14 @@ import android.os.Build;
 import android.os.Environment;
 import android.provider.MediaStore;
 
+import org.json.JSONObject;
+
+import java.io.BufferedOutputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
@@ -64,8 +68,17 @@ public class BackupScheduler {
         p.edit().putLong("next", at).apply();
     }
 
+    /** The last backup as one file that can be shared. */
+    static File readyFile(Context c) {
+        File dir = new File(c.getCacheDir(), "backup");
+        dir.mkdirs();
+        return new File(dir, "FacultyDay-backup.json");
+    }
+
+    private static void put(OutputStream out, String s) throws IOException { out.write(s.getBytes(StandardCharsets.UTF_8)); }
+
     /** returns a short description of where the file went, or throws */
-    public static String backupNow(Context c) throws Exception {
+    public static synchronized String backupNow(Context c) throws Exception {
         File src = new File(c.getFilesDir(), "ott-data.json");
         if (!src.exists()) throw new Exception("No data to back up yet");
         FileInputStream in = new FileInputStream(src);
@@ -77,19 +90,24 @@ public class BackupScheduler {
         String data = bo.toString("UTF-8").trim();
         if (data.isEmpty()) throw new Exception("No data to back up yet");
         String now = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ", Locale.US).format(new Date());
-        // evidence photos (leave form / notice) are kept in ott-photos.json — put them in the backup too
-        String photos = "";
-        File pf = new File(c.getFilesDir(), "ott-photos.json");
-        if (pf.exists() && pf.length() > 2) {
-            FileInputStream pin = new FileInputStream(pf);
-            ByteArrayOutputStream pbo = new ByteArrayOutputStream();
-            while ((n = pin.read(buf)) > 0) pbo.write(buf, 0, n);
-            pin.close();
-            String pj = pbo.toString("UTF-8").trim();
-            if (pj.startsWith("{") && pj.length() > 2) photos = ",\"photos\":" + pj;
+        // made as a whole first, then copied over the last backup: a problem half way never harms that one. Written piece by piece, documents can be big.
+        File ready = readyFile(c);
+        File pf = new File(c.getFilesDir(), "ott-photos.json"); // photos (leave form / notice / ID card)
+        try (OutputStream out = new BufferedOutputStream(new FileOutputStream(ready))) {
+            put(out, "{\"app\":\"office-time-tracker\",\"format\":1,\"exportedAt\":\"" + now + "\",\"auto\":true,\"data\":" + data);
+            if (pf.length() > 2) {
+                put(out, ",\"photos\":");
+                Documents.copy(pf, out);
+            }
+            String sep = ",\"docs\":{";
+            for (File f : Documents.files(c, new JSONObject(data))) {
+                put(out, sep + "\"" + f.getName() + "\":\"");
+                Documents.writeBase64(f, out);
+                put(out, "\"");
+                sep = ",";
+            }
+            put(out, sep.equals(",") ? "}}" : "}");
         }
-        String json = "{\"app\":\"office-time-tracker\",\"format\":1,\"exportedAt\":\"" + now + "\",\"auto\":true,\"data\":" + data + photos + "}";
-        byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
         String name = "FacultyDay-backup.json"; // always the same file — overwritten every time
         String where;
         if (Build.VERSION.SDK_INT >= 29) {
@@ -120,7 +138,7 @@ public class BackupScheduler {
                 os = cr.openOutputStream(uri, "wt");
             }
             if (os == null) throw new Exception("Could not write backup file");
-            os.write(bytes);
+            Documents.copy(ready, os);
             os.close();
             where = "Documents/" + FOLDER + "/" + name;
         } else {
@@ -128,7 +146,7 @@ public class BackupScheduler {
             if (!dir.exists()) dir.mkdirs();
             File f = new File(dir, name);
             FileOutputStream fo = new FileOutputStream(f, false);
-            fo.write(bytes);
+            Documents.copy(ready, fo);
             fo.close();
             where = f.getAbsolutePath();
         }

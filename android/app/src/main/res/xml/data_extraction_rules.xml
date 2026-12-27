@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android's own backup stops completely above 25 MB, so the big document files stay out of it. FacultyDay's own backups hold them. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="documents/" />
+    </cloud-backup>
+</data-extraction-rules>

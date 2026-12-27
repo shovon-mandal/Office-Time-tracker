@@ -550,7 +550,7 @@ html[data-fs=l] #app, html[data-fs=l] #modal { zoom: 1.12; }
 .tn-w { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .tn-w b { color: var(--text); }
 /* ID card */
-.idstrip > .btn { flex: none; }
+.idbtns { flex: none; display: flex; flex-direction: column; gap: 6px; }
 .idgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .idslot { text-align: center; }
 .idpic { width: 100%; aspect-ratio: 54 / 85.6; border-radius: 12px; border: 1.5px dashed var(--line); background: var(--card2); overflow: hidden; padding: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); }
@@ -609,3 +609,18 @@ html[data-fs=l] #app, html[data-fs=l] #modal { zoom: 1.12; }
 .fglines li::before { content: '✓'; position: absolute; left: 2px; color: var(--primary); font-weight: 800; }
 .tour-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
 .tour-head button { flex: none; font: inherit; font-weight: 700; color: var(--primary); background: var(--primary-soft); border: 0; border-radius: 99px; padding: 4px 11px; }
+
+/* Documents */
+.dcgroup { margin-top: 12px; border: 1px solid var(--line); border-radius: 14px; padding: 8px 10px; }
+.dchead { display: flex; align-items: center; gap: 6px; overflow-wrap: anywhere; }
+.dcrow { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 2px; border: 0; border-top: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: left; }
+.dchead + .dcrow { margin-top: 8px; }
+.dcrow b { display: block; font-size: 14.5px; overflow-wrap: anywhere; }
+.dcico { font-size: 22px; }
+.dcfile { display: flex; align-items: center; gap: 8px; padding: 6px 0; overflow-wrap: anywhere; }
+.docview { max-height: 66vh; }
+.dvgroup { font-weight: 800; padding: 10px 4px 2px; }
+.dvname { font-weight: 700; font-size: 14px; padding: 8px 4px 6px; overflow-wrap: anywhere; }
+.dvfile { border-radius: 4px; margin-bottom: 6px; }
+.dvfile img { display: block; width: 100%; border-radius: 4px; background: #fff; }
+.dvwait { padding: 20px; text-align: center; }
