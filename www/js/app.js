@@ -72,7 +72,7 @@ const DEFAULTS = {
   settings: {
     name: '', initial: '', weekend: [1], weeklyHours: 36, cycleStart: 26, cycleEnd: 25, showManFlag: true, showHelp: true, autoUpdate: false, fontSize: 'n', cz: {}, hintOpen: false, animations: true, animStyle: 'tab', animSpeed: 'normal', swipeTabs: true, scrollReveal: true, splash: true, timerNotif: true, payMode: 'month', payDays: 15, payAnchor: '', segMode: 'default', segEvery: 10, segStarts: [],
     weekStartMode: 'auto', weekStart: 2, schedule: DEFAULT_SCHEDULE, theme: 'auto', countAll: false, countWeekend: false, countLeave: false, countHoliday: false, leaveCL: 15, leaveML: 10, leaveStart: '12-26',
-    notifyClass: true, notifyMins: [5, 2], classEndOn: true, classEndMins: [3], tnNow: true, tnNext: true, nbNow: true, nbNext: true, nbAlways: false, nbNeed: true, nbFinish: false, nbBal: false, dutyEndOn: true, dutyEndMins: [10, 5, 1], notifyPunch: true, remMins: 5, invigOn: true, invigNotify: true, classesOn: true, showPct: false, balKind: 'auto', targetFromSchedule: false, needHint: true, hintKind: 'seg', nightSummary: true, nightTime: '21:00', monthSummary: true, dayTargets: {}, progressShow: { today: true, week: true, seg: true, month: true }, contactGroup: 'NUBTK', semester: '', semesterEnd: '',
+    notifyClass: true, notifyMins: [5, 2], classEndOn: true, classEndMins: [3], tnNow: true, tnNext: true, nbNow: true, nbNext: true, nbAlways: false, nbNeed: true, nbFinish: false, nbBal: false, dutyEndOn: true, dutyEndMins: [10, 5, 1], notifyPunch: true, outMins: [30], outLate: ['22:00'], remMins: 5, invigOn: true, invigNotify: true, classesOn: true, showPct: false, balKind: 'auto', targetFromSchedule: false, needHint: true, hintKind: 'seg', nightSummary: true, nightTime: '21:00', monthSummary: true, dayTargets: {}, progressShow: { today: true, week: true, seg: true, month: true }, contactGroup: 'NUBTK', semester: '', semesterEnd: '',
     autoBackup: true, backupTime: '23:00',
   },
   days: {},          // 'YYYY-MM-DD' -> { status, reason, note, in, out, outs:[{at,type,when}], ins:[...] }
@@ -876,18 +876,20 @@ async function punch() {
   schedulePunchNotifications(); scheduleMonthSummary(); scheduleWeekSummary();
 }
 
-// punched in on an earlier day and never punched out → ask for that day's out time
+// never punched out (an earlier day, or today from the late reminder) → ask when they left
 function forgotPunchOut() {
   const ak = dkey(new Date(S.active.in)), day = pkey(ak), sc = st().schedule[day.getDay()] || [];
-  const inM = new Date(S.active.in).getHours() * 60 + new Date(S.active.in).getMinutes(), def = Math.max(inM + 1, t2m(sc[1]) || inM + dailyMin());
-  openModal(`<h2>Forgot to punch out?</h2><p class="muted">You punched in on <b>${fmtDL(day)}</b> at <b>${ts12(S.active.in)}</b> and did not punch out.<br>When did you leave that day?</p>
+  const today = ak === todayKey(), nowM = new Date().getHours() * 60 + new Date().getMinutes(), we = today && workEndOf(day);
+  const inM = new Date(S.active.in).getHours() * 60 + new Date(S.active.in).getMinutes(), def0 = Math.max(inM + 1, (we ? we.m : t2m(sc[1])) || inM + dailyMin()), def = today ? Math.min(def0, nowM) : def0;
+  openModal(`<h2>Forgot to punch out?</h2><p class="muted">You punched in on <b>${fmtDL(day)}</b> at <b>${ts12(S.active.in)}</b> and did not punch out.<br>When did you leave${today ? '' : ' that day'}?${today ? ' Still in office? Cancel, and tap ■ Punch Out when you leave.' : ''}</p>
     <label class="lbl">Punch-out time on ${fmtD(day)}</label><input type="time" id="fpT" value="${m2t(Math.min(def, 1439))}">
     <div class="grid2" style="margin-top:14px"><button class="btn" id="fpNo">Cancel</button><button class="btn primary" id="fpOk">Save</button></div>`);
   $('#fpNo').onclick = closeModal;
   $('#fpOk').onclick = () => { const m = t2m($('#fpT').value); if (m == null || m <= inM) return toast('Choose a time after ' + ts12(S.active.in));
+    if (today && m > nowM) return toast('That time has not come yet');
     const r = dayRec(ak), out = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, m).getTime();
     r.in = S.active.in; r.out = out; r.outs = [...(r.outs || []), { at: out, type: 'edit' }]; S.active = null; save(); closeModal();
-    toast(`Saved: out at ${ts12(out)} on ${fmtD(day)}. Now you can punch in for today.`, 4000); renderHome(); schedulePunchNotifications(); };
+    toast(`Saved: out at ${ts12(out)} ${today ? 'today ✓' : `on ${fmtD(day)}. Now you can punch in for today.`}`, 4000); renderHome(); schedulePunchNotifications(); };
 }
 async function setStatus(s) {
   const k = todayKey(), r = dayRec(k);
@@ -1782,7 +1784,11 @@ function renderSettings() {
     ${s.dutyEndOn !== false ? `<label class="lbl">Minutes before exam ends (comma separated — add or remove)</label><input id="sDEM" inputmode="numeric" value="${(s.dutyEndMins || [10, 5, 1]).join(', ')}">` : ''}
     <div class="switch"><span><b>Class ends</b><br><span class="muted small">Notification before each class ends</span></span><input type="checkbox" id="sCE" ${s.classEndOn !== false ? 'checked' : ''}></div>
     ${s.classEndOn !== false ? `<label class="lbl">Minutes before class ends (comma separated — add or remove)</label><input id="sCEM" inputmode="numeric" value="${(s.classEndMins || [3]).join(', ')}">` : ''}
-    <div class="switch"><span><b>Punch reminders</b><br><span class="muted small">At office start, and 30 min after office start or your first class / duty / reminder if you have not punched in. ${PUNCH_OUT_AFTER} min after office time ends if you have not punched out. Also when today's need is complete.</span></span><input type="checkbox" id="sNP" ${s.notifyPunch ? 'checked' : ''}></div>
+    <div class="switch"><span><b>Punch reminders</b><br><span class="muted small">At office start, and 30 min after office start or your first class / duty / reminder if you have not punched in. If you have not punched out: after office time or your last class / duty ends, and late in the evening (times below). Also when today's need is complete.</span></span><input type="checkbox" id="sNP" ${s.notifyPunch ? 'checked' : ''}></div>
+    ${s.notifyPunch ? `<label class="lbl">Punch-out reminder: minutes after office time / duty ends (comma separated — add or remove, up to ${MAX_OUT})</label><input id="sOM" inputmode="numeric" placeholder="Off" value="${(s.outMins || []).join(', ')}">
+    <label class="lbl">Still not punched out: remind me at</label>
+    ${(s.outLate || []).map((t, i) => `<div class="row" style="margin-bottom:8px"><input type="time" class="grow" data-late="${i}" value="${esc(t)}"><button class="btn sm" data-late-x="${i}" aria-label="Remove ${m12(t2m(t))}">✕</button></div>`).join('')}
+    ${(s.outLate || []).length < MAX_OUT ? '<button class="btn sm" id="sLateAdd" style="margin-bottom:10px">＋ Add a time</button>' : ''}` : ''}
     <div class="grid2"><button class="btn sm" data-act="testNotif">Test notification</button><button class="btn sm" data-act="perms">Permissions</button></div>
     <label class="lbl">Contacts group name</label><input id="sGroup" value="${esc(s.contactGroup)}">
   </div>
@@ -1849,7 +1855,12 @@ function renderSettings() {
   bind('sDEM', e => { s.dutyEndMins = minsOf(e.target.value, [10, 5, 1]); e.target.value = s.dutyEndMins.join(', '); save(); scheduleDutyNotifications(); toast('Saved'); });
   bind('sCE', e => { s.classEndOn = e.target.checked; save(); scheduleClassNotifications(); renderSettings(); });
   bind('sCEM', e => { s.classEndMins = minsOf(e.target.value, [3]); e.target.value = s.classEndMins.join(', '); save(); scheduleClassNotifications(); toast('Saved'); });
-  bind('sNP', e => { s.notifyPunch = e.target.checked; save(); schedulePunchNotifications(); });
+  bind('sNP', e => { s.notifyPunch = e.target.checked; save(); schedulePunchNotifications(); renderSettings(); });
+  bind('sOM', e => { s.outMins = [...new Set(e.target.value.split(/[,\s]+/).map(Number).filter(n => Number.isInteger(n) && n > 0 && n <= 600))].sort((a, b) => a - b).slice(0, MAX_OUT); e.target.value = s.outMins.join(', '); save(); schedulePunchNotifications(); toast(s.outMins.length ? 'Saved' : 'Punch-out reminder after office / duty is off'); });
+  const setLate = l => { s.outLate = [...new Set(l)].sort(); save(); schedulePunchNotifications(); renderSettings(); };
+  $$('[data-late]').forEach(i => i.onchange = () => { const l = [...s.outLate]; if (i.value) { l[+i.dataset.late] = i.value; setLate(l); toast(`Reminder at ${m12(t2m(i.value))}`); } else renderSettings(); });
+  $$('[data-late-x]').forEach(b => b.onclick = () => setLate(s.outLate.filter((_, i) => i !== +b.dataset.lateX)));
+  if ($('#sLateAdd')) $('#sLateAdd').onclick = () => { const l = s.outLate || []; let m = l.length ? t2m(l[l.length - 1]) + 30 : 22 * 60; while (l.includes(m2t(m))) m += 30; setLate([...l, m2t(m)]); };
   bind('sGroup', e => { s.contactGroup = e.target.value.trim() || 'NUBTK'; save(); });
   bind('sInvig', e => { s.invigOn = e.target.checked; save(); render(); scheduleDutyNotifications(); toast(s.invigOn ? 'Exam Duty tab on' : 'Exam Duty tab off'); });
   bind('sNight', e => { s.nightSummary = e.target.checked; save(); renderSettings(); scheduleAll(); });
@@ -3540,7 +3551,7 @@ async function applyBackup(obj) {
 }
 
 // ---------------- Notifications ----------------
-const N_CLASS_BASE = 1000, N_PUNCH_ONGOING = 50, N_PUNCH_DONE = 51, N_PUNCH_OUT = 52, N_PUNCH_REMIND = 60, PUNCH_IN_AFTER = 30, PUNCH_OUT_AFTER = 15; // minutes
+const N_CLASS_BASE = 1000, N_PUNCH_ONGOING = 50, N_PUNCH_DONE = 51, N_PUNCH_OUT = 90, N_PUNCH_REMIND = 60, PUNCH_IN_AFTER = 30, MAX_OUT = 5; // N_PUNCH_OUT: 90-94 after office / duty ends, 95-99 at a set time (52 was used by v1.1.89)
 async function notifReady() {
   if (!isNative || !LN) return false;
   const p = await safe(() => LN.checkPermissions());
@@ -3586,12 +3597,18 @@ function firstTaskOf(d, officeStart) {
     ...p.duties.filter(x => (x.start || 540) < 1440).map(x => ({ m: x.start || 540, t: `Your exam duty (Room ${x.room})` })),
     ...p.rems.filter(x => x.time && t2m(x.time) >= (officeStart || 0)).map(x => ({ m: t2m(x.time), t: `"${x.title}"` }))].sort((a, b) => a.m - b.m)[0] || null;
 }
-// the punch-in reminder depends on classes, duties and reminders: set it again shortly after any of them changes
+// when the work of a day ends: office time, last class or last exam duty, whichever is later. An off day has no office time, but a duty counts.
+function workEndOf(d) {
+  const p = dayPlan(d), l = [...p.classes.map(c => ({ m: c.end, t: 'last class' })), ...p.duties.filter(x => (x.start || 540) < 1440).map(x => ({ m: x.end && x.end < 1440 ? x.end : (x.start || 540) + 90, t: 'exam duty' }))];
+  if ((p.type === 'work' || recOf(p.k).present) && p.sch[1]) l.push({ m: t2m(p.sch[1]), t: 'office time' });
+  return l.filter(x => x.m).sort((a, b) => b.m - a.m)[0] || null;
+}
+// the punch reminders depend on classes, duties and reminders: set it again shortly after any of them changes
 function punchNotifSoon() { clearTimeout(punchNotifSoon._t); punchNotifSoon._t = setTimeout(schedulePunchNotifications, 800); }
 async function schedulePunchNotifications() {
   if (!(await notifReady())) return;
   if (st().notifyPunch && st().invigOn && S.invig) await safe(loadInvigParser);
-  await safe(() => LN.cancel({ notifications: [{ id: N_PUNCH_ONGOING }, { id: N_PUNCH_DONE }, { id: N_PUNCH_OUT }] }));
+  await safe(() => LN.cancel({ notifications: [{ id: N_PUNCH_ONGOING }, { id: N_PUNCH_DONE }, { id: 52 }, ...Array.from({ length: MAX_OUT * 2 }, (_, i) => ({ id: N_PUNCH_OUT + i }))] }));
   await cancelRange(N_PUNCH_REMIND, N_PUNCH_REMIND + 30);
   if (S.active) {
     const k = dkey(new Date(S.active.in));
@@ -3601,10 +3618,12 @@ async function schedulePunchNotifications() {
   }
   if (!st().notifyPunch) return;
   const list = [];
-  if (S.active) { // office hours are over and still punched in
-    const d = new Date(S.active.in), k = dkey(d), end = t2m((st().schedule[d.getDay()] || [])[1]);
-    const endAt = end == null ? 0 : new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, end).getTime(), at = endAt + PUNCH_OUT_AFTER * 60000;
-    if ((dayType(k) === 'work' || recOf(k).present) && S.active.in < endAt && at > Date.now()) list.push({ id: N_PUNCH_OUT, title: '⏰ Forgot to punch out?', body: `Your office time ended at ${m12(end)} and you have not punched out. Leaving? Tap ■ Punch Out below.`, schedule: { at: new Date(at), allowWhileIdle: true }, channelId: 'classes', smallIcon: 'ic_stat_notify', actionTypeId: 'fdPunchOut' });
+  if (S.active) { // still punched in after the office time or the last class / duty of the day, whichever ends later
+    const d = new Date(S.active.in), end = workEndOf(d);
+    const at = m => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, m).getTime(), ok = t => t > Date.now() && t > S.active.in;
+    const n = { channelId: 'classes', smallIcon: 'ic_stat_notify' };
+    if (end && S.active.in < at(end.m)) (st().outMins || []).slice(0, MAX_OUT).forEach((m, i) => { if (ok(at(end.m + m))) list.push({ ...n, id: N_PUNCH_OUT + i, title: '⏰ Forgot to punch out?', body: `Your ${end.t} ended at ${m12(end.m)} and you have not punched out. Leaving? Tap ■ Punch Out below.`, schedule: { at: new Date(at(end.m + m)), allowWhileIdle: true }, actionTypeId: 'fdPunchOut' }); });
+    (st().outLate || []).slice(0, MAX_OUT).forEach((t, i) => { if (ok(at(t2m(t)))) list.push({ ...n, id: N_PUNCH_OUT + MAX_OUT + i, title: '🌙 You have not punched out', body: `Punched in at ${ts12(S.active.in)}, still no punch out. Forgot? Tap ✎ Set time and enter when you left.`, schedule: { at: new Date(at(t2m(t))), allowWhileIdle: true }, actionTypeId: 'fdPunchLate', extra: { setOut: 1 } }); });
   }
   for (let i = 0; i < 7; i++) {
     const d = addDays(new Date(), i), k = dkey(d), sch = st().schedule[d.getDay()];
@@ -3741,13 +3760,14 @@ function onNotifAction(a) {
     if (isIn ? (S.active || recOf(tk).in) : !S.active) { closeModal(); homeView = 'today'; if (tab !== 'home') go('home'); else renderHome(); return toast(isIn ? 'Already punched in today ✓' : 'Not punched in now'); }
     return setTimeout(() => handleDeep('facultyday://punch'), 300);
   }
+  if (act === 'setOut' || ex.setOut) return setTimeout(() => { closeModal(); homeView = 'today'; if (tab !== 'home') go('home'); else renderHome(); if (S.active) forgotPunchOut(); else toast('Already punched out ✓'); }, 300);
   if (ex.month) return setTimeout(() => monthSummaryOpen(ex.month), 300);
   if (ex.week) return setTimeout(() => monthSummaryOpen(ex.week, 'week'), 300);
   if (act === 'backup' || ex.backup) return setTimeout(() => { closeModal(); go('settings'); backupNow(); }, 300);
 }
 async function setupChannels() {
   if (!isNative || !LN) return;
-  await safe(() => LN.registerActionTypes({ types: [{ id: 'fdPunchIn', actions: [{ id: 'punchIn', title: '▶ Punch In' }] }, { id: 'fdPunchOut', actions: [{ id: 'punchOut', title: '■ Punch Out' }] }, { id: 'fdBackup', actions: [{ id: 'backup', title: '📤 Save backup now' }] }] }));
+  await safe(() => LN.registerActionTypes({ types: [{ id: 'fdPunchIn', actions: [{ id: 'punchIn', title: '▶ Punch In' }] }, { id: 'fdPunchOut', actions: [{ id: 'punchOut', title: '■ Punch Out' }] }, { id: 'fdPunchLate', actions: [{ id: 'setOut', title: '✎ Set time' }, { id: 'punchOut', title: '■ Punch Out' }] }, { id: 'fdBackup', actions: [{ id: 'backup', title: '📤 Save backup now' }] }] }));
   await safe(() => LN.createChannel({ id: 'classes', name: 'Class reminders', importance: 5, vibration: true, visibility: 1 }));
   await safe(() => LN.createChannel({ id: 'timer', name: 'Office timer', importance: 3, vibration: false, visibility: 1 }));
 }
@@ -3829,6 +3849,10 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 94, ver: '1.1.90', date: '27 Dec 2026', items: [
+    '⏰ "Forgot to punch out?" now comes 30 minutes after your office time or your last class / exam duty ends, whichever is later.',
+    '🌙 Still not punched out at 10 PM? A notification tells you. Tap Set time to enter when you left, or Punch Out as usual.',
+    '🕙 Change these times or add more in Settings → Notifications, under Punch reminders.'] },
   { id: 93, ver: '1.1.89', date: '27 Dec 2026', items: [
     '⏰ "Did you punch in?" comes 30 minutes after the first class, exam duty or reminder of the day starts, if you have not punched in. If you have, nothing comes.',
     '⏰ "Forgot to punch out?" comes 15 minutes after your office time ends, if you are still punched in. Both have a button to punch right away. Turn them off in Settings → Notifications → Punch reminders.'] },
@@ -4169,7 +4193,7 @@ const HELP = {
   profile: ['Profile', 'Your name and routine initial. Choose yourself from the teacher list and your classes load from the routine automatically.'],
   job: ['Job settings', 'Office hours per week (36h → 6h per working day), weekend days, the month cycle (26 → 25) and which day the week starts. With "Weeks stay inside the month" on, a week is cut at the month start/end, so a short first week (e.g. Fri 26 → Mon) is counted on its own.'],
   schedule: ['Schedule & target', '<b>My target</b> = your office start → end for that weekday (e.g. Sat 4h, Thu 8h). Today\'s timer and Left/Extra use it.<br><b>Office average</b> = weekly office hours ÷ working days (36h ÷ 6 = 6h). Balance for the week, 10 days and month uses this average. If your day\'s target is not enough to keep the average, Today warns you (can be turned off).'],
-  notifications: ['Notifications', 'Class reminders before each class, punch-in reminder at office time and 30 minutes after your first task, a punch-out reminder after office time ends, and an alert when today\'s target is complete. Tap <b>Permissions</b> to allow exact alarms and battery Unrestricted so reminders arrive on time.'],
+  notifications: ['Notifications', 'Class reminders before each class, punch-in reminder at office time and 30 minutes after your first task, punch-out reminders after office time or your last class / duty ends and at 10 PM (you can change and add times), and an alert when today\'s target is complete. Tap <b>Permissions</b> to allow exact alarms and battery Unrestricted so reminders arrive on time.'],
   classNotif: ['Class reminders', 'Notification before each class showing Room → Section → Time → Course. Set the minutes (default 5 and 2). Skipped on leave and holidays.'],
   backup: ['Backup & restore', '<b>Backup now</b> saves all your data to a file — keep it in Drive/WhatsApp. After reinstalling, <b>Restore</b> that file to get everything back.<br><br><b>Daily auto-backup</b> runs every day at the set time (default 11:00 PM), even when the app is closed, and updates one file: <b>Documents/FacultyDay/FacultyDay-backup.json</b>. It is the same file every day (always the newest data). To restore, pick that file in Restore.<br><br><b>Google Drive auto-backup</b> (optional) sends the same data to your own Google Drive at that time. Log in with Google once and choose the account; FacultyDay sees only its own files there. It keeps one file, replaced each time, plus your photos, never more than 500 MB. If there is no internet it waits until there is.'],
   worklog: ['Import from another app', 'Bring in data from any other time-tracking app: its database (.db, e.g. worklog.db), CSV, Excel (.xlsx) or JSON export.<br><br>Columns (start, end, date, hours, note) are detected automatically and you can change them. Leave / holiday / weekend notes become day statuses. Choose the date range — days that already exist are updated.'],
