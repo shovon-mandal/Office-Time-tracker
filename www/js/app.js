@@ -4081,7 +4081,7 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
-  { id: 95, ver: '1.1.91', date: '27 Dec 2026', items: [
+  { id: 94, ver: '1.1.90', date: '27 Dec 2026', items: [
     '📁 New: Documents. Keep certificates, letters, NID and other papers as photos or PDF, in groups with your own names. Without a group they go to Others. Open it on Today, beside your name, or in Settings.',
     '👁 See one document, a whole group, or all documents one after another in one view.',
     '☁️ Documents are saved in every backup, and in your Google Drive if it is connected.',
