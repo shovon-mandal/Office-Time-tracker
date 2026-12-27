@@ -44,6 +44,7 @@ import java.util.concurrent.TimeoutException;
 class GoogleDrive {
     static final String PREFIX = "google:"; // "google:name@gmail.com" stands where the script connection has its web address
     static final String LOGIN_AGAIN = "Log in to Google again";
+    private static final String OTHER_PHONE = "Another phone now uses this backup";
     static final Scope SCOPE = new Scope("https://www.googleapis.com/auth/drive.file");
     private static final String DIR = "FacultyDay", MAIN = "FacultyDay-backup.json", FOLDER = "application/vnd.google-apps.folder";
 
@@ -113,7 +114,7 @@ class GoogleDrive {
         for (int i = 0; ; i++) {
             String token = tokens.get(c, account);
             try {
-                return new Session(account, token).answer(body);
+                return new Session(c, account, token).answer(body);
             } catch (Again e) {
                 folders.clear();
                 if (e.code == 401) tokens.drop(c, token);
@@ -123,9 +124,11 @@ class GoogleDrive {
     }
 
     private static class Session {
+        final Context c;
         final String account, token;
 
-        Session(String account, String token) {
+        Session(Context c, String account, String token) {
+            this.c = c;
             this.account = account;
             this.token = token;
         }
@@ -140,13 +143,15 @@ class GoogleDrive {
             if (action.equals("photos") || action.equals("link")) folders.clear(); // the start of a backup: look again
             String root = folder(null, DIR);
             if (action.equals("link")) { // only the phone connected last may write
-                json("PATCH", "/drive/v3/files/" + root + "?fields=id", new JSONObject().put("appProperties", new JSONObject().put("phone", phone)));
+                claim(root, phone);
                 return ok;
             }
             if (!phone.isEmpty() && (action.equals("photos") || action.equals("putData"))) {
                 JSONObject own = json("GET", "/drive/v3/files/" + root + "?fields=appProperties", null).optJSONObject("appProperties");
-                if (own == null || !phone.equals(own.optString("phone")))
-                    throw new DriveBackup.Refused("Another phone now uses this backup. To use this phone instead, disconnect and connect again.");
+                String owner = own == null ? "" : own.optString("phone");
+                // no owner: the user deleted the folder in Drive and this one is new. A phone that was replaced before must not take it.
+                if (owner.isEmpty() && !DriveBackup.prefs(c).getString("lastError", "").startsWith(OTHER_PHONE)) claim(root, phone);
+                else if (!phone.equals(owner)) throw new DriveBackup.Refused(OTHER_PHONE + ". To use this phone instead, disconnect and connect again.");
             }
             switch (action) {
                 case "putData": {
@@ -187,6 +192,10 @@ class GoogleDrive {
                 default:
                     throw new DriveBackup.Refused("Unknown request");
             }
+        }
+
+        void claim(String root, String phone) throws Exception {
+            json("PATCH", "/drive/v3/files/" + root + "?fields=id", new JSONObject().put("appProperties", new JSONObject().put("phone", phone)));
         }
 
         String folder(String parent, String name) throws Exception {

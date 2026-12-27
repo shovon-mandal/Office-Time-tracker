@@ -4081,6 +4081,8 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 96, ver: '1.1.92', date: '27 Dec 2026', items: [
+    '☁️ Deleted the FacultyDay folder in Google Drive? The next backup now makes it again and sends everything again: data, photos and documents. Before, it stopped until you connected again.'] },
   { id: 94, ver: '1.1.90', date: '27 Dec 2026', items: [
     '📁 New: Documents. Keep certificates, letters, NID and other papers as photos or PDF, in groups with your own names. Without a group they go to Others. Open it on Today, beside your name, or in Settings.',
     '👁 See one document, a whole group, or all documents one after another in one view.',
