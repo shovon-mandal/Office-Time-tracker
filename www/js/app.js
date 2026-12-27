@@ -3863,7 +3863,7 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
-  { id: 94, ver: '1.1.90', date: '27 Dec 2026', items: [
+  { id: 95, ver: '1.1.91', date: '27 Dec 2026', items: [
     '⏰ "Forgot to punch in?" now comes twice if you have not punched in: 30 minutes after your office time or first class / duty / reminder starts, then once more.',
     '⏰ "Forgot to punch out?" now comes 30 minutes after your office time or your last class / exam duty ends, whichever is later.',
     '🌙 Still not punched out at 10 PM? A notification tells you. You can punch out, cancel, or set the time by hand.',
