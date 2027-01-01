@@ -428,15 +428,80 @@ function toast(msg, ms = 2400) {
 }
 let modalOnClose = null;
 function openModal(html, onClose) {
-  $('#sheet').innerHTML = html; $('#modal').classList.remove('hidden'); modalOnClose = onClose || null;
+  exitFull(); $('#sheet').innerHTML = html; $('#modal').classList.remove('hidden'); modalOnClose = onClose || null;
 }
 function closeModal() {
+  exitFull();
   if (st().animations !== false && !$('#modal').classList.contains('hidden') && $('#sheet').innerHTML) { // slide the closing sheet down (a copy, so the app is free at once)
     const g = document.createElement('div'); g.className = 'ghost-modal'; const sh = $('#sheet').cloneNode(true); sh.removeAttribute('id'); sh.style.overflow = 'hidden'; sh.scrollTop = $('#sheet').scrollTop;
     g.appendChild(sh); document.body.appendChild(g); setTimeout(() => g.remove(), 260);
   }
   $('#modal').classList.add('hidden'); $('#sheet').innerHTML = ''; const f = modalOnClose; modalOnClose = null; if (f) f(); }
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+// ---- zoom with the fingers and full screen, for every document, PDF and picture ----
+// box: the element (class "zoom fsbox") that holds the pages (.dvfile or .pvpage). Two fingers zoom it in place, a tap opens it in full screen,
+// Back leaves full screen at the normal size. onEnd(1 / -1): a drag past the end / the start, or a swipe to the side (next / previous document)
+const ZHINT = 'Pinch to zoom · tap for full screen', ZMAX = 5;
+let fullZm = null;
+function exitFull() { if (!fullZm) return false; fullZm.full(false); return true; }
+function zoomer(box, onEnd) {
+  const zm = { z: 1, box, subs: [] }, sheet = $('#sheet'), redraw = () => zm.subs.forEach(f => f());
+  // the page under a point of the screen, and where on that page the point is
+  const grab = (x, y) => {
+    let best = null, far = Infinity;
+    for (const el of $$('.dvfile,.pvpage', box)) {
+      if (el.querySelector('.pvpage')) continue;
+      const q = el.getBoundingClientRect(), d = Math.max(q.top - y, y - q.bottom, 0); if (d < far) { far = d; best = { el, fx: (x - q.left) / (q.width || 1), fy: (y - q.top) / (q.height || 1) }; }
+      if (!d) break;
+    }
+    return best;
+  };
+  const put = (a, x, y) => { // scroll so that the grabbed point is at x, y again
+    if (!a || !a.el.isConnected) return;
+    for (const s of fullZm === zm ? [box] : [box, sheet]) { const q = a.el.getBoundingClientRect(); s.scrollLeft += q.left + a.fx * q.width - x; s.scrollTop += q.top + a.fy * q.height - y; }
+  };
+  const size = z => { zm.z = Math.min(ZMAX, Math.max(1, z)); box.style.setProperty('--z', zm.z); };
+  const mid = () => { const q = box.getBoundingClientRect(); return [q.left + q.width / 2, q.top + Math.min(q.height, innerHeight - q.top) / 2]; };
+  zm.set = (z, x, y) => { if (x === undefined) [x, y] = mid(); const a = grab(x, y); size(z); put(a, x, y); redraw(); };
+  zm.full = (on, x, y) => {
+    if (on === (fullZm === zm)) return;
+    const a = box.isConnected ? grab(...(on && x !== undefined ? [x, y] : mid())) : null;
+    fullZm = on ? zm : null; if (!on) size(1); $('#modal').classList.toggle('full', on);
+    if (on) zm.top = sheet.scrollTop; else sheet.scrollTop = zm.top || 0;
+    if (!a) return;
+    const t = mid(); if (!on) { a.fx = 0.5; } put(a, on && x !== undefined ? x : t[0], on && y !== undefined ? y : t[1]); if (!on) { sheet.scrollTop = zm.top || 0; box.scrollLeft = 0; } redraw();
+  };
+  let pin = null, one = null, moved = 0, last = null, raf = 0;
+  const two = e => { const [a, b] = e.touches; return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1, x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 }; };
+  const atEnd = k => (fullZm === zm ? [box] : [box, sheet]).every(s => k > 0 ? s.scrollTop + s.clientHeight >= s.scrollHeight - 2 : s.scrollTop <= 2);
+  box.addEventListener('touchstart', e => {
+    if (e.touches.length === 2) { if (e.cancelable) e.preventDefault(); const t = two(e); pin = { d: t.d, z: zm.z, a: grab(t.x, t.y) }; one = null; }
+    else if (e.touches.length === 1) { const t = e.touches[0]; one = { x: t.clientX, y: t.clientY, end: atEnd(1), start: atEnd(-1) }; }
+  }, { passive: false });
+  box.addEventListener('touchmove', e => {
+    if (!pin || e.touches.length < 2) return;
+    if (e.cancelable) e.preventDefault();
+    const t = two(e); cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (pin) { size(pin.z * t.d / pin.d); put(pin.a, t.x, t.y); } });
+  }, { passive: false });
+  const done = e => {
+    if (pin) { if (e.touches.length < 2) { pin = null; moved = Date.now(); if (zm.z < 1.05) size(1); redraw(); } return; }
+    const o = one; one = null; if (!o || !onEnd || e.type !== 'touchend' || zm.z > 1) return;
+    const t = e.changedTouches[0], dx = t.clientX - o.x, dy = t.clientY - o.y, ax = Math.abs(dx), ay = Math.abs(dy);
+    const k = ax > 70 && ax > ay * 2 ? (dx < 0 ? 1 : -1) : ay > 90 && ay > ax * 2 && (dy < 0 ? o.end : o.start) ? (dy < 0 ? 1 : -1) : 0;
+    if (k) { moved = Date.now(); onEnd(k); }
+  };
+  box.addEventListener('touchend', done); box.addEventListener('touchcancel', done);
+  box.addEventListener('click', e => {
+    if (e.target.closest('a') || Date.now() - moved < 400) return;
+    if (fullZm !== zm) { last = null; return zm.full(true, e.clientX, e.clientY); }
+    if (last && e.timeStamp - last.t < 350 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 40) { last = null; return zm.set(zm.z > 1 ? 1 : 2.5, e.clientX, e.clientY); } // double tap
+    last = { t: e.timeStamp, x: e.clientX, y: e.clientY };
+  });
+  let w0 = box.clientWidth; new ResizeObserver(() => { if (box.clientWidth !== w0) { w0 = box.clientWidth; redraw(); } }).observe(box);
+  return zm;
+}
+const zoomPic = src => `<div class="dvfile"><img src="${src}" alt=""></div>`;
+$('#fsx').onclick = exitFull;
 function confirmBox(title, text, okLabel = 'OK', danger = false) {
   return new Promise(res => {
     openModal(`<h2>${esc(title)}</h2><p class="muted">${text}</p>
@@ -3016,8 +3081,10 @@ async function idCardShow() {
   const pics = [...idPages()].filter(p => PH[p.id]).sort((a, b) => idOrder(a) - idOrder(b));
   if (!pics.length) return idCardModal();
   openModal(`<div class="row between" style="align-items:center"><h2 style="margin:0">🪪 ID card</h2><button class="btn sm" id="idSet">⚙️ Settings</button></div>
-    ${pics.map(p => `<div class="idshow"><img src="${PH[p.id]}" alt="${esc(p.label)}"><div class="idlbl">${esc(p.label)}</div></div>`).join('')}
+    <div class="muted small">${ZHINT}</div>
+    <div class="zoom fsbox" id="zbox">${pics.map(p => `<div class="idshow">${zoomPic(PH[p.id])}<div class="idlbl">${esc(p.label)}</div></div>`).join('')}</div>
     <button class="btn ghost block" id="idClose" style="margin-top:10px">Close</button>`);
+  zoomer($('#zbox'));
   $('#idSet').onclick = () => { closeModal(); go('settings'); idCardModal(); };
   $('#idClose').onclick = () => closeModal();
 }
@@ -3061,11 +3128,12 @@ async function idAddPage(label) {
 }
 function idView(label) {
   const c = idCard(), p = c.pages.find(x => x.label === label); if (!p) return idCardModal();
-  openModal(`<h2>🪪 ${esc(p.label)}</h2><div class="muted small">Added ${new Date(p.at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</div>
-    <img src="${PH[p.id] || ''}" style="width:100%;border-radius:12px;margin-top:10px" alt="">
+  openModal(`<h2>🪪 ${esc(p.label)}</h2><div class="muted small">Added ${new Date(p.at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })} · ${ZHINT}</div>
+    <div class="zoom fsbox zpic" id="zbox">${zoomPic(PH[p.id] || '')}</div>
     <div class="grid2" style="margin-top:10px"><button class="btn" id="ivRep">🔄 Replace</button><button class="btn" id="ivShare">📤 Share / save</button></div>
     <button class="btn bad block" id="ivDel" style="margin-top:8px">🗑 Delete</button>
     <button class="btn ghost block" id="ivBack" style="margin-top:8px">← Back</button>`);
+  zoomer($('#zbox'));
   $('#ivBack').onclick = idCardModal;
   $('#ivRep').onclick = () => idAddPage(p.label);
   $('#ivShare').onclick = () => shareBinary(`ID-card-${p.label.replace(/\s+/g, '-')}.jpg`, (PH[p.id] || '').split(',')[1] || '', 'image/jpeg');
@@ -3073,10 +3141,11 @@ function idView(label) {
 }
 function photoView(k, id, back) {
   const p = photosOf(k).find(x => x.id === id); if (!p) return photosModal(k, back);
-  openModal(`<h2>${esc(p.kind || 'Photo')}</h2><div class="muted small">${fmtDL(pkey(k))} · added ${new Date(p.at).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true })}</div>
-    <img src="${PH[id] || ''}" style="width:100%;border-radius:12px;margin-top:10px" alt="">
+  openModal(`<h2>${esc(p.kind || 'Photo')}</h2><div class="muted small">${fmtDL(pkey(k))} · added ${new Date(p.at).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true })} · ${ZHINT}</div>
+    <div class="zoom fsbox zpic" id="zbox">${zoomPic(PH[id] || '')}</div>
     <div class="grid2" style="margin-top:10px"><button class="btn" id="pvShare">📤 Share / save</button><button class="btn bad" id="pvDel">🗑 Delete</button></div>
     <button class="btn ghost block" id="pvBack" style="margin-top:8px">← Back</button>`);
+  zoomer($('#zbox'));
   $('#pvBack').onclick = () => photosModal(k, back);
   $('#pvShare').onclick = () => shareBinary(`${(p.kind || 'Photo').replace(/\s+/g, '-')}-${k}.jpg`, (PH[id] || '').split(',')[1] || '', 'image/jpeg');
   $('#pvDel').onclick = async () => {
@@ -3125,13 +3194,18 @@ function docDriveLine() {
   return d.on ? `<div class="banner okb" style="margin:10px 0 0">☁️ Documents are saved in your Google Drive too, every day at ${m12(t2m(st().backupTime || '23:00'))}.</div>`
     : `<div class="banner" style="margin:10px 0 0">☁️ Google Drive is not connected, so these are only on this phone. <button class="linkbtn" id="dcDrive">Connect Google Drive</button></div>`;
 }
+// folded groups show only their name; the choice is remembered. "Others" has the key "-"
+const docFold = () => st().docFold || (st().docFold = {});
 function docsModal() {
-  const gs = docGroups(), n = S.docs.items.length;
+  const gs = docGroups(), n = S.docs.items.length, fold = docFold(), shut = g => !!fold[g.id || '-'], anyOpen = gs.some(g => !shut(g));
   openModal(`<div class="row between"><h2 style="margin:0">📁 Documents</h2><button class="btn sm ghost" id="dcX" aria-label="Close">✕</button></div>
     <div class="muted small">Keep certificates, letters, NID and other papers here, as photos or PDF.</div>
     <div class="grid2" style="margin-top:10px"><button class="btn primary" id="dcAdd">＋ Add document</button><button class="btn" id="dcGrp">＋ New group</button></div>
     ${n > 1 ? `<button class="btn block" id="dcAll" style="margin-top:8px">👁 View all documents (${n})</button>` : ''}
-    ${gs.map(g => { const ds = docsIn(g.id); return `<div class="dcgroup"><div class="dchead"><b class="grow">${esc(g.name)} <span class="muted small">${ds.length}</span></b>
+    ${gs.length ? `<div class="row between" style="margin-top:12px"><b>Groups</b><button class="btn sm" id="dcFold">${anyOpen ? 'Hide all ▴' : 'Expand all ▾'}</button></div>` : ''}
+    ${gs.map(g => { const ds = docsIn(g.id), nm = `<button class="dcname grow" data-gfold="${g.id}" aria-expanded="${!shut(g)}"><span class="muted">${shut(g) ? '▸' : '▾'}</span> <b>${esc(g.name)}</b> <span class="muted small">${ds.length}</span></button>`;
+      if (shut(g)) return `<div class="dcgroup"><div class="dchead">${nm}</div></div>`;
+      return `<div class="dcgroup"><div class="dchead">${nm}
         ${ds.length ? `<button class="btn sm" data-gview="${g.id}">👁 View all</button>` : ''}<button class="btn sm" data-gadd="${g.id}" aria-label="Add to ${esc(g.name)}">＋</button>${g.id ? `<button class="btn sm" data-gedit="${g.id}" aria-label="Change group ${esc(g.name)}">✎</button>` : ''}</div>
       ${ds.map(d => `<button class="dcrow" data-doc="${d.id}"><span class="dcico">${d.files.some(x => x.f.endsWith('.pdf')) ? '📄' : '🖼'}</span><span class="grow"><b>${esc(d.name)}</b><span class="muted small">${d.files.length > 1 ? d.files.length + ' files · ' : ''}${docKB(docSize(d))} · ${fmtD(new Date(d.at))} ${new Date(d.at).getFullYear()}</span></span><span class="muted">›</span></button>`).join('') || '<div class="muted small" style="padding:8px 2px">Nothing in this group yet</div>'}</div>`; }).join('') || '<div class="empty" style="padding:18px">No document yet</div>'}
     ${docDriveLine()}
@@ -3141,6 +3215,9 @@ function docsModal() {
   $('#dcGrp').onclick = () => docGroupForm(null);
   if ($('#dcAll')) $('#dcAll').onclick = () => docView(docsAll(), 'All documents');
   if ($('#dcDrive')) $('#dcDrive').onclick = () => { closeModal(); driveConnect(); };
+  const refold = map => { st().docFold = map; save(); const y = $('#sheet').scrollTop; docsModal(); $('#sheet').scrollTop = y; };
+  if ($('#dcFold')) $('#dcFold').onclick = () => refold(anyOpen ? Object.fromEntries(gs.map(g => [g.id || '-', true])) : {});
+  $$('#sheet [data-gfold]').forEach(b => b.onclick = () => { const k = b.dataset.gfold || '-'; refold({ ...fold, [k]: !fold[k] }); });
   $$('#sheet [data-gview]').forEach(b => b.onclick = () => docView(docsIn(b.dataset.gview), docGName(b.dataset.gview)));
   $$('#sheet [data-gadd]').forEach(b => b.onclick = () => docForm(null, b.dataset.gadd));
   $$('#sheet [data-gedit]').forEach(b => b.onclick = () => docGroupForm(b.dataset.gedit));
@@ -3239,6 +3316,7 @@ function docForm(doc, gid) {
       } catch (e) { for (const f of done) await docErase(f); toast('Not saved. The phone may be out of space.', 5000); if (ok.isConnected) draw(); return; }
       const g = v.g === '+' ? docGroupId(v.ng) : v.g, gone = doc ? doc.files.filter(x => !files.some(y => y.f === x.f)) : [];
       if (doc) Object.assign(doc, { g, name, files }); else S.docs.items.push({ id: uid(), g, name, at: Date.now(), files });
+      docFold()[g || '-'] = false; // open the group, to show where it went
       save(); for (const x of gone) await docErase(x.f);
       toast('📁 Saved'); if (ok.isConnected) docsModal();
     };
@@ -3246,25 +3324,26 @@ function docForm(doc, gid) {
   draw();
 }
 // Documents one after another in one scrolling view. one = a single document, with Share / Change / Delete and the next one of its group
-function docView(docs, title, one) {
+function docView(docs, title, one, full) {
   const d0 = docs[0], sibs = one ? docsIn(docGid(d0)) : [], at = sibs.indexOf(d0), many = new Set(docs.map(docGid)).size > 1;
-  const urls = [], pdfs = [], zooms = []; let zoom = 1, io = null;
+  const urls = [], pdfs = []; let io = null;
   const free = () => { if (io) io.disconnect(); urls.forEach(u => URL.revokeObjectURL(u)); pdfs.forEach(p => p.destroy()); };
   const leave = fn => { free(); fn(); };
   let lastG = null;
   openModal(`<div class="row between"><h2 class="grow" style="margin:0;overflow-wrap:anywhere">${esc(title)}</h2><button class="btn sm" id="dvOut" aria-label="Smaller">−</button><button class="btn sm" id="dvIn" aria-label="Bigger">＋</button><button class="btn sm ghost" id="dvX" aria-label="Close">✕</button></div>
-    ${one ? `<div class="muted small">${esc(docGName(docGid(d0)))}</div>` : `<div class="muted small">${docs.length} document${docs.length > 1 ? 's' : ''} · scroll down to see them all</div>`}
-    <div id="dvBox" class="pdfview docview">${docs.map((d, i) => { const g = docGid(d), gh = many && g !== lastG ? `<div class="dvgroup">📁 ${esc(docGName(g))}</div>` : ''; lastG = g;
+    ${one ? `<div class="muted small">${esc(docGName(docGid(d0)))} · ${ZHINT}</div>` : `<div class="muted small">${docs.length} document${docs.length > 1 ? 's' : ''} · scroll down to see them all<br>${ZHINT}</div>`}
+    <div id="dvBox" class="pdfview docview zoom fsbox">${docs.map((d, i) => { const g = docGid(d), gh = many && g !== lastG ? `<div class="dvgroup">📁 ${esc(docGName(g))}</div>` : ''; lastG = g;
       return `${gh}<section>${one ? '' : `<div class="dvname">${i + 1}. ${esc(d.name)}</div>`}${d.files.map(x => `<div class="dvfile" data-f="${x.f}"${x.w ? ` style="aspect-ratio:${x.w}/${x.h}"` : ''}><div class="muted small dvwait">Loading…</div></div>`).join('')}</section>`; }).join('')}</div>
     ${one && sibs.length > 1 ? `<div class="row between" style="margin-top:8px"><button class="btn sm" id="dvPrev" ${at ? '' : 'disabled'}>‹ Previous</button><span class="muted small">${at + 1} of ${sibs.length}</span><button class="btn sm" id="dvNext" ${at < sibs.length - 1 ? '' : 'disabled'}>Next ›</button></div>` : ''}
     ${one ? '<div class="grid3" style="margin-top:10px"><button class="btn sm" id="dvShare">📤 Share</button><button class="btn sm" id="dvEdit">✎ Change</button><button class="btn sm bad" id="dvDel">🗑 Delete</button></div>' : ''}
     <button class="btn ghost block" id="dvBack" style="margin-top:8px">← Back</button>`, () => leave(docsModal));
   const box = $('#dvBox');
   $('#dvX').onclick = $('#dvBack').onclick = closeModal;
-  const setZoom = z => { z = Math.min(3, Math.max(1, z)); if (z === zoom) return; const k = z / zoom, top = box.scrollTop * k; zoom = z; $$('.dvfile', box).forEach(e => { e.style.width = z * 100 + '%'; }); zooms.forEach(f => f(z)); box.scrollTop = top; };
-  $('#dvIn').onclick = () => setZoom(zoom + 0.5); $('#dvOut').onclick = () => setZoom(zoom - 0.5);
+  const to = (i, full) => leave(() => docView([sibs[i]], sibs[i].name, true, full));
+  const zm = zoomer(box, sibs.length > 1 ? k => { if (sibs[at + k]) to(at + k, fullZm === zm); } : null);
+  $('#dvIn').onclick = () => zm.set(zm.z + 0.5); $('#dvOut').onclick = () => zm.set(zm.z - 0.5);
+  if (full) zm.full(true);
   if (one) {
-    const to = i => leave(() => docView([sibs[i]], sibs[i].name, true));
     if ($('#dvPrev')) { $('#dvPrev').onclick = () => to(at - 1); $('#dvNext').onclick = () => to(at + 1); }
     $('#dvShare').onclick = () => docShare(d0);
     $('#dvEdit').onclick = () => leave(() => docForm(d0));
@@ -3294,7 +3373,7 @@ function docView(docs, title, one) {
       try {
         const pdf = await (await loadPdfJs()).getDocument({ data: new Uint8Array(await b.arrayBuffer()) }).promise;
         if (!box.isConnected) return pdf.destroy();
-        pdfs.push(pdf); const z = await pdfPages(pdf, el, box); if (!box.isConnected) return; if (z) { zooms.push(z); z(zoom); }
+        pdfs.push(pdf); await pdfPages(pdf, el, zm); if (!box.isConnected) return;
       } catch (e) { if (!box.isConnected) return; fail(el, e && e.name === 'PasswordException' ? 'This PDF has a password. Open the document and tap Share to open it in another app.' : 'This PDF cannot be shown here. Open the document and tap Share to open it in another app.'); }
     }
   })();
@@ -3416,11 +3495,13 @@ function savedBox(r, name, b64, mime, onClose) {
 async function pdfViewer(b64, base, title, opts = {}) {
   openModal(`<div class="row between" style="align-items:center"><h2 style="margin:0">📄 ${esc(title)}</h2><button class="btn sm ghost" id="pvX">✕</button></div>
     <button class="btn primary block dlnow" id="pvDl">⬇ Download now</button>
-    ${opts.zoom ? '<div class="row between" style="margin-top:8px"><span class="muted small">Tap a line in the index to jump there</span><span class="row" style="gap:6px"><button class="btn sm" id="pvOut" aria-label="Smaller">−</button><button class="btn sm" id="pvIn" aria-label="Bigger">＋</button></span></div>' : ''}
-    <div id="pvPages" class="pdfview"><div class="muted small" style="padding:20px;text-align:center">Loading preview…</div></div>
+    ${opts.zoom ? `<div class="row between" style="margin-top:8px"><span class="muted small">Tap a line in the index to jump there<br>${ZHINT}</span><span class="row" style="gap:6px"><button class="btn sm" id="pvOut" aria-label="Smaller">−</button><button class="btn sm" id="pvIn" aria-label="Bigger">＋</button></span></div>` : ''}
+    ${opts.zoom ? '' : `<div class="muted small" style="margin-top:8px">${ZHINT}</div>`}
+    <div id="pvPages" class="pdfview zoom fsbox"><div class="muted small" style="padding:20px;text-align:center">Loading preview…</div></div>
     ${opts.webUrl ? '<button class="btn block ghost" id="pvWeb" style="margin-top:8px">🌐 Open on GitHub</button>' : ''}
     <div class="grid2" style="margin-top:10px"><button class="btn" id="pvSh">📤 Share</button><button class="btn" id="pvClose">Close</button></div>`, opts.onClose);
   $('#pvX').onclick = $('#pvClose').onclick = closeModal;
+  const zm = zoomer($('#pvPages')); if (opts.zoom) { $('#pvIn').onclick = () => zm.set(zm.z + 0.5); $('#pvOut').onclick = () => zm.set(zm.z - 0.5); }
   const nameNow = () => `${base}-${dlStamp()}.pdf`;
   $('#pvDl').onclick = async () => {
     const name = nameNow();
@@ -3433,20 +3514,20 @@ async function pdfViewer(b64, base, title, opts = {}) {
   if (opts.webUrl) $('#pvWeb').onclick = () => openExternal(opts.webUrl);
   try {
     const pj = await loadPdfJs(), bin = atob(b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-    const pdf = await pj.getDocument({ data: u8 }).promise, box = $('#pvPages'); if (!box) return;
-    await pdfPages(pdf, box);
+    const pdf = await pj.getDocument({ data: u8 }).promise, box = zm.box; if (!box.isConnected) return;
+    await pdfPages(pdf, box, zm);
   } catch (e) { const box = $('#pvPages'); if (box) box.innerHTML = `<div class="muted small" style="padding:16px">Preview not available — tap Download now.</div>`; }
 }
 // Pages keep their size from the start and are drawn only when near the screen, so a long PDF opens fast and links can jump to any page.
-// root: the scrolling element, when it is not box itself; then the caller has the zoom buttons and gets the function that sets the zoom
-async function pdfPages(pdf, box, root = box) {
-  box.innerHTML = ''; let zoom = 1;
+// zm: the zoomer of the scrolling element (box itself, or the one around it)
+async function pdfPages(pdf, box, zm) {
+  box.innerHTML = ''; const root = zm.box;
   const wraps = [], dpr = Math.min(2.5, window.devicePixelRatio || 2);
   const jump = i => { const w = wraps[i]; if (w) root.scrollTop += w.getBoundingClientRect().top - root.getBoundingClientRect().top - 6; };
   const goDest = async dest => { const d = typeof dest === 'string' ? await pdf.getDestination(dest) : dest; if (!d) return; jump(typeof d[0] === 'object' ? await pdf.getPageIndex(d[0]) : d[0]); };
   const draw = async w => {
-    if (w._z === zoom) return; w._z = zoom;
-    const z = zoom, vp = w._pg.getViewport({ scale: Math.max(320, w.clientWidth || 360) / w._vp.width * dpr }), cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height;
+    const z = w.clientWidth || 360; if (w._z === z) return; w._z = z;
+    const vp = w._pg.getViewport({ scale: Math.min(Math.max(320, z) / w._vp.width * dpr, Math.sqrt(1e7 / (w._vp.width * w._vp.height))) }), cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height;
     await w._pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
     if (w._z !== z) return;
     const old = w.querySelector('canvas'); if (old) old.remove(); w.prepend(cv);
@@ -3455,6 +3536,7 @@ async function pdfPages(pdf, box, root = box) {
     const w = e.target; w._near = e.isIntersecting;
     if (w._near) draw(w).catch(() => { w._z = 0; }); else { w._z = 0; const c = w.querySelector('canvas'); if (c) c.remove(); }
   }), { root, rootMargin: '800px 0px' });
+  zm.subs.push(() => wraps.filter(w => w._near).forEach(w => draw(w).catch(() => { w._z = 0; })));
   for (let n = 1; n <= pdf.numPages; n++) {
     const pg = await pdf.getPage(n), vp = pg.getViewport({ scale: 1 }), w = document.createElement('div');
     if (!box.isConnected) return io.disconnect();
@@ -3468,13 +3550,6 @@ async function pdfPages(pdf, box, root = box) {
     }
     io.observe(w);
   }
-  if (root !== box) return z => { zoom = z; wraps.filter(w => w._near).forEach(w => draw(w).catch(() => {})); };
-  const setZoom = z => {
-    z = Math.min(2.5, Math.max(1, z)); if (z === zoom) return;
-    const top = box.scrollTop / zoom; zoom = z; wraps.forEach(w => { w.style.width = z * 100 + '%'; });
-    box.scrollTop = top * z; wraps.filter(w => w._near).forEach(w => draw(w).catch(() => {}));
-  };
-  if ($('#pvIn')) { $('#pvIn').onclick = () => setZoom(zoom + 0.5); $('#pvOut').onclick = () => setZoom(zoom - 0.5); }
 }
 
 // ---------------- User guide (PDF) ----------------
@@ -4115,6 +4190,10 @@ async function permissionsScreen(first) {
 
 // ---------------- What's new (shown once after an update) ----------------
 const CHANGELOG = [
+  { id: 97, ver: '1.1.93', date: '2 Jan 2027', items: [
+    '🔍 Zoom with two fingers, and full screen, for every document, PDF, ID card and leave photo. Tap it to open it in full screen; Back returns to the page before, at the normal size.',
+    '👉 Looking at one document: swipe, or keep scrolling past its end, to go to the next one of the group.',
+    '📁 Documents: tap the name of a group to hide or show what is in it. Hide all / Expand all does it for every group at once, and the app remembers your choice.'] },
   { id: 96, ver: '1.1.92', date: '27 Dec 2026', items: [
     '☁️ Deleted the FacultyDay folder in Google Drive? The next backup now makes it again and sends everything again: data, photos and documents. Before, it stopped until you connected again.'] },
   { id: 95, ver: '1.1.91', date: '27 Dec 2026', items: [
@@ -4466,7 +4545,7 @@ const HELP = {
   crs: ['CR / ACR', 'Class representatives of your sections (or all sections). 📞 call, ＋👤 save to Contacts, ✎ edit name/phone. Upload a new CR/ACR list PDF to replace the whole list.'],
   teachers: ['Teachers', 'Faculty list with phone numbers. Search, tap a name to see the profile, 📞 call, ＋👤 save to Contacts (as "Name (Initial) NUBTK"), ✎ edit. Upload a new teacher list PDF to replace it; a routine or invigilator file without a full teacher list keeps this one.'],
   profile: ['Profile', 'Your name and routine initial. Choose yourself from the teacher list and your classes load from the routine automatically.'],
-  documents: ['Documents', 'Keep certificates, letters, NID and other important papers as photos or PDF.<br><br>Make a <b>group</b> and give it a name, then add documents with their own names. A document without a group goes to <b>Others</b>.<br><br>Tap a document to see it alone, <b>View all</b> beside a group to see that whole group, or <b>View all documents</b> to see everything one after another.<br><br>Documents are inside every backup file, and in your Google Drive if you connect it. One PDF can be up to 20 MB, all documents together up to 100 MB.'],
+  documents: ['Documents', 'Keep certificates, letters, NID and other important papers as photos or PDF.<br><br>Make a <b>group</b> and give it a name, then add documents with their own names. A document without a group goes to <b>Others</b>. Tap the name of a group to hide or show its documents; <b>Hide all / Expand all</b> does it for every group.<br><br>Tap a document to see it alone, <b>View all</b> beside a group to see that whole group, or <b>View all documents</b> to see everything one after another.<br><br><b>Zoom</b> with two fingers. <b>Tap</b> the page for full screen; there, a double tap zooms too. <b>Back</b> returns to the page before. Swipe, or scroll past the end, for the next document.<br><br>Documents are inside every backup file, and in your Google Drive if you connect it. One PDF can be up to 20 MB, all documents together up to 100 MB.'],
   job: ['Job settings', 'Office hours per week (36h → 6h per working day), weekend days, the month cycle (26 → 25) and which day the week starts. With "Weeks stay inside the month" on, a week is cut at the month start/end, so a short first week (e.g. Fri 26 → Mon) is counted on its own.'],
   schedule: ['Schedule & target', '<b>My target</b> = your office start → end for that weekday (e.g. Sat 4h, Thu 8h). Today\'s timer and Left/Extra use it.<br><b>Office average</b> = weekly office hours ÷ working days (36h ÷ 6 = 6h). Balance for the week, 10 days and month uses this average. If your day\'s target is not enough to keep the average, Today warns you (can be turned off).'],
   notifications: ['Notifications', 'Class reminders before each class, punch-in reminder at office time and two more if you have not punched in (from 30 minutes after office time or your first task), punch-out reminders after office time or your last class / duty ends and at 10 PM (you can change and add times), and an alert when today\'s target is complete. Tap <b>Permissions</b> to allow exact alarms and battery Unrestricted so reminders arrive on time.'],
@@ -4848,6 +4927,7 @@ async function boot() {
       safe(() => AppP.getLaunchUrl()).then(r => { if (r && r.url) setTimeout(() => handleDeep(r.url), 700); });
       AppP.addListener('backButton', () => {
         if ($('#tourOv')) return endTour();
+        if (exitFull()) return;
         if (!$('#modal').classList.contains('hidden')) return closeModal();
         if (tab === 'settings' && setQ) return setClear();
         if (tab !== 'home') return go('home');

@@ -613,6 +613,7 @@ html[data-fs=l] #app, html[data-fs=l] #modal { zoom: 1.12; }
 /* Documents */
 .dcgroup { margin-top: 12px; border: 1px solid var(--line); border-radius: 14px; padding: 8px 10px; }
 .dchead { display: flex; align-items: center; gap: 6px; overflow-wrap: anywhere; }
+.dcname { padding: 6px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
 .dcrow { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 2px; border: 0; border-top: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: left; }
 .dchead + .dcrow { margin-top: 8px; }
 .dcrow b { display: block; font-size: 14.5px; overflow-wrap: anywhere; }
@@ -624,3 +625,17 @@ html[data-fs=l] #app, html[data-fs=l] #modal { zoom: 1.12; }
 .dvfile { border-radius: 4px; margin-bottom: 6px; }
 .dvfile img { display: block; width: 100%; border-radius: 4px; background: #fff; }
 .dvwait { padding: 20px; text-align: center; }
+/* zoom with two fingers, and full screen (zoomer in app.js) */
+.zoom { touch-action: pan-x pan-y; overflow-x: auto; }
+.zoom .dvfile, .zoom > .pvpage { width: calc(var(--z, 1) * 100%); }
+.zpic { margin-top: 10px; }
+.zpic .dvfile, .idshow .dvfile { margin: 0; }
+.zpic .dvfile img { border-radius: 12px; }
+.idshow .dvfile img { width: auto; background: none; border-radius: 12px; max-height: calc(62vh * var(--z, 1)); }
+.fsx { display: none; position: fixed; z-index: 22; left: 50%; bottom: calc(14px + var(--safe-bot)); transform: translateX(-50%); padding: 11px 22px; border: 0; border-radius: 999px; background: rgba(15,23,42,.82); color: #fff; font: 700 15px/1.2 inherit; font-family: inherit; box-shadow: 0 2px 10px rgba(0,0,0,.35); }
+.modal.full .fsx { display: block; }
+.modal.full, .modal.full .sheet { animation: none; }
+.modal.full .sheet { display: flex; flex-direction: column; max-width: none; max-height: none; height: 100%; padding: var(--safe-top) 0 0; border-radius: 0; overflow: hidden; }
+.modal.full .sheet > :not(.fsbox) { display: none !important; }
+.modal.full .fsbox { flex: 1; min-height: 0; max-height: none; margin: 0; padding: 6px 6px calc(76px + var(--safe-bot)); border-radius: 0; overflow: auto; }
+.modal.full .idshow .dvfile img { max-height: calc(82vh * var(--z, 1)); }
